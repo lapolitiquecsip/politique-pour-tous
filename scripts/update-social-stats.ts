@@ -15,13 +15,13 @@
  *             très largement suffisant. Seule source qui donne les VUES cumulées, donc les
  *             vraies vues gagnées par semaine et par mois. Sans clé : plateforme ignorée.
  *   bluesky   API publique AT Protocol, sans clé ni quota gênant. Stable.
- *   tiktok    Via Agentik : abonnés exacts (la page publique les arrondit : 3 200 000 pour
+ *   tiktok    Via Treg (ScrapeCreators) : abonnés exacts (la page publique les arrondit : 3 200 000 pour
  *             3 255 184) et vidéos récentes des comptes officiels. Sans clé : page publique.
- *   instagram Via Agentik (ScrapeCreators, 0,00188 $ par compte) — l'endpoint web public, bloqué
- *             depuis les serveurs (429), ne sert plus que sans clé AGENTIK_API_KEY.
- *   x         Via Agentik (ScrapeCreators, 0,00188 $ par compte). Sans clé : « unavailable ».
- *   facebook  Via Agentik, par l'adresse de la page (abonnés ARRONDIS par Facebook : 2 100 000).
- *             Plafond : MAX_APPELS_AGENTIK par relevé ; dépense inscrite dans ia_depenses. Les
+ *   instagram Via Treg (ScrapeCreators, 0,00188 $ par compte) — l'endpoint web public, bloqué
+ *             depuis les serveurs (429), ne sert plus que sans jeton TREG_TOKEN.
+ *   x         Via Treg (ScrapeCreators, 0,00188 $ par compte). Sans jeton : « unavailable ».
+ *   facebook  Via Treg (ScrapeCreators), par l'adresse de la page (abonnés ARRONDIS par Facebook : 2 100 000).
+ *             Plafond : MAX_APPELS_PAYANTS par relevé ; dépense inscrite dans ia_depenses. Les
  *             abonnés passent d'abord : les publications (2e appel X, vidéos TikTok) ne prennent
  *             que ce qui reste du plafond, pour qu'aucun compte ne perde son chiffre du jour.
  *
@@ -98,44 +98,52 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-/* ═══════════════════════════════ Agentik ═══════════════════════════════ */
+/* ═══════════════════════════════ Treg ═══════════════════════════════ */
+// 30/11/2026 : Treg (treg.to) remplace Agentik (crédit Agentik vide depuis le 10/11 : Instagram, X et
+// Facebook « indisponibles » trois semaines). Mêmes outils ScrapeCreators, réponse du fournisseur telle
+// quelle ; coût réel lu dans l'en-tête X-Treg-Cost-Micro ; plafond quotidien de 0,20 $ côté Treg.
 
-// Filet : 125 appels ≈ 0,24 $ par relevé quotidien (clé Agentik du site plafonnée à 0,25 $ par jour).
-const MAX_APPELS_AGENTIK = 125;
-let appelsAgentik = 0;
-let depenseAgentik = 0;
+// Filet : 115 appels par relevé. Mesuré le 30/11 : Instagram 0 $ (officiel), TikTok 30 appels 0,017 $,
+// X et Facebook 77 appels 0,145 $, soit ≈ 0,16 $ par jour, sous le plafond Treg de 0,20 $ par jour.
+const MAX_APPELS_PAYANTS = 115;
+let appelsPayants = 0;
+let depensePayante = 0;
+const payantActif = () => !!process.env.TREG_TOKEN;
 // Appels réservés aux abonnés (un par compte payant), fixés au début du relevé.
 let reserveProfils = 0;
 const resteProfils = () => { reserveProfils = Math.max(0, reserveProfils - 1); };
 /** Un appel de publications ne passe que s'il laisse la place aux abonnés des comptes restants. */
-const publicationsPermises = () => appelsAgentik + reserveProfils < MAX_APPELS_AGENTIK;
+const publicationsPermises = () => appelsPayants + reserveProfils < MAX_APPELS_PAYANTS;
 
 // Un compte de parti est rattaché à plusieurs candidats : il n'est payé qu'une fois par relevé.
 const dejaLus = new Map<string, Promise<any | null>>();
-function agentik(outil: string, handle: string, input: Record<string, string> = { handle }): Promise<any | null> {
+function lire(outil: string, handle: string, input: Record<string, any> = { handle }): Promise<any | null> {
   const cle = `${outil}|${handle.toLowerCase()}`;
-  if (!dejaLus.has(cle)) dejaLus.set(cle, appelAgentik(outil, handle, input));
+  if (!dejaLus.has(cle)) dejaLus.set(cle, appelTreg(outil, handle, input));
   return dejaLus.get(cle)!;
 }
 
-async function appelAgentik(outil: string, handle: string, input: Record<string, string>): Promise<any | null> {
-  if (!process.env.AGENTIK_API_KEY || appelsAgentik >= MAX_APPELS_AGENTIK) return null;
-  appelsAgentik++;
-  if (/-profile$/.test(outil)) resteProfils();   // appel réel d'abonnés (un compte partagé n'est lu qu'une fois)
+async function appelTreg(outil: string, handle: string, input: Record<string, any>): Promise<any | null> {
+  if (!payantActif() || appelsPayants >= MAX_APPELS_PAYANTS) return null;
+  appelsPayants++;
+  if (/profile$/.test(outil)) resteProfils();   // appel réel d'abonnés (un compte partagé n'est lu qu'une fois)
   try {
-    const res = await fetch("https://api.agentik.cc/v1/run", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${process.env.AGENTIK_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
-      body: JSON.stringify({ tool_id: outil, input }),
-      signal: AbortSignal.timeout(60_000),
+    // Crawl4AI se lance en POST (corps JSON), ScrapeCreators en GET (paramètres d'adresse).
+    const post = outil.startsWith("crawl4ai.");
+    const res = await fetch(`https://treg.to/call/${outil}${post ? "" : `?${new URLSearchParams(input)}`}`, {
+      method: post ? "POST" : "GET",
+      headers: { "X-Treg-Token": process.env.TREG_TOKEN!, "Idempotency-Key": randomUUID(), ...(post ? { "content-type": "application/json" } : {}) },
+      body: post ? JSON.stringify(input) : undefined,
+      signal: AbortSignal.timeout(120_000),
     });
+    depensePayante += Number(res.headers.get("x-treg-cost-micro") || 0) / 1e6;
     const json: any = await res.json().catch(() => null);
-    depenseAgentik += Number(json?.price_billed_usd || 0);
-    if (!res.ok || json?.status !== "COMPLETED") {
-      console.warn(`  ⚠ Agentik ${outil} ${handle} : ${json?.error?.message ?? json?.status ?? res.status}`);
+    // ScrapeCreators peut répondre « success: true » en enveloppant une erreur (404) : on la lit.
+    if (!res.ok || !json || json.success === false || json.error) {
+      console.warn(`  ⚠ Treg ${outil} ${handle} : ${json?.error?.message ?? json?.error ?? json?.detail?.error ?? res.status}`);
       return null;
     }
-    return json.output;
+    return json;
   } catch {
     return null;
   }
@@ -348,12 +356,48 @@ async function readTikTok(account: Account): Promise<Reading> {
   }
 }
 
-/** Instagram — endpoint web public, fréquemment bloqué depuis un runner CI. */
+/**
+ * Instagram — API OFFICIELLE de Meta d'abord (30/11/2026) : « Business Discovery », gratuite, avec le
+ * jeton système du compte LPCS (table jetons_reseaux). Un appel : abonnés, nombre de posts et les 25
+ * dernières publications (j'aime, commentaires, vues des reels). Chiffres exacts (vérifiés le 30/11).
+ * Ne lit que les comptes professionnels ou créateurs : sinon, Treg (ScrapeCreators) en secours.
+ */
+let jetonMeta: string | null = null;
+const COMPTE_IG = process.env.INSTAGRAM_USER_ID || "17841472097024685";
+async function readInstagramOfficiel(handle: string): Promise<Reading | null> {
+  if (!jetonMeta || !/^[A-Za-z0-9._]+$/.test(handle)) return null;
+  const champs = `business_discovery.username(${handle}){followers_count,media_count,media.limit(25){permalink,caption,timestamp,media_type,like_count,comments_count,view_count}}`;
+  try {
+    const r = await fetch(`https://graph.facebook.com/v23.0/${COMPTE_IG}?fields=${encodeURIComponent(champs)}&access_token=${jetonMeta}`, { signal: AbortSignal.timeout(30_000) });
+    const b: any = (await r.json().catch(() => null))?.business_discovery;
+    if (!r.ok || !b || num(b.followers_count) === null) return null;
+    const medias: any[] = (b.media?.data ?? []).filter((m: any) => m?.permalink && m?.timestamp);
+    const publications: Publication[] = medias.map(m => ({
+      post_id: String(m.permalink).split("/").filter(Boolean).pop()!,
+      url: m.permalink,
+      texte: court(m.caption),
+      publie_le: new Date(m.timestamp).toISOString(),
+      vues: num(m.view_count ?? null),
+      likes: num(m.like_count ?? null),
+      commentaires: num(m.comments_count ?? null),
+      partages: null,
+      est_video: m.media_type === "VIDEO",
+    }));
+    const plusAncienne = medias.length ? Math.min(...medias.map(m => Date.parse(m.timestamp))) : null;
+    return { followers: num(b.followers_count), total_views: null, posts: num(b.media_count), week_posts: postsSemaine(publications, plusAncienne), week_views: null, status: "ok", source: "instagram_officiel", publications };
+  } catch {
+    return null;
+  }
+}
+
+/** Instagram — l'officiel, sinon Treg ; l'endpoint web public (souvent bloqué en CI) en dernier. */
 async function readInstagram(account: Account): Promise<Reading> {
   const handle = account.handle.replace(/^@/, "");
-  if (process.env.AGENTIK_API_KEY) {
-    const u = (await agentik("scrapecreators/get-v1-instagram-profile", handle))?.data?.user;
-      if (!u || num(u.edge_followed_by?.count) === null) return UNAVAILABLE("instagram_agentik");
+  const officiel = await readInstagramOfficiel(handle);
+  if (officiel) return officiel;
+  if (payantActif()) {
+    const u = (await lire("scrapecreators.instagram.user.profile", handle))?.data?.user;
+      if (!u || num(u.edge_followed_by?.count) === null) return UNAVAILABLE("instagram_treg");
     const noeuds: any[] = (u.edge_owner_to_timeline_media?.edges ?? []).map((e: any) => e.node).filter((n: any) => n?.shortcode && n?.taken_at_timestamp);
     const publications: Publication[] = noeuds.map(n => ({
       post_id: n.shortcode,
@@ -374,7 +418,7 @@ async function readInstagram(account: Account): Promise<Reading> {
       week_posts: postsSemaine(publications, plusAncienne),
       week_views: null,
       status: "ok",
-      source: "instagram_agentik",
+      source: "instagram_treg",
       publications,
     };
   }
@@ -401,12 +445,12 @@ async function readInstagram(account: Account): Promise<Reading> {
   }
 }
 
-/** X — l'API publique est fermée et sans repli gratuit : lecture via Agentik, sinon rien. */
+/** X — l'API publique est fermée et sans repli gratuit : lecture via Treg, sinon rien. */
 async function readX(account: Account): Promise<Reading> {
   const handle = account.handle.replace(/^@/, "");
-  const u = (await agentik("scrapecreators/get-v1-twitter-profile", handle))?.legacy;
-  if (!u || num(u.followers_count) === null) return UNAVAILABLE("x_agentik");
-  const brut: any[] = account.kind === "official" && publicationsPermises() ? (await agentik("scrapecreators/get-v1-twitter-user-tweets", handle))?.tweets ?? [] : [];
+  const u = (await lire("scrapecreators.x.user.profile", handle))?.legacy;
+  if (!u || num(u.followers_count) === null) return UNAVAILABLE("x_treg");
+  const brut: any[] = account.kind === "official" && publicationsPermises() ? (await lire("scrapecreators.x.user.posts", handle))?.tweets ?? [] : [];
   const dates = brut.map(t => Date.parse(t?.legacy?.created_at)).filter(Number.isFinite);
   // Ni repartages ni réponses : seulement ce que le compte publie lui-même.
   const publications: Publication[] = brut
@@ -429,22 +473,43 @@ async function readX(account: Account): Promise<Reading> {
     week_posts: null,   // le compteur total (`posts`) inclut réponses et repartages : mesuré par écart
     week_views: null,
     status: "ok",
-    source: "x_agentik",
+    source: "x_treg",
     publications,
   };
 }
 
-/** TikTok — abonnés exacts via Agentik (vidéos pour les comptes officiels), sinon page publique. */
-async function readTikTokAgentik(account: Account): Promise<Reading> {
+/** TikTok — abonnés exacts via Treg (vidéos pour les comptes officiels), sinon page publique. */
+async function readTikTokPayant(account: Account): Promise<Reading> {
   const handle = account.handle.replace(/^@/, "");
-  // Comptes de parti : la page publique suffit (gratuite), le plafond Agentik va aux candidats.
-  if (!process.env.AGENTIK_API_KEY || account.kind !== "official") return readTikTok(account);
-  const o = await agentik("scrapecreators/get-v1-tiktok-profile", handle);
+  // Comptes de parti : la page publique suffit (gratuite), le plafond payant va aux candidats.
+  if (!payantActif() || account.kind !== "official") return readTikTok(account);
+  // Crawl4AI (30/11/2026) : profil EXACT (0,00064 $) puis 20 vidéos avec partages et enregistrements
+  // (0,0005 $), facturés seulement s'ils réussissent ; ScrapeCreators en secours (0,00188 $ chacun).
+  const prof = (await lire("crawl4ai.tiktok.user.profile", handle, { username: handle }))?.rows?.[0];
+  if (prof && num(prof.followers) !== null) {
+    let publications: Publication[] = [];
+    if (publicationsPermises()) {
+      const lignes: any[] = (await lire("crawl4ai.tiktok.user.videos", handle, { account: prof.sec_uid || handle, limit: 20 }))?.rows ?? [];
+      publications = lignes.filter(v => v?.post_id && v?.created_at).map(v => ({
+        post_id: String(v.post_id),
+        url: v.url || `https://www.tiktok.com/@${handle}/video/${v.post_id}`,
+        texte: court(v.description),
+        publie_le: new Date(v.created_at).toISOString(),
+        vues: num(v.stats?.plays ?? null),
+        likes: num(v.stats?.likes ?? null),
+        commentaires: num(v.stats?.comments ?? null),
+        partages: num(v.stats?.shares ?? null),
+        est_video: true,
+      }));
+    }
+    return { followers: num(prof.followers), total_views: null, posts: num(prof.videos), week_posts: null, week_views: null, status: "ok", source: "tiktok_treg", publications };
+  }
+  const o = await lire("scrapecreators.tiktok.user.profile", handle);
   const st = o?.statsV2 ?? o?.stats;
   if (!st || num(st.followerCount) === null) return readTikTok(account);
   let publications: Publication[] = [];
   if (publicationsPermises()) {
-    const videos: any[] = (await agentik("scrapecreators/get-v3-tiktok-profile-videos", handle))?.aweme_list ?? [];
+    const videos: any[] = (await lire("scrapecreators.x.v3-tiktok-profile-videos", handle))?.aweme_list ?? [];
     publications = videos.filter(v => v?.aweme_id && v?.create_time).map(v => ({
       post_id: v.aweme_id,
       url: `https://www.tiktok.com/@${handle}/video/${v.aweme_id}`,
@@ -457,33 +522,24 @@ async function readTikTokAgentik(account: Account): Promise<Reading> {
       est_video: true,
     }));
   }
-  return {
-    followers: num(st.followerCount),
-    total_views: null,
-    posts: num(st.videoCount),
-    week_posts: null,
-    week_views: null,
-    status: "ok",
-    source: "tiktok_agentik",
-    publications,
-  };
+  return { followers: num(st.followerCount), total_views: null, posts: num(st.videoCount), week_posts: null, week_views: null, status: "ok", source: "tiktok_treg", publications };
 }
 
-/** Facebook — page publique via Agentik, par son adresse. Abonnés arrondis par Facebook. */
+/** Facebook — page publique via Treg, par son adresse. Abonnés arrondis par Facebook. */
 async function readFacebook(account: Account): Promise<Reading> {
   const handle = account.handle.replace(/^@/, "");
-  const o = await agentik("scrapecreators/get-v1-facebook-profile", handle, { url: account.url || `https://www.facebook.com/${handle}` });
-  if (!o || num(o.followerCount) === null) return UNAVAILABLE("facebook_agentik");
-  return { followers: num(o.followerCount), total_views: null, posts: null, week_posts: null, week_views: null, status: "ok", source: "facebook_agentik" };
+  const o = await lire("scrapecreators.x.v1-facebook-profile", handle, { url: account.url || `https://www.facebook.com/${handle}` });
+  if (!o || num(o.followerCount) === null) return UNAVAILABLE("facebook_treg");
+  return { followers: num(o.followerCount), total_views: null, posts: null, week_posts: null, week_views: null, status: "ok", source: "facebook_treg" };
 }
 
 async function readAccount(account: Account): Promise<Reading> {
   switch (account.platform) {
     case "bluesky": return readBluesky(account);
-    case "tiktok": return readTikTokAgentik(account);
+    case "tiktok": return readTikTokPayant(account);
     case "instagram": return readInstagram(account);
     case "x": return readX(account);
-    case "facebook": return process.env.AGENTIK_API_KEY ? readFacebook(account) : UNAVAILABLE("facebook_sans_cle");
+    case "facebook": return payantActif() ? readFacebook(account) : UNAVAILABLE("facebook_sans_cle");
     default: return UNAVAILABLE("plateforme_inconnue");
   }
 }
@@ -551,9 +607,12 @@ async function capture(supabase: any, dryRun: boolean) {
   console.log(`  ${accounts.length} compte(s) à relever`);
 
   const readings = new Map<string, Reading>();
+  // Jeton système Meta du compte LPCS (jamais affiché) : lecture officielle et gratuite d'Instagram.
+  const { data: jt } = await supabase.from("jetons_reseaux").select("jeton").eq("plateforme", "instagram").maybeSingle();
+  jetonMeta = typeof jt?.jeton === "string" && jt.jeton.startsWith("EAA") ? jt.jeton : null;
   // Un appel d'abonnés par compte payant distinct (un compte de parti partagé ne compte qu'une fois).
-  if (process.env.AGENTIK_API_KEY) {
-    reserveProfils = new Set(accounts.filter(a => ["x", "instagram", "facebook"].includes(a.platform) || (a.platform === "tiktok" && a.kind === "official"))
+  if (payantActif()) {
+    reserveProfils = new Set(accounts.filter(a => ["x", "facebook"].includes(a.platform) || (a.platform === "tiktok" && a.kind === "official"))
       .map(a => `${a.platform}|${a.handle.toLowerCase()}`)).size;
   }
 
@@ -599,12 +658,12 @@ async function capture(supabase: any, dryRun: boolean) {
     console.log(`  ${t.ko === 0 ? "✓" : t.ok === 0 ? "✗" : "~"} ${p.padEnd(10)} ${t.ok} relevé(s), ${t.ko} indisponible(s)`);
   }
 
-  console.log(`  Agentik : ${appelsAgentik} appel(s), ${depenseAgentik.toFixed(4)} $`);
+  console.log(`  Treg : ${appelsPayants} appel(s), ${depensePayante.toFixed(4)} $`);
   if (dryRun) { console.log("  (--dry-run : rien n'est écrit)"); return; }
 
-  if (depenseAgentik > 0) {
-    const { error: e } = await supabase.from("ia_depenses").insert({ poste: "agentik", modele: "agentik", usd: Number(depenseAgentik.toFixed(5)), detail: `relevé réseaux sociaux, ${appelsAgentik} appels` });
-    if (e) console.warn(`  ⚠ dépense Agentik non inscrite : ${e.message}`);
+  if (depensePayante > 0) {
+    const { error: e } = await supabase.from("ia_depenses").insert({ poste: "treg", modele: "treg", usd: Number(depensePayante.toFixed(5)), detail: `relevé réseaux sociaux, ${appelsPayants} appels` });
+    if (e) console.warn(`  ⚠ dépense Treg non inscrite : ${e.message}`);
   }
 
   const { error: upErr } = await supabase

@@ -23,7 +23,7 @@ import { mesurerAction } from "@/lib/mesure";
  * avec de vraies captures du site (public/premium-apercu, tirées des captures des vidéos de
  * l'offre). Le récapitulatif légal, lui, est inchangé.
  *
- * Pro (02/12/2026, demande d'Hippolyte) : même fenêtre, en version Pro — film de 35 s sans son (loupes de lecture) tourné
+ * Pro (02/12/2026, demande d'Hippolyte) : même fenêtre, en version Pro — film de 40 s sans son (loupes de lecture) tourné
  * avec de vraies captures de l'espace Pro (motion-lpcs, composition PubProSite), pastilles synchronisées,
  * captures de repli (public/pro-apercu). Pas d'essai gratuit pour le Pro : le prix est dû à la souscription.
  */
@@ -347,11 +347,11 @@ const ATOUTS_PRO: { id: string; court: string; Icone: LucideIcon; titre: string;
 ];
 const AUSSI_PRO = ["Tout sur un sujet", "Réseaux et temps de parole des candidats", "Questions écrites et déclarations HATVP", "Export CSV"];
 // Nouveau nom à chaque version du film : un navigateur qui garde l'ancienne en cache désynchroniserait les pastilles.
-const VIDEO_PRO = { src: "/pro-apercu/pub-pro-35s.mp4", affiche: "/pro-apercu/pub-pro-35s.jpg" };
-// secondes (film de 35 s, avec loupes de lecture) : Veilles, Commissions, Amendements, Explorer IA, Qui pèse, Débats,
-// E-mails, Journal officiel ; à partir de 29 s, l'espace Pro puis la conclusion (repères T_PUB_PRO de motion-lpcs ÷ 30).
-const DEBUTS_PRO = [2.07, 5.57, 9.07, 12.57, 16.07, 19.07, 22.07, 25.07];
-const FIN_ATOUTS_PRO = 29.07;
+const VIDEO_PRO = { src: "/pro-apercu/pub-pro-40s.mp4", affiche: "/pro-apercu/pub-pro-40s.jpg" };
+// secondes (film de 39,6 s, loupes de lecture « soyeuses ») : Veilles, Commissions, Amendements, Explorer IA, Qui pèse, Débats,
+// E-mails, Journal officiel ; à partir de 33,6 s, l'espace Pro puis la conclusion (repères T_PUB_PRO de motion-lpcs ÷ 30).
+const DEBUTS_PRO = [2.07, 5.97, 9.9, 13.8, 18.03, 21.67, 25.4, 28.73];
+const FIN_ATOUTS_PRO = 33.63;
 const atoutProAuTemps = (t: number) => { const i = DEBUTS_PRO.findIndex((d, k) => t < (DEBUTS_PRO[k + 1] ?? FIN_ATOUTS_PRO)); return t < FIN_ATOUTS_PRO ? Math.max(0, i) : -1; };
 const ESPACE_PRO = { id: "espace", court: "Espace", Icone: LineChart, titre: "Tout, centralisé dans votre espace Pro",
   texte: "Le point du jour, vos veilles, vos alertes et tous les outils, au même endroit.", image: "/pro-apercu/espace.jpg", alt: "Mon espace Pro" };

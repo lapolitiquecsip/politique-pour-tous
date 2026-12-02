@@ -347,7 +347,7 @@ const ATOUTS_PRO: { id: string; court: string; Icone: LucideIcon; titre: string;
 ];
 const AUSSI_PRO = ["Tout sur un sujet", "Réseaux et temps de parole des candidats", "Questions écrites et déclarations HATVP", "Export CSV"];
 // Nouveau nom à chaque version du film : un navigateur qui garde l'ancienne en cache désynchroniserait les pastilles.
-const VIDEO_PRO = { src: "/pro-apercu/pub-pro-40s.mp4", affiche: "/pro-apercu/pub-pro-40s.jpg" };
+const VIDEO_PRO = { src: "/pro-apercu/pub-pro-40s-v2.mp4", affiche: "/pro-apercu/pub-pro-40s-v2.jpg" };
 // secondes (film de 39,6 s, loupes de lecture « soyeuses ») : Veilles, Commissions, Amendements, Explorer IA, Qui pèse, Débats,
 // E-mails, Journal officiel ; à partir de 33,6 s, l'espace Pro puis la conclusion (repères T_PUB_PRO de motion-lpcs ÷ 30).
 const DEBUTS_PRO = [2.07, 5.97, 9.9, 13.8, 18.03, 21.67, 25.4, 28.73];

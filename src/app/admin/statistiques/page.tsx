@@ -35,6 +35,7 @@ const ACTIONS: Record<string, string> = {
   clic_paiement: "Départs vers le paiement (accord donné)",
   achat_choix_elite: "Bouton « Devenir Premium »",
   achat_choix_pro: "Bouton « Choisir Pro »",
+  essai_pro_lien: "Fenêtre Pro ouverte depuis un verrou Pro du site",
   achat_connexion: "Achat : « Connectez-vous d'abord »",
   achat_reprise: "Achat repris après connexion",
   invitation_compte_vue: "Invitation au compte gratuit vue",

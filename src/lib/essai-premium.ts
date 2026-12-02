@@ -8,7 +8,8 @@
  *  - par `ouvrirEssaiPremium()` pour les redirections faites dans le code.
  * Jamais pour un membre déjà abonné (Premium ou Pro : le lien mène à son espace), ni quand la vente
  * est fermée, ni pour un lien marqué `data-offre-lien="pro"` (bouton de l'offre Pro) ou
- * `data-offre-lien="page"` (lien vers la page des offres elle-même, ex. CGV).
+ * `data-offre-lien="page"` (lien vers la page des offres elle-même, ex. CGV, et le lien « Premium » du
+ * menu depuis le 02/12/2026 : la carte d'essai de l'accueil, elle, ouvre toujours la fenêtre).
  */
 export const EVENEMENT_ESSAI = "lpcs:essai-premium";
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, Loader2, ShieldCheck, Crown, ScrollText, Vote, BellRing, Mail, Landmark, Sparkles, Check, ArrowRight, Search, Users, PenLine, Newspaper, LineChart, type LucideIcon } from "lucide-react";
+import { X, Loader2, ShieldCheck, Crown, ScrollText, Vote, BellRing, Mail, Landmark, Sparkles, Check, ArrowRight, Search, Users, PenLine, Newspaper, LineChart, Scale, MessagesSquare, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { mesurerAction } from "@/lib/mesure";
 
@@ -23,7 +23,7 @@ import { mesurerAction } from "@/lib/mesure";
  * avec de vraies captures du site (public/premium-apercu, tirées des captures des vidéos de
  * l'offre). Le récapitulatif légal, lui, est inchangé.
  *
- * Pro (02/12/2026, demande d'Hippolyte) : même fenêtre, en version Pro — film de 23 s sans son tourné
+ * Pro (02/12/2026, demande d'Hippolyte) : même fenêtre, en version Pro — film de 30 s sans son tourné
  * avec de vraies captures de l'espace Pro (motion-lpcs, composition PubProSite), pastilles synchronisées,
  * captures de repli (public/pro-apercu). Pas d'essai gratuit pour le Pro : le prix est dû à la souscription.
  */
@@ -329,6 +329,15 @@ const ATOUTS_PRO: { id: string; court: string; Icone: LucideIcon; titre: string;
   { id: "amendements", court: "Amendements", Icone: PenLine, titre: "Les amendements, heure par heure",
     texte: "Auteur, groupe, article visé et sort de chaque amendement, relevés toutes les heures, avec le vote de vos élus.",
     image: "/pro-apercu/amendements.jpg", alt: "Les amendements déposés, filtrés par texte et par groupe" },
+  { id: "explorer", court: "Explorer IA", Icone: Sparkles, titre: "Une question, une réponse sourcée",
+    texte: "Posez une question comme à un analyste : la réponse est rédigée uniquement à partir des débats, des questions au Gouvernement, des amendements et des textes, chaque phrase renvoyant à sa source.",
+    image: "/pro-apercu/explorer.jpg", alt: "Explorer IA : une question sur l'aide à l'embauche des apprentis et sa réponse sourcée" },
+  { id: "poids", court: "Qui pèse", Icone: Scale, titre: "Qui pèse sur chaque sujet",
+    texte: "Les parlementaires les plus actifs sur un sujet, d'après leurs actes : interventions, questions, amendements déposés et adoptés. Et le poids de chaque groupe.",
+    image: "/pro-apercu/poids.jpg", alt: "Qui pèse sur ce sujet : le classement des parlementaires et le poids des groupes" },
+  { id: "debats", court: "Débats", Icone: MessagesSquare, titre: "Qui a dit quoi en séance",
+    texte: "Chaque prise de parole à l'Assemblée depuis 2024, tirée des comptes rendus officiels : cherchez un mot, voyez qui en parle le plus.",
+    image: "/pro-apercu/debats.jpg", alt: "Qui a dit quoi en séance : les prises de parole sur l'apprentissage" },
   { id: "mails", court: "E-mails", Icone: Mail, titre: "Votre veille, dans vos e-mails",
     texte: "Des e-mails à la carte, rubrique par rubrique, chaque jour ou chaque semaine : commissions, lois, Journal officiel, élus suivis, votes.",
     image: "/pro-apercu/emails.jpg", alt: "Mes e-mails Pro : les rubriques à la carte" },
@@ -336,10 +345,13 @@ const ATOUTS_PRO: { id: string; court: string; Icone: LucideIcon; titre: string;
     texte: "Le numéro du jour expliqué et cherchable, et les décrets d'application suivis loi par loi, jusqu'à leur parution.",
     image: "/pro-apercu/jo.jpg", alt: "Le Journal officiel du jour, résumé" },
 ];
-const AUSSI_PRO = ["Explorer IA", "Qui pèse sur un texte", "Tout sur un sujet", "Réseaux et temps de parole des candidats", "Export CSV"];
-const VIDEO_PRO = { src: "/pro-apercu/pub-pro.mp4", affiche: "/pro-apercu/pub-pro.jpg" };
-const DEBUTS_PRO = [2.1, 5.0, 8.0, 11.0, 14.0];   // secondes : Veilles, Commissions, Amendements, E-mails, Journal officiel
-const atoutProAuTemps = (t: number) => (t < 5 ? 0 : t < 8 ? 1 : t < 11 ? 2 : t < 14 ? 3 : t < 17 ? 4 : -1);
+const AUSSI_PRO = ["Tout sur un sujet", "Réseaux et temps de parole des candidats", "Questions écrites et déclarations HATVP", "Export CSV"];
+// Nouveau nom à chaque version du film : un navigateur qui garde l'ancienne en cache désynchroniserait les pastilles.
+const VIDEO_PRO = { src: "/pro-apercu/pub-pro-30s.mp4", affiche: "/pro-apercu/pub-pro-30s.jpg" };
+// secondes (film de 30 s) : Veilles, Commissions, Amendements, Explorer IA, Qui pèse, Débats, E-mails, Journal officiel ;
+// à partir de 24 s, l'espace Pro puis la conclusion.
+const DEBUTS_PRO = [2.1, 5.0, 8.0, 11.0, 14.0, 16.0, 18.0, 21.0];
+const atoutProAuTemps = (t: number) => { const i = DEBUTS_PRO.findIndex((d, k) => t < (DEBUTS_PRO[k + 1] ?? 24)); return t < 24 ? Math.max(0, i) : -1; };
 const ESPACE_PRO = { id: "espace", court: "Espace", Icone: LineChart, titre: "Tout, centralisé dans votre espace Pro",
   texte: "Le point du jour, vos veilles, vos alertes et tous les outils, au même endroit.", image: "/pro-apercu/espace.jpg", alt: "Mon espace Pro" };
 
@@ -420,7 +432,7 @@ function FenetrePro(props: Props) {
                 <div className="relative aspect-[16/9]">
                   {videoOk ? (
                     <video ref={video} src={VIDEO_PRO.src} poster={VIDEO_PRO.affiche} autoPlay muted loop playsInline preload="auto"
-                      aria-label="Ce que débloque Pro : veilles, commissions, amendements, e-mails à la carte, Journal officiel et décrets d'application"
+                      aria-label="Ce que débloque Pro : veilles, commissions, amendements, Explorer IA, Qui pèse, débats en séance, e-mails à la carte, Journal officiel et décrets d'application"
                       onTimeUpdate={e => setActif(atoutProAuTemps(e.currentTarget.currentTime))}
                       onError={() => setVideoOk(false)}
                       className="absolute inset-0 h-full w-full object-cover" />

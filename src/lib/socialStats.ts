@@ -116,7 +116,8 @@ export function computeMetrics(account: SocialAccount, snapshots: Snapshot[]): M
   const latest = toutes.length ? toutes[toutes.length - 1] : null;
   // On ne compare qu'une même source : la page publique de TikTok arrondit (3 200 000), Agentik
   // donne le chiffre exact (3 255 184). L'écart serait un faux gain de 55 000 abonnés.
-  const series = toutes.filter(s => s.source === latest?.source);
+  // Agentik, Treg et l'API officielle d'Instagram donnent le même chiffre exact : une seule famille.
+  const series = toutes.filter(s => familleSource(s.source) === familleSource(latest?.source));
 
   if (!latest) {
     return {
@@ -238,8 +239,17 @@ export function signed(n: number | null | undefined): string {
   return (n > 0 ? "+" : "") + compact(n);
 }
 
+/** Sources qui donnent le même chiffre exact (passerelle changée le 30/11/2026 : Agentik → Treg). */
+export const familleSource = (s: string | null | undefined) => (s ?? "").replace(/_(agentik|treg|officiel)$/, "_exact");
+
 /** D'où vient un chiffre, en clair. */
 export const SOURCES: Record<string, string> = {
+  x_treg: "Profil public X (ScrapeCreators via Treg)",
+  instagram_officiel: "API officielle Instagram (Meta)",
+  instagram_treg: "Profil public Instagram (ScrapeCreators via Treg)",
+  tiktok_treg: "Profil public TikTok (via Treg)",
+  facebook_treg: "Page publique Facebook (ScrapeCreators via Treg ; abonnés arrondis par Facebook)",
+  instagram_web: "Page publique Instagram",
   youtube_api: "API officielle YouTube (abonnés arrondis par YouTube)",
   bluesky_public: "API publique Bluesky",
   x_agentik: "Profil public X (ScrapeCreators via Agentik)",

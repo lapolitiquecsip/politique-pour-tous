@@ -196,35 +196,55 @@ async function passage(s: SupabaseClient) {
     await ecrireEtat(s, "recap", { jour });
     recap = await message(await texteRecap(s), ouverte);
   }
-  // 3. Le solde Treg, chaque matin (message d'information, sans bouton ; demande d'Hippolyte du 02/12).
+  // 3. Les soldes (Treg, DeepSeek, Anthropic), chaque matin : message d'information, sans bouton.
   let treg = false;
   if (heureParis() === Number(env("QG_HEURE_TREG", "9")) && (await lireEtat(s, "treg"))?.jour !== jour) treg = await soldeTreg(s, ouverte);
   return { envoyees, relance, ouverte, recap, treg };
 }
 
 /**
- * Solde Treg (passerelle payante de Sofia et d'Iris). Le jeton Treg reste dans les secrets GitHub : le
- * backend relève le solde (lib/treg.ts, à chaque passage d'Iris) et le range dans qg_etat « treg_solde » ;
- * ici, on l'envoie une fois par jour, sans bouton. Dépense depuis la veille et jours restants au rythme actuel.
+ * Les soldes du matin, en un message d'information sans bouton (demandes d'Hippolyte du 02/12) : Treg,
+ * DeepSeek et Anthropic. Les clés restent dans les secrets GitHub : le backend relève (lib/soldes.ts, à
+ * chaque passage d'Iris) et range dans qg_etat ; ici, on met en forme et on envoie, une fois par jour.
+ * Anthropic ne publie pas le crédit prépayé par API : état du crédit (appel test du matin), dépense du
+ * mois d'après le journal, et reste estimé si Hippolyte a donné un solde de référence.
  */
 async function soldeTreg(s: SupabaseClient, ouverte: boolean): Promise<boolean> {
   const jour = jourParis();
-  const e = await lireEtat(s, "treg_solde");
   await ecrireEtat(s, "treg", { jour, envoye_le: new Date().toISOString() });   // un seul message par jour
   const usd = (n: number) => `${n.toFixed(2).replace(".", ",")} $`;
-  if (!e || !Number.isFinite(Number(e.solde))) return message("💳 Solde Treg : inconnu (aucun relevé du backend pour l'instant).", ouverte);
-  const age = (Date.now() - Date.parse(e.le)) / 3600e3;
-  const quand = age > 3 ? ` (relevé du ${new Date(e.le).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})` : "";
-  const solde = Number(e.solde);
-  let evolution = "";
-  if (e.hier && Number.isFinite(Number(e.hier.solde))) {
-    const d = Number(e.hier.solde) - Number(e.debut ?? solde);   // premier relevé d'hier → premier relevé d'aujourd'hui
-    if (d > 0.005) { const n = Math.floor(solde / d); evolution = ` ; ${usd(d)} dépensés depuis hier, soit environ ${n} jour${n > 1 ? "s" : ""} à ce rythme`; }
-    else if (d < -0.005) evolution = ` ; +${usd(-d)} depuis hier (recharge reçue)`;
-    else evolution = " ; stable depuis hier";
-  }
-  const alerte = solde < 0.3 ? "\n⚠️ À recharger bientôt : sans crédit, X, Facebook et TikTok s'arrêtent sur le site Pro, et TikTok dans la veille d'Iris." : "";
-  return message(`💳 Solde Treg : ${usd(solde)}${quand}${evolution}.${alerte}`, ouverte);
+  const heure = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const alertes: string[] = [];
+  /** Une ligne pour un solde suivi au jour le jour (Treg, DeepSeek). */
+  const ligne = (nom: string, e: any, seuil: number, consequence: string) => {
+    if (!e || !Number.isFinite(Number(e.solde))) return `• ${nom} : inconnu (pas encore relevé)`;
+    const solde = Number(e.solde);
+    const vieux = (Date.now() - Date.parse(e.le)) / 3600e3 > 3 ? ` (relevé du ${heure(e.le)})` : "";
+    let evolution = "";
+    if (e.hier && Number.isFinite(Number(e.hier.solde))) {
+      const d = Number(e.hier.solde) - Number(e.debut ?? solde);   // premier relevé d'hier → premier relevé d'aujourd'hui
+      if (d > 0.005) { const n = Math.floor(solde / d); evolution = ` ; ${usd(d)} dépensés depuis hier, soit environ ${n} jour${n > 1 ? "s" : ""} à ce rythme`; }
+      else if (d < -0.005) evolution = ` ; +${usd(-d)} depuis hier (recharge reçue)`;
+      else evolution = " ; stable depuis hier";
+    }
+    if (solde < seuil) alertes.push(`⚠️ ${nom} à recharger bientôt : ${consequence}`);
+    return `• ${nom} : ${usd(solde)}${vieux}${evolution}`;
+  };
+  const lignes = [
+    ligne("Treg", await lireEtat(s, "treg_solde"), 0.3, "sans crédit, X, Facebook et TikTok s'arrêtent sur le site Pro, et TikTok dans la veille d'Iris."),
+    ligne("DeepSeek", await lireEtat(s, "deepseek_solde"), 1, "c'est le relais payant quand Gemini gratuit est à court (rédaction, analyses)."),
+  ];
+  const a = await lireEtat(s, "anthropic_etat");
+  if (a) {
+    const etat = a.etat === "ok" ? "crédit OK" : a.etat === "refuse" ? "⚠️ appel refusé, crédit sans doute épuisé" : a.etat === "cle" ? "⚠️ clé refusée" : "état inconnu";
+    const reste = Number.isFinite(Number(a.estimation)) && a.reference
+      ? ` ; environ ${usd(Number(a.estimation))} restants (estimation depuis ton solde de ${usd(Number(a.reference.solde))} du ${heure(a.reference.le).slice(0, 5)})`
+      : " ; solde exact non lisible par l'API (donne-le moi une fois pour une estimation)";
+    lignes.push(`• Anthropic (Claude) : ${etat} ; ${usd(Number(a.depense_mois ?? 0))} dépensés ce mois-ci d'après le journal du site${reste}`);
+    if (a.etat === "refuse" || a.etat === "cle") alertes.push("⚠️ Anthropic : sans crédit, les analyses de l'Exécutif, le récapitulatif Pro et les secours de lecture s'arrêtent.");
+    else if (Number.isFinite(Number(a.estimation)) && Number(a.estimation) < 2) alertes.push("⚠️ Anthropic à recharger bientôt (estimation sous 2 $).");
+  } else lignes.push("• Anthropic (Claude) : inconnu (pas encore relevé)");
+  return message(`💳 Soldes du matin\n${lignes.join("\n")}${alertes.length ? `\n${alertes.join("\n")}` : ""}`, ouverte);
 }
 
 async function texteRecap(s: SupabaseClient): Promise<string> {
@@ -482,7 +502,7 @@ Deno.serve(async (req) => {
   if (action) {
     if (!env("QG_TOKEN") || req.headers.get("x-qg-token") !== env("QG_TOKEN")) return new Response("interdit", { status: 403 });
     if (action === "passage") return json(await passage(s));
-    if (action === "treg") return json({ envoye: await soldeTreg(s, await fenetreOuverte(s)) });
+    if (action === "treg" || action === "soldes") return json({ envoye: await soldeTreg(s, await fenetreOuverte(s)) });
     if (action === "creer_modeles") return json(await creerModeles());
     if (action === "test") {
       // Premier contact : seul un modèle peut ouvrir la conversation. « hello_world » existe d'office.

@@ -196,7 +196,35 @@ async function passage(s: SupabaseClient) {
     await ecrireEtat(s, "recap", { jour });
     recap = await message(await texteRecap(s), ouverte);
   }
-  return { envoyees, relance, ouverte, recap };
+  // 3. Le solde Treg, chaque matin (message d'information, sans bouton ; demande d'Hippolyte du 02/12).
+  let treg = false;
+  if (heureParis() === Number(env("QG_HEURE_TREG", "9")) && (await lireEtat(s, "treg"))?.jour !== jour) treg = await soldeTreg(s, ouverte);
+  return { envoyees, relance, ouverte, recap, treg };
+}
+
+/**
+ * Solde Treg (passerelle payante de Sofia et d'Iris). Le jeton Treg reste dans les secrets GitHub : le
+ * backend relève le solde (lib/treg.ts, à chaque passage d'Iris) et le range dans qg_etat « treg_solde » ;
+ * ici, on l'envoie une fois par jour, sans bouton. Dépense depuis la veille et jours restants au rythme actuel.
+ */
+async function soldeTreg(s: SupabaseClient, ouverte: boolean): Promise<boolean> {
+  const jour = jourParis();
+  const e = await lireEtat(s, "treg_solde");
+  await ecrireEtat(s, "treg", { jour, envoye_le: new Date().toISOString() });   // un seul message par jour
+  const usd = (n: number) => `${n.toFixed(2).replace(".", ",")} $`;
+  if (!e || !Number.isFinite(Number(e.solde))) return message("💳 Solde Treg : inconnu (aucun relevé du backend pour l'instant).", ouverte);
+  const age = (Date.now() - Date.parse(e.le)) / 3600e3;
+  const quand = age > 3 ? ` (relevé du ${new Date(e.le).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})` : "";
+  const solde = Number(e.solde);
+  let evolution = "";
+  if (e.hier && Number.isFinite(Number(e.hier.solde))) {
+    const d = Number(e.hier.solde) - Number(e.debut ?? solde);   // premier relevé d'hier → premier relevé d'aujourd'hui
+    if (d > 0.005) { const n = Math.floor(solde / d); evolution = ` ; ${usd(d)} dépensés depuis hier, soit environ ${n} jour${n > 1 ? "s" : ""} à ce rythme`; }
+    else if (d < -0.005) evolution = ` ; +${usd(-d)} depuis hier (recharge reçue)`;
+    else evolution = " ; stable depuis hier";
+  }
+  const alerte = solde < 0.3 ? "\n⚠️ À recharger bientôt : sans crédit, X, Facebook et TikTok s'arrêtent sur le site Pro, et TikTok dans la veille d'Iris." : "";
+  return message(`💳 Solde Treg : ${usd(solde)}${quand}${evolution}.${alerte}`, ouverte);
 }
 
 async function texteRecap(s: SupabaseClient): Promise<string> {
@@ -454,6 +482,7 @@ Deno.serve(async (req) => {
   if (action) {
     if (!env("QG_TOKEN") || req.headers.get("x-qg-token") !== env("QG_TOKEN")) return new Response("interdit", { status: 403 });
     if (action === "passage") return json(await passage(s));
+    if (action === "treg") return json({ envoye: await soldeTreg(s, await fenetreOuverte(s)) });
     if (action === "creer_modeles") return json(await creerModeles());
     if (action === "test") {
       // Premier contact : seul un modèle peut ouvrir la conversation. « hello_world » existe d'office.

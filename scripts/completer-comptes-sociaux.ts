@@ -8,10 +8,10 @@
  *
  * Même règle de sûreté que verify-candidate-socials.ts : un compte n'est retenu que si la
  * plateforme elle-même confirme l'identité — nom affiché conforme ET plus de 5 000 abonnés.
- * La lecture passe par Agentik (0,00188 $ le compte). Ne touche jamais un compte déjà suivi.
+ * La lecture passe par Treg (ScrapeCreators, ≈ 0,002 $ le compte ; Agentik jusqu'au 02/12/2026). Ne touche jamais un compte déjà suivi.
  *
  * Usage :
- *   npx tsx --env-file=<.env avec AGENTIK_API_KEY et Supabase> scripts/completer-comptes-sociaux.ts           # affiche
+ *   npx tsx --env-file=<.env avec TREG_TOKEN et Supabase> scripts/completer-comptes-sociaux.ts           # affiche
  *   ... --ecrire                                                                                           # enregistre
  */
 import { randomUUID } from "node:crypto";
@@ -54,24 +54,25 @@ const handleDe = (p: Plateforme, v: string) => {
 const urlDe = (p: Plateforme, h: string) => ({ x: `https://x.com/${h}`, instagram: `https://www.instagram.com/${h}/`, tiktok: `https://www.tiktok.com/@${h}`, facebook: `https://www.facebook.com/${h}` })[p];
 
 let depense = 0, appels = 0;
-async function agentik(outil: string, input: Record<string, string>): Promise<any | null> {
+/** Appel Treg (outils ScrapeCreators en GET) ; coût réel lu dans l'en-tête X-Treg-Cost-Micro. */
+async function treg(outil: string, input: Record<string, string>): Promise<any | null> {
   appels++;
-  const r = await fetch("https://api.agentik.cc/v1/run", {
-    method: "POST", signal: AbortSignal.timeout(60_000),
-    headers: { Authorization: `Bearer ${process.env.AGENTIK_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
-    body: JSON.stringify({ tool_id: outil, input }),
+  const r = await fetch(`https://treg.to/call/${outil}?${new URLSearchParams(input)}`, {
+    signal: AbortSignal.timeout(120_000),
+    headers: { "X-Treg-Token": process.env.TREG_TOKEN!, "Idempotency-Key": randomUUID() },
   }).catch(() => null);
+  depense += Number(r?.headers.get("x-treg-cost-micro") || 0) / 1e6;
   const j: any = await r?.json().catch(() => null);
-  depense += Number(j?.price_billed_usd || 0);
-  return r?.ok && j?.status === "COMPLETED" ? j.output : null;
+  // ScrapeCreators peut répondre « success: true » en enveloppant une erreur : on la lit aussi.
+  return r?.ok && j && j.success !== false && !j.error ? j : null;
 }
 
 /** Nom affiché et abonnés, tels que la plateforme les donne. */
 async function profil(p: Plateforme, h: string): Promise<{ nom: string; abonnes: number } | null> {
-  if (p === "x") { const u = (await agentik("scrapecreators/get-v1-twitter-profile", { handle: h }))?.legacy; return u ? { nom: u.name, abonnes: Number(u.followers_count) } : null; }
-  if (p === "instagram") { const u = (await agentik("scrapecreators/get-v1-instagram-profile", { handle: h }))?.data?.user; return u ? { nom: u.full_name, abonnes: Number(u.edge_followed_by?.count) } : null; }
-  if (p === "tiktok") { const o = await agentik("scrapecreators/get-v1-tiktok-profile", { handle: h }); const st = o?.statsV2 ?? o?.stats; return st ? { nom: o?.user?.nickname ?? "", abonnes: Number(st.followerCount) } : null; }
-  const o = await agentik("scrapecreators/get-v1-facebook-profile", { url: urlDe("facebook", h) });
+  if (p === "x") { const u = (await treg("scrapecreators.x.user.profile", { handle: h }))?.legacy; return u ? { nom: u.name, abonnes: Number(u.followers_count) } : null; }
+  if (p === "instagram") { const u = (await treg("scrapecreators.instagram.user.profile", { handle: h }))?.data?.user; return u ? { nom: u.full_name, abonnes: Number(u.edge_followed_by?.count) } : null; }
+  if (p === "tiktok") { const o = await treg("scrapecreators.tiktok.user.profile", { handle: h }); const st = o?.statsV2 ?? o?.stats; return st ? { nom: o?.user?.nickname ?? "", abonnes: Number(st.followerCount) } : null; }
+  const o = await treg("scrapecreators.x.v1-facebook-profile", { url: urlDe("facebook", h) });
   return o ? { nom: o.name, abonnes: Number(o.followerCount) } : null;
 }
 
@@ -91,7 +92,7 @@ async function wikidata(titre: string): Promise<Partial<Record<Plateforme, strin
 
 async function main() {
   const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-  if (!process.env.AGENTIK_API_KEY) throw new Error("AGENTIK_API_KEY requise pour vérifier les comptes.");
+  if (!process.env.TREG_TOKEN) throw new Error("TREG_TOKEN requis pour vérifier les comptes.");
   const { data: cands } = await sb.from("presidential_candidates").select("id, slug, full_name").eq("status", "declared");
   const { data: comptes } = await sb.from("candidate_social_accounts").select("id, candidate_id, platform, handle, kind, active");
   const { data: partis } = await sb.from("political_parties").select("slug, name, abbrev, twitter, facebook, instagram, tiktok");
@@ -140,7 +141,7 @@ async function main() {
   console.log(`\n✗ ${rejets.length} écarté(s) :`); for (const r of rejets) console.log(`  - ${r}`);
   const aRetirer = (comptes || []).filter((a: any) => a.active && a.kind === "support" && SANS_PARTI.includes((cands || []).find((c: any) => c.id === a.candidate_id)?.slug));
   console.log(`\n${aRetirer.length} compte(s) de parti à retirer (candidats sans parti : ${SANS_PARTI.join(", ")}).`);
-  console.log(`Agentik : ${appels} appel(s), ${depense.toFixed(4)} $.`);
+  console.log(`Treg : ${appels} appel(s), ${depense.toFixed(4)} $.`);
   if (!ECRIRE) { console.log("\n(lecture seule : --ecrire pour enregistrer)"); return; }
   const lignes = ajouts.map(({ _info, ...a }) => a);
   const { error } = await sb.from("candidate_social_accounts").upsert(lignes, { onConflict: "candidate_id,platform,handle" });

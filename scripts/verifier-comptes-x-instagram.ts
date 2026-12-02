@@ -1,5 +1,5 @@
 /**
- * OUTIL : trouve et vérifie les comptes X et Instagram des candidats, via Agentik (30/10/2026).
+ * OUTIL : trouve et vérifie les comptes X et Instagram des candidats, via Treg (Agentik du 30/10 au 02/12/2026).
  *
  * Même règle de sûreté que verify-candidate-socials.ts : un compte n'est retenu que si le nom
  * affiché correspond au candidat ET qu'il dépasse MIN_FOLLOWERS (les usurpateurs recopient le
@@ -7,7 +7,7 @@
  * humaine. Ajoute les comptes retenus à src/lib/data/candidate-socials.json — injection ensuite
  * par `update-social-stats.ts --seed`.
  *
- * Coût : 0,00188 $ par compte essayé. Usage : npx tsx scripts/verifier-comptes-x-instagram.ts [--ecrire]
+ * Coût : ≈ 0,002 $ par compte essayé, jeton TREG_TOKEN requis. Usage : npx tsx scripts/verifier-comptes-x-instagram.ts [--ecrire]
  */
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -48,28 +48,30 @@ const CANDIDATS: Record<string, [string, string[], string[]]> = {
 const norm = (s: string) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
 const nomOk = (attendu: string, vu: string) => norm(attendu).split(" ").filter(m => m.length > 2).every(m => norm(vu).includes(m));
 
-let depense = 0;
-async function lire(outil: string, handle: string): Promise<any | null> {
-  const r = await fetch("https://api.agentik.cc/v1/run", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.AGENTIK_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
-    body: JSON.stringify({ tool_id: outil, input: { handle } }),
-    signal: AbortSignal.timeout(60_000),
-  });
-  const j: any = await r.json().catch(() => null);
-  depense += Number(j?.price_billed_usd || 0);
-  return j?.status === "COMPLETED" ? j.output : null;
+let depense = 0, appels = 0;
+/** Appel Treg (outils ScrapeCreators en GET) ; coût réel lu dans l'en-tête X-Treg-Cost-Micro. */
+async function treg(outil: string, input: Record<string, string>): Promise<any | null> {
+  appels++;
+  const r = await fetch(`https://treg.to/call/${outil}?${new URLSearchParams(input)}`, {
+    signal: AbortSignal.timeout(120_000),
+    headers: { "X-Treg-Token": process.env.TREG_TOKEN!, "Idempotency-Key": randomUUID() },
+  }).catch(() => null);
+  depense += Number(r?.headers.get("x-treg-cost-micro") || 0) / 1e6;
+  const j: any = await r?.json().catch(() => null);
+  // ScrapeCreators peut répondre « success: true » en enveloppant une erreur : on la lit aussi.
+  return r?.ok && j && j.success !== false && !j.error ? j : null;
 }
+const lire = (outil: string, handle: string) => treg(outil, { handle });
 const profilX = (o: any) => o?.legacy ? { nom: o.legacy.name, abonnes: Number(o.legacy.followers_count), publications: Number(o.legacy.statuses_count) } : null;
 const profilIG = (o: any) => { const u = o?.data?.user || o?.user || o; return u?.username || u?.full_name ? { nom: u.full_name || "", abonnes: Number(u.edge_followed_by?.count ?? u.follower_count), publications: Number(u.edge_owner_to_timeline_media?.count ?? u.media_count) } : null; };
 
 async function main() {
-  if (!process.env.AGENTIK_API_KEY) throw new Error("AGENTIK_API_KEY manquante");
+  if (!process.env.TREG_TOKEN) throw new Error("TREG_TOKEN manquant");
   const retenus: Record<string, any[]> = {}; const refuses: string[] = []; const introuvables: string[] = [];
   for (const [slug, [nom, xs, igs]] of Object.entries(CANDIDATS)) {
     for (const [plateforme, outil, liste, lecture] of [
-      ["x", "scrapecreators/get-v1-twitter-profile", xs, profilX],
-      ["instagram", "scrapecreators/get-v1-instagram-profile", igs, profilIG],
+      ["x", "scrapecreators.x.user.profile", xs, profilX],
+      ["instagram", "scrapecreators.instagram.user.profile", igs, profilIG],
     ] as const) {
       let trouve = false;
       for (const h of liste) {
@@ -88,7 +90,7 @@ async function main() {
   }
   console.log("\nREFUSÉS (nom ou audience) :\n" + (refuses.join("\n") || "aucun"));
   console.log("\nSANS COMPTE RETENU :\n" + (introuvables.join("\n") || "aucun"));
-  console.log(`\nDépense : ${depense.toFixed(4)} $`);
+  console.log(`\nTreg : ${appels} appel(s), ${depense.toFixed(4)} $`);
   if (!ECRIRE) { console.log("(sans --ecrire : fichier inchangé)"); return; }
   const data = JSON.parse(fs.readFileSync(OUT, "utf8"));
   for (const [slug, comptes] of Object.entries(retenus)) {

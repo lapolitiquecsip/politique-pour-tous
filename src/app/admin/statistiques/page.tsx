@@ -7,6 +7,7 @@ import {
   RefreshCw, Gift, CheckCircle2, Crown, Sparkles, UserPlus,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import LiensSuiviAdmin from "@/components/analytics/LiensSuiviAdmin";
 
 /**
  * Statistiques du site, en temps réel.
@@ -398,6 +399,9 @@ export default function StatistiquesPage() {
           ))}
         </div>
       </Bloc>
+
+      {/* Liens de suivi des réseaux sociaux (02/12/2026) */}
+      <LiensSuiviAdmin liens={stats.liens} disponible={Array.isArray(stats.liens)} />{" "}
 
       {/* Parrainage */}
       {parrainage && (

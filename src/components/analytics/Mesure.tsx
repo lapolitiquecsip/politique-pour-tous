@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { usePremium } from "@/lib/hooks/usePremium";
 import {
-  mesurerVue, mesurerAction, capterParrainage, accepterParrainage, rattacherParrainSiBesoin, definirNiveau,
+  mesurerVue, mesurerAction, capterParrainage, capterVia, accepterParrainage, rattacherParrainSiBesoin, definirNiveau,
 } from "@/lib/mesure";
 
 /**
@@ -29,6 +29,8 @@ export default function Mesure() {
     // Le code de parrainage d'abord : la première page vue doit déjà le porter.
     const code = capterParrainage();
     if (code) setParrainage(code);
+    // Le lien de suivi (« ?via=ig-bio ») aussi : la première page vue le porte déjà.
+    capterVia();
     mesurerVue(chemin);
     if (chemin.startsWith("/success")) mesurerAction("paiement_reussi", chemin);
   }, [chemin]);

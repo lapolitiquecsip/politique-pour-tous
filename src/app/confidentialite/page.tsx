@@ -26,7 +26,7 @@ const TRAITEMENTS: [string, string, string, string][] = [
   ["Parrainage : code, filleuls rattachés, commissions, identifiant du compte de versement Stripe (votre identité et votre IBAN sont saisis et conservés chez Stripe, jamais chez nous)",
     "Calculer et virer automatiquement les commissions", "Contrat ; obligations comptables et fiscales", "Durée du compte ; pièces comptables 10 ans"],
   ["Formulaire de contact : nom, e-mail, message", "Vous répondre", "Intérêt légitime (art. 6.1.f)", "2 ans"],
-  ["Mesure d'audience : pages vues, provenance, type d'appareil, identifiant tiré au hasard",
+  ["Mesure d'audience : pages vues, provenance (dont le lien de réseau social suivi pour venir), type d'appareil, identifiant tiré au hasard",
     "Statistiques de fréquentation anonymes", "Intérêt légitime ; traceur exempté de consentement (lignes directrices CNIL)", "13 mois"],
 ];
 
@@ -36,6 +36,7 @@ const TRACEURS: [string, string, string][] = [
   ["theme", "Mémoriser le thème clair ou sombre choisi", "Préférence d'interface — sans durée"],
   ["lpcs.visiteur, lpcs.session", "Mesure d'audience anonyme (voir ci-dessous)", "Exempté — 13 mois au plus ; la session s'efface à la fermeture de l'onglet"],
   ["lpcs.parrain", "Créditer la personne qui vous a recommandé le site, si vous êtes arrivé par son lien", "Avec votre accord, demandé à l'arrivée par un bandeau — 90 jours ; rien n'est posé si vous refusez"],
+  ["lpcs.via, lpcs.via-30j", "Mesure d'audience : savoir par quel lien d'un réseau social (Instagram, LinkedIn, TikTok) vous êtes arrivé, pour compter les visites et inscriptions qu'il amène", "Exempté — la durée de la visite, et 30 jours pour le dernier lien suivi ; rien n'est posé si vous refusez la mesure"],
   ["lpcs.sans-mesure", "Retenir votre refus de la mesure d'audience", "Strictement nécessaire — sans durée"],
   ["lpcs_followed_candidates, lpcs_commune_feed, pwa-install-dismissed", "Candidats suivis sans compte, commune choisie, bannière d'installation fermée", "Préférences restant sur votre appareil, jamais transmises"],
 ];

@@ -117,11 +117,25 @@ async function envoyerDemande(d: Demande): Promise<{ ok: boolean; id?: string; e
   return m.ok ? { ok: true, id: m.json?.messages?.[0]?.id } : { ok: false, erreur: `hors fenêtre de 24 h, modèle refusé : ${JSON.stringify(m.json?.error ?? m.json).slice(0, 400)}` };
 }
 
+/**
+ * La fenêtre de 24 h est-elle ouverte (dernier message d'Hippolyte il y a moins de 23 h 30) ?
+ * PIÈGE découvert le 02/12/2026 : fenêtre fermée, Meta ACCEPTE quand même un message libre (réponse 200
+ * et identifiant wamid) puis le jette sans rien dire (erreur 131047 envoyée plus tard, en statut
+ * « failed »). Rien n'était arrivé sur WhatsApp du 28/11 au soir au 02/12, récaps compris : il faut
+ * savoir AVANT d'envoyer.
+ */
+async function fenetreOuverte(s: SupabaseClient): Promise<boolean> {
+  const f = await lireEtat(s, "fenetre");
+  return !!f?.dernier_recu && Date.now() - Date.parse(f.dernier_recu) < 23.5 * 3600e3;
+}
+
 /** Message libre ; hors fenêtre, le modèle générique `qg_message`. */
-async function message(corps: string): Promise<boolean> {
-  const r = await texte(corps);
-  if (r.ok) return true;
-  if (!horsFenetre(r.json)) return false;
+async function message(corps: string, ouverte = true): Promise<boolean> {
+  if (ouverte) {
+    const r = await texte(corps);
+    if (r.ok) return true;
+    if (!horsFenetre(r.json)) return false;
+  }
   const m = await envoyer({
     type: "template",
     template: { name: env("QG_MODELE_MESSAGE", "qg_message"), language: { code: "fr" }, components: [{ type: "body", parameters: [{ type: "text", text: coupe(corps.replace(/\n+/g, " · "), 900) }] }] },
@@ -149,8 +163,22 @@ async function passage(s: SupabaseClient) {
   const { data: attente } = await s.from("qg_demandes").select("*")
     .eq("statut", "a_valider").is("whatsapp_envoye_le", null)
     .order("urgence", { ascending: false }).order("cree_le").limit(5);
+  const ouverte = await fenetreOuverte(s);
+  // Fenêtre fermée : les demandes (images, boutons) ne peuvent pas partir. Un modèle approuvé prévient
+  // Hippolyte (au plus toutes les 6 h, de 8 h à 22 h) ; sa réponse rouvre la fenêtre et elles partent.
+  let relance = false;
+  if (!ouverte && attente?.length) {
+    const derniere = (await lireEtat(s, "relance"))?.le;
+    const h = heureParis();
+    if (h >= 8 && h < 22 && (!derniere || Date.now() - Date.parse(derniere) > 6 * 3600e3)) {
+      const { count } = await s.from("qg_demandes").select("id", { count: "exact", head: true }).eq("statut", "a_valider").is("whatsapp_envoye_le", null);
+      relance = await message(`📬 ${count ?? attente.length} demande(s) t'attendent, dont « ${coupe(attente[0].titre, 90)} ». Réponds « ok » pour les recevoir ici avec leurs images et leurs boutons.`, false);
+      // Noté même en cas d'échec (modèle refusé) : pas un essai par minute.
+      await ecrireEtat(s, "relance", { le: new Date().toISOString(), ok: relance });
+    }
+  }
   let envoyees = 0;
-  for (const d of (attente ?? []) as Demande[]) {
+  for (const d of (ouverte ? attente ?? [] : []) as Demande[]) {
     const r = await envoyerDemande(d);
     await s.from("qg_demandes").update(r.ok
       ? { whatsapp_envoye_le: new Date().toISOString(), whatsapp_message_id: r.id, whatsapp_erreur: null }
@@ -166,9 +194,9 @@ async function passage(s: SupabaseClient) {
   const jour = jourParis();
   if (heureParis() === Number(env("QG_HEURE_RECAP", "21")) && (await lireEtat(s, "recap"))?.jour !== jour) {
     await ecrireEtat(s, "recap", { jour });
-    recap = await message(await texteRecap(s));
+    recap = await message(await texteRecap(s), ouverte);
   }
-  return { envoyees, recap };
+  return { envoyees, relance, ouverte, recap };
 }
 
 async function texteRecap(s: SupabaseClient): Promise<string> {
@@ -247,7 +275,12 @@ async function mediaRecu(s: SupabaseClient, m: any): Promise<string | null> {
 
 async function recevoir(s: SupabaseClient, m: any) {
   if (String(m.from || "").replace(/\D/g, "") !== NUMERO) return;   // un inconnu : ignoré
+  const etaitFermee = !(await fenetreOuverte(s));
   await ecrireEtat(s, "fenetre", { dernier_recu: new Date().toISOString() });
+  if (etaitFermee && /^\s*(ok|oui|go|vas-y|envoie)\b/i.test(m.text?.body ?? "")) {
+    const { count } = await s.from("qg_demandes").select("id", { count: "exact", head: true }).eq("statut", "a_valider").is("whatsapp_envoye_le", null);
+    if (count) { await texte(`📬 Je t'envoie ${count > 1 ? `les ${count} demandes en attente` : "la demande en attente"} (dans la minute).`); return; }
+  }
 
   // Bouton : réponse à un message (interactive) ou à un modèle (button).
   const charge: string | undefined = m.interactive?.button_reply?.id ?? m.button?.payload;
@@ -440,6 +473,17 @@ Deno.serve(async (req) => {
     for (const changement of entree.changes ?? []) {
       for (const m of changement.value?.messages ?? []) {
         try { await recevoir(s, m); } catch (e) { console.error("qg recevoir", e); }
+      }
+      // Message non remis (fenêtre fermée, image illisible…) : Meta le dit APRÈS coup, ici.
+      for (const st of changement.value?.statuses ?? []) {
+        if (st.status !== "failed") continue;
+        const e = st.errors?.[0];
+        const erreur = `non remis : ${e?.code ?? "?"} ${e?.title ?? ""} ${e?.error_data?.details ?? ""}`.trim().slice(0, 400);
+        try {
+          const { data: d } = await s.from("qg_demandes").update({ whatsapp_erreur: erreur, ...(e?.code === 131047 ? { whatsapp_envoye_le: null } : {}) })
+            .eq("whatsapp_message_id", st.id).select("id, titre, societe").maybeSingle();
+          await activite(s, { societe: d?.societe ?? "lpcs", equipe: "direction", agent: "co-ceo", genre: "attention", demande: d?.id ?? null, message: `WhatsApp n'a pas remis ${d ? `« ${d.titre} »` : "un message"} : ${erreur}` });
+        } catch (x) { console.error("qg statut", x); }
       }
     }
   }

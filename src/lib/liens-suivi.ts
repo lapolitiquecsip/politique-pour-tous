@@ -23,7 +23,6 @@ export const LIENS_SUIVI: LienSuivi[] = [
   { code: "li-message", reseau: "LinkedIn", endroit: "Messages privés", ou: "Quand tu envoies le site en message" },
   { code: "ig-bio", reseau: "Instagram", endroit: "Lien en bio", ou: "Profil › Modifier le profil › Liens" },
   { code: "ig-story", reseau: "Instagram", endroit: "Stories (sticker lien)", ou: "Sticker « Lien » dans une story" },
-  { code: "ig-une", reseau: "Instagram", endroit: "Stories à la une", ou: "Sticker « Lien » d'une story gardée à la une" },
   { code: "ig-message", reseau: "Instagram", endroit: "Messages privés", ou: "Quand tu envoies le site en message" },
   { code: "tt-bio", reseau: "TikTok", endroit: "Lien en bio", ou: "Profil › Modifier le profil › Site web" },
 ];

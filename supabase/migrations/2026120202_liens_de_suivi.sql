@@ -60,7 +60,11 @@ begin
         select rubrique, count(*) as vues, count(distinct visiteur) as visiteurs, round(avg(duree))::int as temps_moyen
         from (
           select visiteur,
-            least(extract(epoch from (lead(at) over (partition by session order by at) - at)), 1800) as duree,
+            -- Temps d'une page : écart jusqu'à la page suivante de la même visite. Au-delà de 30 min, le
+            -- visiteur était parti (onglet resté ouvert) : durée inconnue, hors moyenne (avant le
+            -- 02/12, l'écart était plafonné à 30 min et comptait, d'où des moyennes de 20 min par page).
+            case when lead(at) over (partition by session order by at) - at <= interval '30 minutes'
+                 then extract(epoch from (lead(at) over (partition by session order by at) - at)) end as duree,
             case
               when path = '/' then 'Accueil'
               when path like '/lois%' then 'Lois'
@@ -87,9 +91,16 @@ begin
           select distinct on (session) session, path from site_events
           where at >= debut and kind = 'vue' and path not like '/admin%' order by session, at) s
         group by path order by n desc limit 10) x),
+    -- Une visite = une suite d'événements du même onglet sans pause de plus de 30 min (avant le 02/12 :
+    -- tout l'onglet, d'où « 422 min » quand des onglets restaient ouverts des jours).
     'duree_moyenne_visite', (select round(avg(d))::int from (
-        select extract(epoch from (max(at) - min(at))) as d from site_events
-        where at >= debut and path not like '/admin%' group by session having count(*) > 1) s),
+        select extract(epoch from (max(at) - min(at))) as d from (
+          select session, at, sum(nouvelle) over (partition by session order by at) as visite from (
+            select session, at,
+              case when lag(at) over w is null or at - lag(at) over w > interval '30 minutes' then 1 else 0 end as nouvelle
+            from site_events where at >= debut and path not like '/admin%'
+            window w as (partition by session order by at)) e) v
+        group by session, visite having count(*) > 1) s),
     'en_ligne', (select count(distinct visiteur) from site_events where at > now() - interval '5 minutes'),
     'en_ligne_pages', (select coalesce(jsonb_agg(x), '[]'::jsonb) from (
         select path, count(distinct visiteur) as n from site_events
@@ -117,8 +128,13 @@ begin
     'liens', (select coalesce(jsonb_agg(x order by x.sessions desc), '[]'::jsonb) from (
         select v.via, v.sessions, v.visiteurs, v.vues, v.inscriptions, v.clics_offres, v.clics_paiement, v.paiements,
           (select round(avg(extract(epoch from (s.t1 - s.t0))))::int from (
-             select session, min(at) as t0, max(at) as t1 from site_events
-             where at >= debut and via = v.via and kind = 'vue' group by session having count(*) > 1) s) as duree_moyenne
+             select min(at) as t0, max(at) as t1 from (
+               select session, at, sum(nouvelle) over (partition by session order by at) as visite from (
+                 select session, at,
+                   case when lag(at) over w is null or at - lag(at) over w > interval '30 minutes' then 1 else 0 end as nouvelle
+                 from site_events where at >= debut and via = v.via and kind = 'vue'
+                 window w as (partition by session order by at)) e) x
+             group by session, visite having count(*) > 1) s) as duree_moyenne
         from (
           select via,
             count(distinct session) filter (where kind = 'vue') as sessions,

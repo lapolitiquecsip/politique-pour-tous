@@ -1,0 +1,445 @@
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+/**
+ * Le cerveau du co-CEO (03/12/2026). Demande d'Hippolyte : « qu'il réfléchisse, me parle de façon
+ * intelligente, donne les tâches et récupère les infos de tous les agents qu'il coordonne ».
+ *
+ * Une IA avec des outils (appel de fonctions, format OpenAI) :
+ *  - LIRE : vue d'ensemble, agents, activité, demandes, tâches, Instagram, rapport d'Iris, sujets possibles ;
+ *  - AGIR (en interne) : confier une tâche à un agent qui sait la lire (qg_taches), relancer un workflow,
+ *    renvoyer une demande sur WhatsApp, retenir une note ;
+ *  - DÉCIDER à la place d'Hippolyte : JAMAIS de lui-même. Seulement quand Hippolyte vient de l'écrire
+ *    (« valide le post Le Pen ») : outil réservé à la conversation, absent du tour horaire.
+ * Tout ce qui sort ou dépense passe toujours par une demande et ses boutons ✅ ❌ ✏️.
+ *
+ * Modèles : Gemini GRATUIT d'abord (API compatible OpenAI, cascade de modèles), DeepSeek en secours,
+ * plafonné à COCEO_BUDGET (2 $ par mois, décision du 03/12) dans ia_depenses (poste « coceo »), et
+ * jamais au-delà du plafond global de 20 $. Sans modèle : réponse simple (récap brut).
+ *
+ * Deux entrées : `converser` (un message d'Hippolyte) et `reflechir` (pg_cron, toutes les heures :
+ * le tour de l'équipe ; à 8 h, le point du matin). Le tour n'appelle l'IA que si quelque chose a changé.
+ */
+
+export type Ctx = {
+  s: SupabaseClient;
+  /** Envoie un message libre (ou le modèle qg_message si la fenêtre de 24 h est fermée). */
+  dire: (texte: string) => Promise<boolean>;
+  lireEtat: (cle: string) => Promise<any>;
+  ecrireEtat: (cle: string, valeur: unknown) => Promise<unknown>;
+  activite: (a: Record<string, unknown>) => Promise<unknown>;
+  renvoyerDemande: (id: string) => Promise<boolean>;
+  decider: (id: string, statut: string, commentaire?: string) => Promise<{ titre: string } | null>;
+  qgUrl: string;
+};
+
+type Message = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: any[]; tool_call_id?: string; [k: string]: unknown };
+type Mode = "conversation" | "tour" | "matin";
+
+const env = (k: string, d = "") => Deno.env.get(k) ?? d;
+const BUDGET = Number(env("COCEO_BUDGET", "2"));
+const BUDGET_GLOBAL = Number(env("IA_BUDGET_MOIS", "20"));
+const GEMINI = env("COCEO_MODELES", "gemini-3.6-flash,gemini-3.5-flash,gemini-flash-latest,gemini-3.1-flash-lite,gemini-flash-lite-latest")
+  .split(",").map((m) => m.trim()).filter(Boolean);
+
+/** Les agents qui savent lire une tâche (qg_taches) — à compléter quand un agent apprend à le faire. */
+const AGENTS_TACHES: Record<string, { workflow: string; mode: string; quoi: string }> = {
+  "tache:back:publications-reseaux.yml": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
+  "tache:back:instagram-production.yml": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
+  "tache:back:instagram-production.yml#basile": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
+};
+
+const paris = (d = new Date(), o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) =>
+  d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", ...o });
+const heureParis = () => Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }));
+const jourParis = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
+const court = (v: unknown, n: number) => { const t = typeof v === "string" ? v : JSON.stringify(v ?? ""); return t.length <= n ? t : t.slice(0, n - 1) + "…"; };
+const depuis = (h: number) => new Date(Date.now() - h * 3600e3).toISOString();
+
+/* ─────────────────────────────── Le modèle ─────────────────────────────── */
+
+async function depenseDuMois(s: SupabaseClient): Promise<{ coceo: number; total: number } | null> {
+  const debut = new Date(); debut.setUTCDate(1); debut.setUTCHours(0, 0, 0, 0);
+  const { data, error } = await s.from("ia_depenses").select("poste, usd").gte("cree_le", debut.toISOString()).limit(20000);
+  if (error) return null;
+  let coceo = 0, total = 0;
+  for (const x of data ?? []) { total += Number(x.usd || 0); if (x.poste === "coceo") coceo += Number(x.usd || 0); }
+  return { coceo, total };
+}
+
+/** Un tour de modèle : Gemini gratuit (modèle par modèle), puis DeepSeek si le budget le permet. */
+async function modele(s: SupabaseClient, messages: Message[], outils: unknown[], etat: { geminiKo: boolean; cout: number; modele: string }): Promise<Message | null> {
+  const cle = env("LLM_FREE_API_KEY");
+  if (cle && !etat.geminiKo) {
+    for (const m of GEMINI) {
+      try {
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+          method: "POST", signal: AbortSignal.timeout(40000),
+          headers: { Authorization: `Bearer ${cle}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ model: m, messages, tools: outils, tool_choice: "auto", temperature: 0.4, max_tokens: 6000, reasoning_effort: "low" }),
+        });
+        if (!r.ok) { console.log(`cerveau ${m} : ${r.status} ${court(await r.text().catch(() => ""), 200)}`); continue; }
+        const d = await r.json();
+        const msg = d?.choices?.[0]?.message;
+        if (msg && (msg.content?.trim() || msg.tool_calls?.length)) { etat.modele = m; return { ...msg, role: "assistant", content: msg.content ?? null }; }
+      } catch (e) { console.log(`cerveau ${m} : ${(e as Error).message}`); }
+    }
+    etat.geminiKo = true;   // saturé : pas retenté dans la même réflexion
+  }
+  const ds = env("DEEPSEEK_API_KEY");
+  const dep = await depenseDuMois(s);
+  if (!ds || !dep || dep.coceo >= BUDGET || dep.total >= BUDGET_GLOBAL) { console.log("cerveau : pas de secours (clé, budget ou journal illisible)"); return null; }
+  // DeepSeek ne connaît pas les champs propres à Gemini (signatures de pensée) : on les retire.
+  const propres = messages.map(({ extra_content: _e, ...m }) => ({ ...m, tool_calls: m.tool_calls?.map(({ extra_content: _x, ...t }: any) => t) }));
+  try {
+    const r = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST", signal: AbortSignal.timeout(60000),
+      headers: { Authorization: `Bearer ${ds}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "deepseek-chat", messages: propres, tools: outils, tool_choice: "auto", temperature: 0.4, max_tokens: 3000 }),
+    });
+    if (!r.ok) { console.log(`cerveau deepseek : ${r.status}`); return null; }
+    const d = await r.json();
+    const u = d?.usage || {};
+    // Borne haute du tarif deepseek-chat : 0,27 $ / M en entrée, 1,10 $ / M en sortie.
+    const cout = ((u.prompt_tokens || 0) * 0.27 + (u.completion_tokens || 0) * 1.1) / 1e6;
+    etat.cout += cout; etat.modele = "deepseek-chat";
+    if (cout > 0) await s.from("ia_depenses").insert({ poste: "coceo", modele: "deepseek-chat", usd: Number(cout.toFixed(5)), detail: "co-CEO WhatsApp" });
+    const msg = d?.choices?.[0]?.message;
+    return msg ? { ...msg, role: "assistant", content: msg.content ?? null } : null;
+  } catch (e) {
+    console.log(`cerveau deepseek : ${(e as Error).message}`);
+    return null;
+  }
+}
+
+/* ─────────────────────────────── Les outils ─────────────────────────────── */
+
+const fn = (name: string, description: string, properties: Record<string, unknown> = {}, required: string[] = []) =>
+  ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } });
+const txt = (description: string) => ({ type: "string", description });
+const num = (description: string) => ({ type: "number", description });
+
+function outils(mode: Mode) {
+  const liste = [
+    fn("vue_ensemble", "État de toute l'organisation en un coup d'œil : agents en panne ou en alerte, décisions qui attendent Hippolyte, tâches en cours, soldes (Treg, DeepSeek, Anthropic), dépenses IA du mois, compte Instagram, dernier rapport d'Iris. À appeler d'abord pour toute question générale."),
+    fn("agents", "Liste des agents (prénom, métier, équipe, outil, rythme, dernier passage, état, dernier message). Filtrer par équipe, état ou texte (prénom, métier, identifiant).", {
+      equipe: txt("direction | marketing | production | developpement | prospection"), etat: txt("ok | attention | panne"), recherche: txt("prénom, métier ou bout d'identifiant"),
+    }),
+    fn("activite", "Le fil d'activité du QG (ce que les agents ont fait, réussi, raté).", {
+      agent: txt("identifiant d'agent (ex. tache:back:instagram-production.yml)"), equipe: txt("équipe"), genre: txt("info | succes | attention | panne | decision"),
+      heures: num("profondeur en heures (24 par défaut, 168 au plus)"), recherche: txt("mot à chercher dans les messages"),
+    }),
+    fn("demandes", "Les demandes de validation (posts, envois, choix) : en attente, validées, refusées, exécutées, en échec.", {
+      statut: txt("a_valider | a_modifier | validee | refusee | executee | echec | annulee (toutes si vide)"), jours: num("profondeur en jours (3 par défaut)"), recherche: txt("mot du titre"),
+    }),
+    fn("taches", "Les tâches confiées aux agents et leur résultat.", { statut: txt("a_faire | en_cours | faite | echec | annulee (toutes si vide)") }),
+    fn("instagram", "Le compte Instagram : abonnés et portée des 7 derniers jours, derniers posts avec leurs chiffres, stratégie active (calendrier des créneaux)."),
+    fn("rapport_iris", "Le rapport du matin d'Iris (veille de 26 comptes média : posts qui sortent du lot, formats, accroches, sujets repris)."),
+    fn("chercher_sujet", "Trouve de quoi faire un post : candidats à la présidentielle (slug, portrait validé ou non) et idées de Lucie (veille du site et de l'actu, clé, importance) qui correspondent au texte.", {
+      texte: txt("nom de candidat, thème ou sujet d'actu (vide = les meilleures idées du moment)"),
+    }),
+    fn("confier_tache", `Confie une tâche à un agent qui sait la lire, et le lance aussitôt. Agents possibles : ${Object.entries(AGENTS_TACHES).filter(([k]) => !k.includes("#")).map(([k, v]) => `${k} (${v.quoi})`).join(" ; ")}. Pour un post : parametres = { type: "programme" | "actu", slug (candidat, via chercher_sujet), cle (idée de Lucie, via chercher_sujet), indice (thème visé), heure (ISO, heure de publication voulue), consigne (pour le rédacteur), test (true = rien ne sera publié) }. Le post revient ensuite en validation sur WhatsApp.`, {
+      agent: txt("identifiant de l'agent"), consigne: txt("la tâche en une phrase claire"), parametres: { type: "object", description: "paramètres lisibles par l'agent" }, pour_le: txt("échéance ISO (facultatif)"),
+    }, ["agent", "consigne"]),
+    fn("relancer_agent", "Relance tout de suite un agent qui tourne sur GitHub (identifiant « tache:back:<fichier>.yml »), par exemple après une panne passagère. Limité : une fois toutes les 2 heures par agent.", {
+      agent: txt("identifiant de l'agent"), mode: txt("mode du workflow si besoin (ex. « veille » pour Iris, « preparer » pour les posts)"),
+    }, ["agent"]),
+    fn("renvoyer_demande", "Renvoie à Hippolyte sur WhatsApp une demande en attente, avec toutes ses images et ses boutons.", { id: txt("identifiant de la demande") }, ["id"]),
+    fn("memoriser", "Retient une note durable (préférence d'Hippolyte, consigne permanente, contexte). Relue à chaque conversation.", { note: txt("la note, courte") }, ["note"]),
+    fn("oublier", "Efface une note retenue.", { numero: num("numéro de la note (voir la liste dans tes consignes)") }, ["numero"]),
+  ];
+  if (mode === "conversation") liste.push(fn("decider_demande", "Applique UNE décision qu'Hippolyte vient d'écrire EXPLICITEMENT dans son dernier message (« valide le post Le Pen », « couleur 2 », « refuse la demande X », « refais-le plus court »). Jamais de ta propre initiative.", {
+    id: txt("identifiant de la demande"), decision: txt("valider | refuser | modifier"), consigne: txt("pour « modifier » : la consigne exacte (ex. « 2 » pour la couleur 2, ou le texte à changer)"),
+  }, ["id", "decision"]));
+  return liste;
+}
+
+async function vueEnsemble(c: Ctx) {
+  const s = c.s;
+  const [agents, attente, taches, iris, compte, posts, dep] = await Promise.all([
+    s.from("qg_agents").select("id, prenom, metier, equipe, dernier_etat, dernier_message, dernier_passage").eq("actif", true),
+    s.from("qg_demandes").select("id, titre, agent, statut, cree_le, whatsapp_envoye_le").in("statut", ["a_valider", "a_modifier", "validee"]).order("cree_le").limit(15),
+    s.from("qg_taches").select("id, agent, consigne, statut, resultat, maj_le").or(`statut.in.(a_faire,en_cours),maj_le.gte.${depuis(48)}`).order("maj_le", { ascending: false }).limit(10),
+    s.from("iris_rapports").select("jour, texte").order("jour", { ascending: false }).limit(1).maybeSingle(),
+    s.from("instagram_compte").select("jour, abonnes, portee, vues").order("jour", { ascending: false }).limit(1).maybeSingle(),
+    s.from("instagram_posts").select("publie_le, format, permalink, portee, likes, commentaires, enregistrements, partages").order("publie_le", { ascending: false }).limit(3),
+    depenseDuMois(s),
+  ]);
+  const parEtat: Record<string, number> = {};
+  for (const a of agents.data ?? []) parEtat[a.dernier_etat ?? "inconnu"] = (parEtat[a.dernier_etat ?? "inconnu"] ?? 0) + 1;
+  const ligne = (a: any) => ({ id: a.id, qui: `${a.prenom} (${a.metier}, ${a.equipe})`, message: court(a.dernier_message, 160), passage: a.dernier_passage ? paris(new Date(a.dernier_passage)) : null });
+  const soldes: Record<string, unknown> = {};
+  for (const k of ["treg_solde", "deepseek_solde", "anthropic_etat"]) {
+    const v = await c.lireEtat(k);
+    soldes[k] = v ? { solde: v.solde ?? v.estimation ?? null, etat: v.etat ?? null, releve: v.le ?? null } : null;
+  }
+  return {
+    maintenant: paris(),
+    agents: { total: agents.data?.length ?? 0, par_etat: parEtat, en_panne: (agents.data ?? []).filter((a: any) => a.dernier_etat === "panne").map(ligne), en_alerte: (agents.data ?? []).filter((a: any) => a.dernier_etat === "attention").slice(0, 10).map(ligne) },
+    decisions_en_attente: (attente.data ?? []).map((d: any) => ({ id: d.id, titre: court(d.titre, 120), statut: d.statut, depuis: paris(new Date(d.cree_le)), envoyee_sur_whatsapp: !!d.whatsapp_envoye_le })),
+    taches: (taches.data ?? []).map((t: any) => ({ ...t, consigne: court(t.consigne, 140), resultat: court(t.resultat, 200) })),
+    soldes,
+    depenses_ia_du_mois_usd: dep ? { co_ceo: Number(dep.coceo.toFixed(3)), total: Number(dep.total.toFixed(2)), plafond_total: BUDGET_GLOBAL, plafond_co_ceo: BUDGET } : "illisible",
+    instagram: { compte: compte.data, derniers_posts: posts.data },
+    iris: iris.data ? { jour: iris.data.jour, debut: court(iris.data.texte, 700) } : null,
+  };
+}
+
+async function executer(c: Ctx, mode: Mode, nom: string, a: Record<string, any>): Promise<unknown> {
+  const s = c.s;
+  switch (nom) {
+    case "vue_ensemble": return await vueEnsemble(c);
+    case "agents": {
+      let q = s.from("qg_agents").select("id, prenom, metier, equipe, service_nom, role, outil, rythme, actif, dernier_passage, dernier_etat, dernier_message").order("ordre").limit(45);
+      if (a.equipe) q = q.eq("equipe", String(a.equipe));
+      if (a.etat) q = q.eq("dernier_etat", String(a.etat));
+      if (a.recherche) { const r = String(a.recherche).replace(/[,()%]/g, " ").trim(); q = q.or(`prenom.ilike.%${r}%,metier.ilike.%${r}%,id.ilike.%${r}%,role.ilike.%${r}%`); }
+      const { data } = await q;
+      return (data ?? []).map((x: any) => ({ ...x, role: court(x.role, 160), dernier_message: court(x.dernier_message, 160), dernier_passage: x.dernier_passage ? paris(new Date(x.dernier_passage)) : null }));
+    }
+    case "activite": {
+      let q = s.from("qg_activite").select("le, agent, equipe, genre, message, lien").gte("le", depuis(Math.min(168, Number(a.heures) || 24))).order("le", { ascending: false }).limit(40);
+      if (a.agent) q = q.eq("agent", String(a.agent));
+      if (a.equipe) q = q.eq("equipe", String(a.equipe));
+      if (a.genre) q = q.eq("genre", String(a.genre));
+      if (a.recherche) q = q.ilike("message", `%${String(a.recherche).replace(/[%]/g, "")}%`);
+      const { data } = await q;
+      return (data ?? []).map((x: any) => ({ quand: paris(new Date(x.le)), agent: x.agent, genre: x.genre, message: court(x.message, 260) }));
+    }
+    case "demandes": {
+      let q = s.from("qg_demandes").select("id, titre, statut, agent, action, cree_le, decide_le, commentaire, resultat, resume, apercu").gte("cree_le", depuis(24 * Math.min(30, Number(a.jours) || 3))).order("cree_le", { ascending: false }).limit(20);
+      if (a.statut) q = q.eq("statut", String(a.statut));
+      if (a.recherche) q = q.ilike("titre", `%${String(a.recherche).replace(/[%]/g, "")}%`);
+      const { data } = await q;
+      return (data ?? []).map((d: any) => ({
+        id: d.id, titre: court(d.titre, 150), statut: d.statut, action: d.action, agent: d.agent, cree: paris(new Date(d.cree_le)),
+        decide: d.decide_le ? paris(new Date(d.decide_le)) : null, consigne: court(d.commentaire, 200), resultat: court(d.resultat, 240), resume: court(d.resume, 300),
+        heure_prevue: d.apercu?.heure ? paris(new Date(d.apercu.heure)) : null, test: !!d.apercu?.sujet?.essai,
+      }));
+    }
+    case "taches": {
+      let q = s.from("qg_taches").select("id, agent, consigne, parametres, pour_le, statut, resultat, donnee_par, cree_le, maj_le").order("cree_le", { ascending: false }).limit(20);
+      if (a.statut) q = q.eq("statut", String(a.statut));
+      const { data } = await q;
+      return data ?? [];
+    }
+    case "instagram": {
+      const [compte, posts, strat] = await Promise.all([
+        s.from("instagram_compte").select("jour, abonnes, portee, vues, visites_profil, interactions").order("jour", { ascending: false }).limit(7),
+        s.from("instagram_posts").select("publie_le, format, permalink, portee, vues, likes, commentaires, enregistrements, partages, abonnements, score, legende").order("publie_le", { ascending: false }).limit(8),
+        s.from("instagram_strategie").select("version, active_depuis, calendrier, regles").eq("statut", "active").maybeSingle(),
+      ]);
+      return { compte: compte.data, posts: (posts.data ?? []).map((p: any) => ({ ...p, legende: court(p.legende, 120) })), strategie: strat.data };
+    }
+    case "rapport_iris": {
+      const { data } = await s.from("iris_rapports").select("jour, texte").order("jour", { ascending: false }).limit(1).maybeSingle();
+      return data ? { jour: data.jour, texte: court(data.texte, 3500) } : "aucun rapport";
+    }
+    case "chercher_sujet": {
+      const t = String(a.texte ?? "").trim();
+      const mot = t.replace(/[,()%]/g, " ").trim();
+      const [gens, idees, portraits] = await Promise.all([
+        mot ? s.from("presidential_candidates").select("slug, full_name, party, status").or(`full_name.ilike.%${mot}%,slug.ilike.%${mot.toLowerCase().replace(/\s+/g, "-")}%,party.ilike.%${mot}%`).limit(6) : Promise.resolve({ data: [] as any[] }),
+        (mot
+          ? s.from("veille_posts").select("cle, titre, importance, jour, statut").ilike("titre", `%${mot}%`).gte("jour", depuis(24 * 10).slice(0, 10))
+          : s.from("veille_posts").select("cle, titre, importance, jour, statut").eq("statut", "pret").gte("jour", depuis(48).slice(0, 10))
+        ).order("importance", { ascending: false }).limit(10),
+        s.storage.from("publications").list("portraits", { limit: 1000 }),
+      ]);
+      const avec = new Set((portraits.data ?? []).map((f: any) => f.name.replace(/\.png$/, "")));
+      return {
+        candidats: (gens.data ?? []).map((g: any) => ({ ...g, portrait_valide: avec.has(g.slug) })),
+        idees_de_lucie: (idees.data ?? []).map((i: any) => ({ ...i, titre: court(i.titre, 160) })),
+      };
+    }
+    case "confier_tache": {
+      const agent = String(a.agent ?? "");
+      const cible = AGENTS_TACHES[agent];
+      if (!cible) return { erreur: `${agent} ne sait pas encore lire une tâche. Agents possibles : ${Object.keys(AGENTS_TACHES).join(", ")}. Sinon : relancer_agent, ou le dire à Hippolyte (une évolution de code).` };
+      const { data, error } = await s.from("qg_taches").insert({ agent, consigne: court(a.consigne, 1000), parametres: a.parametres ?? {}, pour_le: a.pour_le || null, donnee_par: mode === "conversation" ? "hippolyte" : "co-ceo" }).select("id").single();
+      if (error) return { erreur: error.message };
+      const { error: e2 } = await s.rpc("gh_declencher", { fichier: cible.workflow, entrees: { mode: cible.mode } });
+      await c.activite({ societe: "lpcs", equipe: "direction", agent: "co-ceo", genre: "info", message: `Tâche confiée à ${agent} : ${court(a.consigne, 200)}` });
+      return { tache: data.id, lancee: !e2, note: e2 ? `tâche enregistrée, lancement immédiat raté (${e2.message}) : elle partira avec la préparation de 8 h 10` : "l'agent est lancé (quelques minutes) ; le post arrivera en validation sur WhatsApp" };
+    }
+    case "relancer_agent": {
+      const agent = String(a.agent ?? "");
+      const f = /^tache:back:([a-z0-9-]+\.yml)/.exec(agent)?.[1];
+      if (!f) return { erreur: "seuls les agents « tache:back:<fichier>.yml » (workflows GitHub du backend) peuvent être relancés d'ici" };
+      const journal = (await c.lireEtat("cerveau_relances")) ?? {};
+      if (journal[f] && Date.now() - Date.parse(journal[f]) < 2 * 3600e3) return { erreur: `déjà relancé à ${paris(new Date(journal[f]), { hour: "2-digit", minute: "2-digit" })} : attendre avant de recommencer` };
+      const { error } = await s.rpc("gh_declencher", { fichier: f, entrees: a.mode ? { mode: String(a.mode) } : {} });
+      if (error) return { erreur: error.message };
+      await c.ecrireEtat("cerveau_relances", { ...journal, [f]: new Date().toISOString() });
+      await c.activite({ societe: "lpcs", equipe: "direction", agent: "co-ceo", genre: "info", message: `Relance de ${agent}${a.mode ? ` (mode ${a.mode})` : ""}` });
+      return { relance: f, note: "lancé sur GitHub ; résultat visible dans l'activité d'ici quelques minutes (si le workflow refuse le mode, rien ne part)" };
+    }
+    case "renvoyer_demande": return { envoyee: await c.renvoyerDemande(String(a.id)) };
+    case "memoriser": {
+      const notes: string[] = (await c.lireEtat("cerveau_memoire"))?.notes ?? [];
+      notes.push(court(a.note, 300));
+      await c.ecrireEtat("cerveau_memoire", { notes: notes.slice(-40) });
+      return { ok: true, nombre: notes.length };
+    }
+    case "oublier": {
+      const notes: string[] = (await c.lireEtat("cerveau_memoire"))?.notes ?? [];
+      const n = Number(a.numero) - 1;
+      if (!(n >= 0 && n < notes.length)) return { erreur: "numéro inconnu" };
+      const [retiree] = notes.splice(n, 1);
+      await c.ecrireEtat("cerveau_memoire", { notes });
+      return { oubliee: retiree };
+    }
+    case "decider_demande": {
+      if (mode !== "conversation") return { erreur: "interdit hors conversation" };
+      const statut = ({ valider: "validee", refuser: "refusee", modifier: "a_modifier" } as Record<string, string>)[String(a.decision)];
+      if (!statut) return { erreur: "decision = valider | refuser | modifier" };
+      if (statut === "a_modifier" && !String(a.consigne ?? "").trim()) return { erreur: "il faut la consigne pour « modifier »" };
+      const d = await c.decider(String(a.id), statut, statut === "a_modifier" ? String(a.consigne) : undefined);
+      return d ? { ok: true, titre: d.titre, statut } : { erreur: "demande introuvable ou déjà décidée" };
+    }
+  }
+  return { erreur: `outil inconnu : ${nom}` };
+}
+
+/* ─────────────────────────────── La réflexion ─────────────────────────────── */
+
+async function consignes(c: Ctx, mode: Mode): Promise<string> {
+  const notes: string[] = (await c.lireEtat("cerveau_memoire"))?.notes ?? [];
+  const { data: equipes } = await c.s.from("qg_agents").select("equipe").eq("actif", true);
+  const compte: Record<string, number> = {};
+  for (const e of equipes ?? []) compte[e.equipe] = (compte[e.equipe] ?? 0) + 1;
+  return `Tu es le co-CEO de LPCS (« La politique, c'est simple », lapolitiquecestsimple.fr), un site qui explique la politique française de façon neutre. Hippolyte, le fondateur, est le CEO : c'est un étudiant, il a toujours le dernier mot. Tu lui parles sur WhatsApp.
+
+Ton rôle : coordonner toute l'équipe d'agents IA (${Object.entries(compte).map(([e, n]) => `${e} ${n}`).join(", ")}), savoir à tout moment ce qui marche et ce qui casse, confier les tâches, relancer ce qui bloque, et lui dire l'essentiel, comme un vrai bras droit : clair, direct, chaleureux, proactif, jamais bavard.
+
+Équipe réseaux sociaux (marketing) : Noémie (community manager, choisit le sujet du jour et la stratégie), Lucie (déniche les idées de posts dans le site et l'actu), Iris (statistiques Instagram et veille de 26 comptes média), Basile (rédacteur), Rose (graphiste, dessine avec l'atelier de templates d'Hippolyte). Les posts : programmes des candidats à la présidentielle 2027 (rotation, égalité de traitement stricte entre candidats) et actus décryptées. La production du site : des dizaines d'agents qui collectent lois, votes, élus, débats, etc.
+
+Règles absolues :
+- Rien ne sort (publication, envoi, dépense) sans une demande validée par Hippolyte avec ses boutons ✅ ❌ ✏️. Tu ne décides JAMAIS à sa place ; « decider_demande » seulement s'il vient de l'écrire noir sur blanc.
+- Neutralité politique totale ; aucun candidat favorisé.
+- Budget IA total : 20 $ par mois. Ne lance rien de coûteux sans raison.
+- Jamais de secret (clé, jeton, mot de passe) dans un message.
+- Ne jamais inventer : vérifie avec tes outils avant d'affirmer un chiffre, un état, une date ou une CAUSE. Une cause de panne se lit dans le message de l'agent ou dans l'activité ; si elle n'y est pas, dis « cause inconnue » et propose de regarder. Quand tu cites une liste (agents en panne…), cite-la en entier ou dis combien tu en omets. Si tu ne sais pas, dis-le.
+
+Style WhatsApp : français, phrases courtes, *gras* avec des astérisques simples, listes avec « • », pas de titres Markdown (#), pas de tableau. Le plus souvent moins de 900 signes. Tutoie Hippolyte. Va droit au but, donne ton avis et une recommandation quand c'est utile.
+
+Pour un post demandé par Hippolyte : chercher_sujet (candidat ou idée de Lucie), puis confier_tache à Noémie (tache:back:publications-reseaux.yml) avec les paramètres ; dis-lui que le post arrivera en validation. Un candidat sans portrait validé ne peut pas avoir de post programme.
+
+Maintenant : ${paris()} (heure de Paris).${c.qgUrl ? ` Le QG (application) : ${c.qgUrl}` : ""}
+${notes.length ? `\nCe qu'Hippolyte t'a demandé de retenir :\n${notes.map((n, i) => `${i + 1}. ${n}`).join("\n")}` : ""}${mode === "conversation" ? "" : `
+
+${mode === "matin" ? `C'est le POINT DU MATIN (8 h). Fais le tour avec vue_ensemble (et d'autres outils si besoin) puis écris le message du matin : ce qui s'est passé depuis hier soir, ce qui est en panne et ce que tu as fait ou proposes, les décisions qui l'attendent, ce qui est prévu aujourd'hui (posts, tâches), et 1 à 3 priorités. Court et utile.` : `C'est ton TOUR HORAIRE automatique (Hippolyte ne t'a rien demandé). Regarde les changements listés, agis si c'est utile (relancer un agent après une panne passagère, une seule fois), puis décide s'il faut le prévenir. S'il n'y a rien qui mérite son attention, réponds exactement « SILENCE ». ${heureParis() >= 22 || heureParis() < 8 ? "C'est la nuit : ne le réveille que pour une vraie urgence (site en panne, dépense anormale, publication ratée) en commençant ton message par « URGENT » ; sinon écris le message normalement, il attendra le point du matin." : "Ne le dérange pas pour des broutilles : une panne qui s'est réparée seule, une alerte sans conséquence."}`}`}`;
+}
+
+/** La boucle : le modèle appelle des outils jusqu'à sa réponse finale (8 tours au plus). */
+async function penser(c: Ctx, mode: Mode, messages: Message[]): Promise<{ texte: string | null; modele: string; cout: number }> {
+  const etat = { geminiKo: false, cout: 0, modele: "" };
+  const liste = outils(mode);
+  for (let tour = 0; tour < 8; tour++) {
+    const r = await modele(c.s, messages, liste, etat);
+    if (!r) return { texte: null, modele: etat.modele, cout: etat.cout };
+    messages.push(r);
+    if (!r.tool_calls?.length) return { texte: (r.content ?? "").trim() || null, modele: etat.modele, cout: etat.cout };
+    for (const appel of r.tool_calls) {
+      let args: Record<string, any> = {};
+      try { args = JSON.parse(appel.function?.arguments || "{}"); } catch { /* arguments illisibles : outil appelé sans */ }
+      let resultat: unknown;
+      try { resultat = await executer(c, mode, appel.function?.name, args); } catch (e) { resultat = { erreur: (e as Error).message }; }
+      messages.push({ role: "tool", tool_call_id: appel.id, content: court(resultat, 9000) });
+    }
+  }
+  messages.push({ role: "user", content: "Conclus maintenant en une réponse, sans nouvel outil." });
+  const fin = await modele(c.s, messages, [], etat);
+  return { texte: (fin?.content ?? "").trim() || null, modele: etat.modele, cout: etat.cout };
+}
+
+type Echange = { r: "user" | "assistant"; t: string; le: string };
+async function fil(c: Ctx): Promise<Echange[]> { return (await c.lireEtat("cerveau_fil"))?.echanges ?? []; }
+async function ajouterAuFil(c: Ctx, ...e: Echange[]) {
+  const tout = [...(await fil(c)), ...e].filter((x) => Date.now() - Date.parse(x.le) < 3 * 86400e3).slice(-16);
+  await c.ecrireEtat("cerveau_fil", { echanges: tout });
+}
+
+/** Un message d'Hippolyte : réponse réfléchie (null si aucun modèle n'a répondu). */
+export async function converser(c: Ctx, texteRecu: string, garder = true): Promise<string | null> {
+  const passe = await fil(c);
+  const messages: Message[] = [
+    { role: "system", content: await consignes(c, "conversation") },
+    ...passe.map((e) => ({ role: e.r, content: e.t } as Message)),
+    { role: "user", content: texteRecu },
+  ];
+  const r = await penser(c, "conversation", messages);
+  const maintenant = new Date().toISOString();
+  if (garder) await ajouterAuFil(c, { r: "user", t: court(texteRecu, 1500), le: maintenant }, ...(r.texte ? [{ r: "assistant" as const, t: court(r.texte, 2500), le: maintenant }] : []));
+  if (r.texte) await c.activite({ societe: "lpcs", equipe: "direction", agent: "co-ceo", genre: "info", message: `Conversation (${r.modele}${r.cout ? `, ${r.cout.toFixed(4)} $` : ""}) : « ${court(texteRecu, 120)} »` });
+  return r.texte;
+}
+
+/**
+ * Le tour horaire (pg_cron) et le point du matin. Sans changement notable, l'IA n'est pas appelée.
+ * Notable : un agent qui passe en panne, une tâche finie ou ratée, une décision qui attend depuis plus
+ * de 6 h (rappelée une fois), une panne ou une alerte dans l'activité depuis le tour précédent.
+ */
+export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
+  const s = c.s;
+  const h = heureParis();
+  const jour = jourParis();
+  const memo = (await c.lireEtat("cerveau_tour")) ?? {};
+  const dernier = memo.le ?? depuis(1);
+  // Le point du matin à 8 h ; s'il n'a pas pu se faire (modèles saturés), retenté jusqu'à midi.
+  const matin = h >= 8 && h < 12 && memo.matin !== jour;
+
+  const [{ data: pannes }, { data: finies }, { data: vieilles }, { data: alertes }] = await Promise.all([
+    s.from("qg_agents").select("id, prenom, metier, dernier_message").eq("actif", true).eq("dernier_etat", "panne"),
+    s.from("qg_taches").select("id, agent, consigne, statut, resultat").in("statut", ["faite", "echec"]).gte("maj_le", dernier),
+    s.from("qg_demandes").select("id, titre, cree_le").eq("statut", "a_valider").lte("whatsapp_envoye_le", depuis(6)),
+    s.from("qg_activite").select("agent, genre, message").in("genre", ["panne", "attention"]).neq("agent", "co-ceo").gte("le", dernier).limit(30),
+  ]);
+  const dejaPannes = new Set<string>(memo.pannes ?? []);
+  const dejaRappels = new Set<string>(memo.rappels ?? []);
+  const nouvellesPannes = (pannes ?? []).filter((p: any) => !dejaPannes.has(p.id));
+  const rappels = (vieilles ?? []).filter((d: any) => !dejaRappels.has(d.id));
+  const changements = [
+    ...nouvellesPannes.map((p: any) => `Agent en panne : ${p.prenom} (${p.metier}, ${p.id}) — ${court(p.dernier_message, 200)}`),
+    ...(finies ?? []).map((t: any) => `Tâche ${t.statut === "faite" ? "faite" : "RATÉE"} (${t.agent}) : ${court(t.consigne, 150)} → ${court(t.resultat, 250)}`),
+    ...rappels.map((d: any) => `Décision qui attend Hippolyte depuis ${paris(new Date(d.cree_le))} : ${court(d.titre, 140)} (id ${d.id})`),
+    ...(alertes ?? []).map((a: any) => `Activité ${a.genre} (${a.agent}) : ${court(a.message, 200)}`),
+  ];
+  const nouveauMemo = {
+    le: new Date().toISOString(), matin: matin ? jour : memo.matin,
+    pannes: (pannes ?? []).map((p: any) => p.id),   // une panne réparée puis revenue sera signalée de nouveau
+    rappels: [...dejaRappels, ...rappels.map((d: any) => d.id)].slice(-60),
+    reserve: memo.reserve ?? [],
+  };
+  if (!matin && !changements.length) { await c.ecrireEtat("cerveau_tour", nouveauMemo); return { ia: false, changements: 0 }; }
+
+  const reserve: string[] = memo.reserve ?? [];
+  const contexte = matin
+    ? `Point du matin. Messages gardés pour toi pendant la nuit :\n${reserve.length ? reserve.map((r) => `• ${r}`).join("\n") : "(aucun)"}\n\nChangements depuis le dernier tour :\n${changements.length ? changements.map((x) => `• ${x}`).join("\n") : "(aucun)"}`
+    : `Changements depuis ton tour précédent (${paris(new Date(dernier), { hour: "2-digit", minute: "2-digit" })}) :\n${changements.map((x) => `• ${x}`).join("\n")}`;
+  const passe = await fil(c);
+  const messages: Message[] = [
+    { role: "system", content: await consignes(c, matin ? "matin" : "tour") },
+    ...passe.slice(-6).map((e) => ({ role: e.r, content: e.t } as Message)),
+    { role: "user", content: `[Message automatique du système, pas d'Hippolyte]\n${contexte}` },
+  ];
+  const r = await penser(c, matin ? "matin" : "tour", messages);
+  // On n'avance la mémoire du tour qu'une fois la réflexion faite : sans modèle, les changements seront revus.
+  if (!r.texte) return { ia: true, reponse: null, changements: changements.length };
+  const silence = /^SILENCE\b/i.test(r.texte);
+  const nuit = h >= 22 || h < 8;
+  const urgent = /^\W*URGENT/i.test(r.texte);
+  let envoye = false;
+  if (!silence) {
+    if (nuit && !urgent) nouveauMemo.reserve = [...reserve, court(r.texte, 600)].slice(-10);
+    else {
+      envoye = await c.dire(r.texte);
+      if (envoye) {
+        await ajouterAuFil(c, { r: "assistant", t: court(r.texte, 2500), le: new Date().toISOString() });
+        if (matin) nouveauMemo.reserve = [];
+      }
+    }
+  }
+  await c.ecrireEtat("cerveau_tour", nouveauMemo);
+  await c.activite({ societe: "lpcs", equipe: "direction", agent: "co-ceo", genre: "info", message: `${matin ? "Point du matin" : "Tour de l'équipe"} (${changements.length} changement(s), ${r.modele}${r.cout ? `, ${r.cout.toFixed(4)} $` : ""}) : ${silence ? "rien à signaler" : envoye ? "message envoyé" : nuit ? "gardé pour le matin" : "message non envoyé"}` });
+  return { ia: true, silence, envoye, nuit, changements: changements.length, modele: r.modele };
+}

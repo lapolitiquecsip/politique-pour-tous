@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { converser, reflechir, type Ctx } from "./cerveau.ts";
 
 /**
  * Le co-CEO (24/11/2026) — passerelle entre les agents et le WhatsApp d'Hippolyte.
@@ -533,22 +534,53 @@ async function recevoir(s: SupabaseClient, m: any) {
     await texte("📎 Image rangée dans le QG (onglet Activité). Pour la joindre à une demande, appuie d'abord sur ✏️ Modifier.");
     return;
   }
-  // Petites commandes.
+  // « attente » tout seul : renvoyer les demandes en attente (instantané, sans IA).
   const mot = corps.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  if (/^(etat|recap|bilan)\b/.test(mot)) { await texte(await texteRecap(s)); return; }
-  if (/^(attente|en attente|demandes)\b/.test(mot)) {
+  if (/^(attente|en attente|demandes)\s*[.!?]?$/.test(mot)) {
     const { data } = await s.from("qg_demandes").select("*").eq("statut", "a_valider").order("cree_le").limit(5);
     if (!data?.length) { await texte("Aucune demande en attente. 👌"); return; }
     for (const d of data as Demande[]) await envoyerDemande(d);
     return;
   }
+  // Tout le reste : le cerveau (03/12). « … est en train d'écrire » pendant qu'il réfléchit.
+  if (m.id) await graph(`${env("WHATSAPP_PHONE_NUMBER_ID")}/messages`, { messaging_product: "whatsapp", status: "read", message_id: m.id, typing_indicator: { type: "text" } }).catch(() => null);
+  const reponse = await converser(contexte(s), corps).catch((e) => { console.error("cerveau", e); return null; });
+  if (reponse) { await texte(reponse); return; }
+  // Sans modèle disponible : l'ancien co-CEO.
+  if (/^(etat|recap|bilan)\b/.test(mot)) { await texte(await texteRecap(s)); return; }
   await texte([
-    "Je suis le co-CEO de tes agents. Ce que je comprends :",
+    "🧠 Mon cerveau est indisponible pour l'instant (Gemini saturé, secours épuisé ou en panne). Ce que je sais faire sans lui :",
     "• *état* : le récap de la journée",
     "• *attente* : te renvoyer les demandes en attente",
     "• les boutons ✅ ❌ ✏️ sous chaque demande",
     QG_URL ? `Tout le reste est dans le QG : ${QG_URL}` : "",
   ].filter(Boolean).join("\n"));
+}
+
+/** Ce que le cerveau peut faire (cerveau.ts) : lire et écrire l'état, parler, renvoyer et décider une demande. */
+function contexte(s: SupabaseClient): Ctx {
+  return {
+    s, qgUrl: QG_URL,
+    dire: async (t) => message(t, await fenetreOuverte(s)),
+    lireEtat: (k) => lireEtat(s, k),
+    ecrireEtat: async (k, v) => { await ecrireEtat(s, k, v); },
+    activite: async (a) => { await activite(s, a); },
+    decider: (id, statut, commentaire) => decider(s, id, statut, commentaire),
+    renvoyerDemande: async (id) => {
+      const { data } = await s.from("qg_demandes").select("*").eq("id", id).maybeSingle();
+      if (!data || !["a_valider", "a_modifier"].includes(data.statut)) return false;
+      const r = await envoyerDemande(data as Demande);
+      if (r.ok) await s.from("qg_demandes").update({ whatsapp_envoye_le: new Date().toISOString(), whatsapp_message_id: r.id, whatsapp_erreur: null }).eq("id", id);
+      return r.ok;
+    },
+  };
+}
+
+/** Meta veut un 200 rapide : le travail long (le cerveau) continue après la réponse. */
+function enFond(p: Promise<unknown>): Promise<unknown> | null {
+  const er = (globalThis as any).EdgeRuntime;
+  if (er?.waitUntil) { er.waitUntil(p); return null; }
+  return p;
 }
 
 /* ─────────────────────────────── Modèles Meta ─────────────────────────────── */
@@ -595,6 +627,18 @@ Deno.serve(async (req) => {
   if (action) {
     if (!env("QG_TOKEN") || req.headers.get("x-qg-token") !== env("QG_TOKEN")) return new Response("interdit", { status: 403 });
     if (action === "passage") return json(await passage(s));
+    // Le tour de l'équipe par le cerveau (pg_cron « qg-cerveau », toutes les heures) : réponse immédiate.
+    if (action === "reflechir") {
+      const p = reflechir(contexte(s)).catch((e) => ({ erreur: String(e?.message ?? e) }));
+      const attendre = enFond(p);
+      return json(attendre ? await attendre : { lance: true });
+    }
+    // Essai du cerveau sans WhatsApp : { texte } → sa réponse (rien n'est envoyé ni gardé dans le fil).
+    if (action === "converser") {
+      const { texte: t } = await req.json().catch(() => ({}));
+      if (!t) return json({ erreur: "texte manquant" }, 400);
+      return json({ reponse: await converser(contexte(s), String(t), false) });
+    }
     if (action === "treg" || action === "soldes") return json({ envoye: await soldeTreg(s, await fenetreOuverte(s)) });
     if (action === "creer_modeles") return json(await creerModeles());
     if (action === "test") {
@@ -611,9 +655,24 @@ Deno.serve(async (req) => {
   if (!(await signatureValide(brut, req.headers.get("x-hub-signature-256")))) return new Response("signature", { status: 401 });
   let corps: any = {};
   try { corps = JSON.parse(brut); } catch { return new Response("ok"); }
+  // Le cerveau peut réfléchir une minute : le travail continue après le 200 (EdgeRuntime.waitUntil).
+  const travail = traiterWebhook(s, corps);
+  const attendre = enFond(travail);
+  if (attendre) await attendre;
+  // Meta attend un 200 rapide, sinon il renvoie le message.
+  return new Response("ok");
+});
+
+async function traiterWebhook(s: SupabaseClient, corps: any) {
   for (const entree of corps.entry ?? []) {
     for (const changement of entree.changes ?? []) {
       for (const m of changement.value?.messages ?? []) {
+        // Un message déjà traité (Meta renvoie parfois) : ignoré, pas deux réponses.
+        if (m.id) {
+          const vus: string[] = (await lireEtat(s, "messages_vus"))?.ids ?? [];
+          if (vus.includes(m.id)) continue;
+          await ecrireEtat(s, "messages_vus", { ids: [...vus, m.id].slice(-40) });
+        }
         try { await recevoir(s, m); } catch (e) { console.error("qg recevoir", e); }
       }
       // Message non remis (fenêtre fermée, image illisible…) : Meta le dit APRÈS coup, ici.
@@ -629,6 +688,4 @@ Deno.serve(async (req) => {
       }
     }
   }
-  // Meta attend un 200 rapide, sinon il renvoie le message.
-  return new Response("ok");
-});
+}

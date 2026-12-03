@@ -40,6 +40,7 @@ const ACTIONS: Record<string, string> = {
   achat_reprise: "Achat repris après connexion",
   invitation_compte_vue: "Invitation au compte gratuit vue",
   invitation_compte_clic: "Invitation au compte gratuit cliquée",
+  invitation_compte_connexion: "Invitation au compte : « Se connecter » cliqué",
   paiement_reussi: "Paiements réussis",
   arrivee_parrainage: "Arrivées par un lien de parrainage",
   parrainage_rattache: "Filleuls rattachés",

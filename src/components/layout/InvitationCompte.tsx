@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Vote, LayoutDashboard, Sparkles, HandCoins, Landmark, ArrowRight, Check, type LucideIcon } from "lucide-react";
 import { usePremium } from "@/lib/hooks/usePremium";
 import { mesurerAction } from "@/lib/mesure";
+import { BoutonGoogle, useGoogleActif } from "@/components/auth/BoutonGoogle";
 
 /**
  * Invitation à créer un compte gratuit (03/12/2026, demande d'Hippolyte) : une fenêtre centrée, dans
@@ -54,6 +55,7 @@ export default function InvitationCompte() {
   const { userId, loading } = usePremium();
   const [ouvert, setOuvert] = useState(false);
   const fenetre = useRef<HTMLDivElement>(null);
+  const google = useGoogleActif();
 
   // Pages vues dans la session, et arrivée depuis un moteur de recherche (lue sur la première page).
   useEffect(() => {
@@ -121,8 +123,8 @@ export default function InvitationCompte() {
       {ouvert && (
         <motion.div key="invitation" role="dialog" aria-modal="true" aria-labelledby="invitation-titre" aria-describedby="invitation-texte"
           className="fixed inset-0 z-[150] flex items-end justify-center bg-slate-950/70 backdrop-blur-md sm:items-center sm:p-4"
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}
-          onClick={fermer}>
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+          {/* 03/12 (Hippolyte) : un clic à côté ne ferme plus la fenêtre ; seule la petite croix (ou Échap) la ferme. */}
           <motion.div ref={fenetre} tabIndex={-1}
             className="relative max-h-[94dvh] outline-none w-full max-w-[620px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-[#0a0f1f] text-white shadow-[0_40px_120px_-20px_rgba(0,0,0,0.75)] ring-1 ring-white/10 scrollbar-hide sm:rounded-[28px]"
             initial={{ opacity: 0, y: 36, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 24, scale: 0.98 }}
@@ -134,10 +136,13 @@ export default function InvitationCompte() {
             <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" />
             <div aria-hidden className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/70 to-transparent" />
 
-            <button type="button" onClick={fermer} aria-label="Fermer"
-              className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white">
-              <X size={18} />
-            </button>
+            {/* Croix discrète (03/12, demande d'Hippolyte) : petite, pâle, et seulement après 3 s. Toujours là
+                pour qui la cherche, et Échap ferme aussi (accessibilité). */}
+            <motion.button type="button" onClick={fermer} aria-label="Fermer"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3, duration: 1.2 }}
+              className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-white/20 transition-colors hover:text-white/60 focus-visible:text-white/80 focus-visible:outline-none">
+              <X size={13} strokeWidth={2.5} />
+            </motion.button>
 
             <div className="relative px-4 pb-5 pt-6 sm:px-9 sm:pb-8 sm:pt-10">
               {/* Le logo du site, auréolé */}
@@ -163,16 +168,16 @@ export default function InvitationCompte() {
                 </p>
               </div>
 
-              <ul className="mt-5 grid gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-2.5">
+              <ul className="mt-5 grid gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-2.5 max-sm:[@media(max-height:760px)]:mt-4 max-sm:[@media(max-height:760px)]:grid-cols-2">
                 {ATOUTS.map((a, i) => (
                   <motion.li key={a.titre}
                     initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1], delay: 0.18 + i * 0.07 }}
-                    className="group relative flex gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.035] p-3 transition-colors hover:border-white/[0.16] hover:bg-white/[0.06] sm:flex-col sm:gap-2.5 sm:p-4">
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ring-1 ${a.teinte}`}>
+                    className="group relative flex gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.035] p-3 transition-colors hover:border-white/[0.16] hover:bg-white/[0.06] sm:flex-col sm:gap-2.5 sm:p-4 max-sm:[@media(max-height:760px)]:items-center max-sm:[@media(max-height:760px)]:gap-2 max-sm:[@media(max-height:760px)]:p-2.5">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ring-1 max-sm:[@media(max-height:760px)]:h-8 max-sm:[@media(max-height:760px)]:w-8 ${a.teinte}`}>
                       <a.Icone size={18} />
                     </span>
                     <span>
-                      <span className="block text-[14.5px] font-bold leading-snug text-white max-sm:[@media(max-height:760px)]:pt-1.5">{a.titre}</span>
+                      <span className="block text-[14.5px] font-bold leading-snug text-white max-sm:[@media(max-height:760px)]:text-[12.5px] max-sm:[@media(max-height:760px)]:leading-tight">{a.titre}</span>
                       {/* écran court (petit téléphone) : les titres suffisent, le bouton reste visible sans défiler */}
                       <span className="mt-0.5 block text-[12.5px] leading-snug text-slate-400 max-sm:[@media(max-height:760px)]:hidden">{a.texte}</span>
                     </span>
@@ -180,22 +185,26 @@ export default function InvitationCompte() {
                 ))}
               </ul>
 
-              <div className="mt-5 flex flex-col-reverse items-stretch gap-3 border-t border-white/[0.08] pt-4 sm:mt-6 sm:flex-row sm:pt-5 sm:items-center sm:justify-between">
-                <p className="text-center text-[13px] text-slate-400 sm:text-left">
-                  Déjà inscrit ?{" "}
-                  <Link href={`/login/?suite=${suite}`} onClick={() => { mesurerAction("invitation_compte_connexion"); fermer(); }}
-                    className="font-bold text-white underline decoration-white/30 underline-offset-4 transition hover:decoration-white">
-                    Se connecter
-                  </Link>
-                </p>
+              <div className="mt-5 border-t border-white/[0.08] pt-4 sm:mt-6 sm:pt-5">
+               <div className="flex flex-col items-stretch gap-2.5 sm:flex-row-reverse">
                 <Link href={`/login/?inscription=1&suite=${suite}`} onClick={() => { mesurerAction("invitation_compte_clic"); fermer(); }}
-                  className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-6 py-3.5 font-staatliches text-[1.35rem] uppercase leading-none tracking-wide text-white shadow-[0_12px_32px_-10px_rgba(56,189,248,0.7)] outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0f1f]">
+                  className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-6 py-3.5 font-staatliches text-[1.35rem] uppercase leading-none tracking-wide text-white shadow-[0_12px_32px_-10px_rgba(56,189,248,0.7)] outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0f1f] whitespace-nowrap sm:flex-[1.35] sm:px-5 sm:text-[1.25rem]">
                   {/* reflet qui traverse le bouton de temps en temps */}
                   <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 w-16 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent"
                     initial={{ left: "-30%" }} animate={{ left: ["-30%", "130%"] }} transition={{ duration: 1.1, ease: "easeInOut", repeat: Infinity, repeatDelay: 2.6, delay: 0.9 }} />
                   <span className="relative">Créer mon compte gratuit</span>
                   <ArrowRight size={18} className="relative transition-transform group-hover:translate-x-0.5" />
                 </Link>
+                {/* En un clic avec Google (03/12), seulement si Google est activé dans Supabase. */}
+                {google && <BoutonGoogle suite={chemin} source="invitation" className="sm:flex-1 [&_button]:whitespace-nowrap" avant={fermer} />}
+               </div>
+                <p className="mt-3 text-center text-[13px] text-slate-400">
+                  Déjà inscrit ?{" "}
+                  <Link href={`/login/?suite=${suite}`} onClick={() => { mesurerAction("invitation_compte_connexion"); fermer(); }}
+                    className="font-bold text-white underline decoration-white/30 underline-offset-4 transition hover:decoration-white">
+                    Se connecter
+                  </Link>
+                </p>
               </div>
 
               <p className="mt-3 flex flex-wrap items-center justify-center gap-x-4 sm:mt-4 gap-y-1 text-[11.5px] text-slate-500">

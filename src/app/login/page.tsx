@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { codeParrain, mesurerAction } from "@/lib/mesure";
+import { BoutonGoogle, useGoogleActif } from "@/components/auth/BoutonGoogle";
 
 export default function LoginPage() {
   // « ?inscription=1 » (invitation à créer un compte) : le formulaire s'ouvre en mode inscription.
@@ -35,6 +36,13 @@ export default function LoginPage() {
   const [dejaInscrit, setDejaInscrit] = useState(false);
   const [reinit, setReinit] = useState<"" | "envoi" | "ok" | "attendre">("");
   const router = useRouter();
+  const google = useGoogleActif();
+  // La page où revenir après Google (« ?suite= », chemin interne seulement), lue après le premier rendu.
+  const [suiteDemandee, setSuiteDemandee] = useState("/");
+  useEffect(() => {
+    const s = new URLSearchParams(window.location.search).get("suite") || "";
+    if (/^\/(?!\/)/.test(s)) setSuiteDemandee(s);
+  }, []);
 
   const retour = () => `${window.location.origin}/auth/callback`;
 
@@ -205,6 +213,15 @@ export default function LoginPage() {
           </motion.div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Google en un clic (03/12), affiché seulement s'il est activé dans Supabase. */}
+            {google && (
+              <>
+                <BoutonGoogle suite={suiteDemandee} source="login" />
+                <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" /> ou avec votre e-mail <span className="h-px flex-1 bg-border" />
+                </div>
+              </>
+            )}{" "}
             {/* Email Field */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider ml-1">Adresse E-mail</label>{" "}

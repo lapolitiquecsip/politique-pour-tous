@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, AlertCircle, Lock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { mesurerAction } from "@/lib/mesure";
+import { CLE_OAUTH } from "@/components/auth/BoutonGoogle";
 
 /**
  * Retour des liens envoyés par e-mail : confirmation d'inscription, et
@@ -18,7 +20,16 @@ import { supabase } from "@/lib/supabase";
  * Un lien de réinitialisation arrive avec `type=recovery` : on propose alors de
  * choisir le nouveau mot de passe, la session temporaire le permettant.
  */
-type Etat = "attente" | "connecte" | "confirme" | "erreur" | "nouveau_mdp" | "mdp_ok";
+type Etat = "attente" | "connecte" | "confirme" | "erreur" | "nouveau_mdp" | "mdp_ok" | "google_nouveau" | "google_connecte";
+
+/** Retour de Google (03/12) : la page d'où l'on est parti, gardée 15 min dans sessionStorage par BoutonGoogle. */
+const lireOauth = (): { suite: string } | null => {
+  if (typeof window === "undefined") return null;
+  try {
+    const o = JSON.parse(sessionStorage.getItem(CLE_OAUTH) || "null");
+    return o && Date.now() - Number(o.depuis) < 15 * 60e3 ? { suite: /^\/(?!\/)/.test(o.suite) ? o.suite : "/" } : null;
+  } catch { return null; }
+};
 
 const lireUrl = () => {
   if (typeof window === "undefined") return { erreur: "", recuperation: false };
@@ -35,6 +46,7 @@ const lireUrl = () => {
 export default function AuthCallbackPage() {
   const router = useRouter();
   const [url] = useState(lireUrl);
+  const [oauth] = useState(lireOauth);
   const [etat, setEtat] = useState<Etat>(() => (url.erreur ? "erreur" : "attente"));
   const [mdp, setMdp] = useState("");
   const [envoi, setEnvoi] = useState(false);
@@ -45,6 +57,16 @@ export default function AuthCallbackPage() {
     let actif = true;
     supabase.auth.getSession().then(({ data }) => {
       if (!actif) return;
+      // Retour de Google : compte créé à l'instant ou simple connexion ; on revient à la page de départ.
+      if (oauth && data.session) {
+        try { sessionStorage.removeItem(CLE_OAUTH); } catch { /* rien */ }
+        const cree = Date.parse(data.session.user.created_at || "");
+        const nouveau = Number.isFinite(cree) && Date.now() - cree < 10 * 60e3;
+        if (nouveau) mesurerAction("inscription_google");
+        setEtat(nouveau ? "google_nouveau" : "google_connecte");
+        setTimeout(() => router.replace(oauth.suite), nouveau ? 1800 : 900);
+        return;
+      }
       if (url.recuperation && data.session) { setEtat("nouveau_mdp"); return; }
       if (data.session) {
         setEtat("connecte");
@@ -56,7 +78,7 @@ export default function AuthCallbackPage() {
       }
     });
     return () => { actif = false; };
-  }, [router, url]);
+  }, [router, url, oauth]);
 
   const enregistrer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,6 +132,15 @@ export default function AuthCallbackPage() {
             </button>
           </form>
         )}{" "}
+        {(etat === "google_nouveau" || etat === "google_connecte") && (
+          <>
+            <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-500" />{" "}
+            <h1 className="mb-2 text-2xl font-extrabold text-foreground">{etat === "google_nouveau" ? "Bienvenue !" : "Vous êtes connecté"}</h1>{" "}
+            <p className="text-muted-foreground">
+              {etat === "google_nouveau" ? "Votre compte est créé avec Google. On vous ramène où vous étiez…" : "On vous ramène où vous étiez…"}
+            </p>
+          </>
+        )}{" "}
         {etat === "mdp_ok" && (
           <>
             <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-500" />{" "}
@@ -120,9 +151,11 @@ export default function AuthCallbackPage() {
         {etat === "erreur" && (
           <>
             <AlertCircle className="mx-auto mb-4 h-12 w-12 text-rose-500" />{" "}
-            <h1 className="mb-2 text-2xl font-extrabold text-foreground">Lien non valide</h1>{" "}
+            <h1 className="mb-2 text-2xl font-extrabold text-foreground">{oauth ? "Connexion interrompue" : "Lien non valide"}</h1>{" "}
             <p className="text-muted-foreground">
-              {url.erreur || "Ce lien n'a pas pu être utilisé. Retournez à la connexion pour en demander un nouveau."}
+              {oauth
+                ? "La connexion avec Google a été annulée ou n'a pas abouti. Vous pouvez réessayer, ou créer votre compte avec votre e-mail."
+                : url.erreur || "Ce lien n'a pas pu être utilisé. Retournez à la connexion pour en demander un nouveau."}
             </p>{" "}
             <Link href="/login" className={bouton}>Aller à la connexion</Link>
           </>

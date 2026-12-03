@@ -250,6 +250,10 @@ const jourParis = () => new Date().toLocaleDateString("en-CA", { timeZone: "Euro
 
 async function passage(s: SupabaseClient) {
   // 1. Les demandes en attente, les urgentes d'abord ; cinq au plus par minute.
+  // Demandes expirées encore « à valider » : closes (elles ne feraient plus rien), notées dans l'activité.
+  const { data: expirees } = await s.from("qg_demandes").update({ statut: "annulee", resultat: { expiree: true } })
+    .eq("statut", "a_valider").lt("expire_le", new Date().toISOString()).select("id, titre, societe, equipe, agent");
+  for (const d of expirees ?? []) await activite(s, { societe: d.societe, equipe: d.equipe, agent: d.agent, genre: "info", demande: d.id, message: `Expirée sans décision : ${d.titre}` });
   const { data: attente } = await s.from("qg_demandes").select("*")
     .eq("statut", "a_valider").is("whatsapp_envoye_le", null)
     .order("urgence", { ascending: false }).order("cree_le").limit(5);
@@ -378,10 +382,18 @@ async function signatureValide(brut: string, signature: string | null): Promise<
 
 const MOTS: Record<string, string> = { v: "validee", r: "refusee" };
 
+/** Pourquoi une décision n'a pas été prise : déjà décidée, ou expirée (03/12 : un test validé après son expiration ne faisait rien, en silence). */
+async function pasDecidee(s: SupabaseClient, id: string): Promise<string> {
+  const { data } = await s.from("qg_demandes").select("statut, expire_le, titre").eq("id", id).maybeSingle();
+  if (data?.expire_le && Date.parse(data.expire_le) <= Date.now() && ["a_valider", "a_modifier", "annulee"].includes(data.statut))
+    return `⌛ Cette demande a expiré (${new Date(data.expire_le).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}) : rien n'a été fait. Demande-moi de la refaire si besoin.`;
+  return "Cette demande est déjà décidée.";
+}
+
 async function decider(s: SupabaseClient, id: string, statut: string, commentaire?: string) {
   const { data: d } = await s.from("qg_demandes")
     .update({ statut, decide_le: new Date().toISOString(), decide_par: "whatsapp", ...(commentaire ? { commentaire } : {}) })
-    .eq("id", id).in("statut", ["a_valider", "a_modifier"]).select("*").maybeSingle();
+    .eq("id", id).in("statut", ["a_valider", "a_modifier"]).or(`expire_le.is.null,expire_le.gt.${new Date().toISOString()}`).select("*").maybeSingle();
   if (!d) return null;
   await activite(s, {
     societe: d.societe, equipe: d.equipe, agent: d.agent, genre: "decision", demande: d.id,
@@ -430,13 +442,13 @@ async function recevoir(s: SupabaseClient, m: any) {
     const [k, id] = charge.split(":");
     if (k === "m") {
       const { data: d } = await s.from("qg_demandes").select("titre, statut").eq("id", id).maybeSingle();
-      if (!d || !["a_valider", "a_modifier"].includes(d.statut)) { await texte("Cette demande est déjà décidée."); return; }
+      if (!d || !["a_valider", "a_modifier"].includes(d.statut)) { await texte(await pasDecidee(s, id)); return; }
       await ecrireEtat(s, "modification", { demande: id, depuis: new Date().toISOString() });
       await texte(`✏️ Écris ta consigne en un message, je la transmets à l'agent.\n(${coupe(d.titre, 120)})`);
       return;
     }
     const d = await decider(s, id, MOTS[k]);
-    await texte(d ? `${k === "v" ? "✅ Validé" : "❌ Refusé"} : ${coupe(d.titre, 150)}` : "Cette demande est déjà décidée.");
+    await texte(d ? `${k === "v" ? "✅ Validé" : "❌ Refusé"} : ${coupe(d.titre, 150)}` : await pasDecidee(s, id));
     return;
   }
 
@@ -506,7 +518,7 @@ async function recevoir(s: SupabaseClient, m: any) {
     await ecrireEtat(s, "modification", {});
     const consigne = [corps, ...images.map((u) => `📎 ${u}`)].join("\n");
     const d = await decider(s, modif.demande, "a_modifier", consigne);
-    await texte(d ? `Noté. L'agent reprend avec ta consigne : « ${coupe(corps, 200)} »${images.length ? ` (+ ${images.length} image${images.length > 1 ? "s" : ""})` : ""}` : "Cette demande est déjà décidée.");
+    await texte(d ? `Noté. L'agent reprend avec ta consigne : « ${coupe(corps, 200)} »${images.length ? ` (+ ${images.length} image${images.length > 1 ? "s" : ""})` : ""}` : await pasDecidee(s, modif.demande));
     return;
   }
   // Rose attend une illustration pour un post (28/11) : une image envoyée seule va à sa demande la plus

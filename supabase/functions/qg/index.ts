@@ -4,7 +4,8 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
  * Le co-CEO (24/11/2026) — passerelle entre les agents et le WhatsApp d'Hippolyte.
  *
  * Les agents déposent leurs demandes dans `qg_demandes` (migration 2026112402). Cette fonction :
- *  - les envoie sur WhatsApp, une par message, avec trois boutons : Valider · Refuser · Modifier ;
+ *  - les envoie sur WhatsApp : d'abord tout le contenu (chaque slide, la story, les photos proposées),
+ *    puis un message avec trois boutons (Valider · Refuser · Modifier) qui dit ce que fait chacun ;
  *  - reçoit la réponse (webhook Meta) et écrit la décision dans la base — l'agent n'agit qu'après ;
  *  - après « Modifier », prend le message suivant d'Hippolyte comme consigne pour l'agent ;
  *  - envoie chaque soir le récap de la journée.
@@ -67,30 +68,118 @@ const horsFenetre = (json: any) => [131047, 131026].includes(Number(json?.error?
 
 const coupe = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…");
 
-function corpsDemande(d: Demande): string {
+type Vue = { url: string; legende: string };
+const estUrl = (u: unknown): u is string => typeof u === "string" && /^https:\/\//.test(u);
+
+/**
+ * Tout ce qu'Hippolyte doit voir avant de décider (demande du 03/12/2026 : « tout le post, pas
+ * seulement la couverture ») : chaque slide du post et sa story, les photos proposées… Envoyées AVANT
+ * le message à boutons, une image par message (WhatsApp les regroupe en album à partir de 4).
+ * `apercu.galerie` [{ url, legende }] si l'agent la fournit ; sinon déduite de l'aperçu.
+ */
+function galerie(d: Demande): Vue[] {
   const a = d.apercu || {};
-  const lignes = [
-    `*${coupe(d.titre, 200)}*`,
-    d.resume ? coupe(d.resume, 400) : "",
-    typeof a.texte === "string" && a.texte ? `\n« ${coupe(a.texte, 450)} »` : "",
-    typeof a.destinataire === "string" ? `Destinataire : ${a.destinataire}` : "",
-    typeof a.lien === "string" ? `Voir : ${a.lien}` : "",
+  if (Array.isArray(a.galerie)) return (a.galerie as any[]).filter((g) => estUrl(g?.url)).map((g) => ({ url: g.url, legende: String(g.legende ?? "") }));
+  // Post Instagram : les slides et la story de la couleur proposée (la planche des couleurs sert d'en-tête).
+  const variantes = a.variantes as any[] | undefined;
+  if (Array.isArray(variantes) && variantes.length) {
+    const n = Number(a.couleur) || 1;
+    const v = variantes[n - 1] ?? variantes[0];
+    const slides = ((v?.slides ?? []) as unknown[]).filter(estUrl);
+    const nom = variantes.length > 1 ? ` · couleur ${n}${v?.libelle ? ` (${v.libelle})` : ""}` : "";
+    return [
+      ...slides.map((u, i) => ({ url: u, legende: `Slide ${i + 1}/${slides.length}${nom}` })),
+      ...(estUrl(v?.story) ? [{ url: v.story as string, legende: `Story${nom}` }] : []),
+    ];
+  }
+  const images = ((a.images as unknown[]) ?? []).filter(estUrl);
+  // Portrait : les photos proposées, avec date, auteur et licence (lignes « 1 : … » de apercu.texte).
+  if (Array.isArray(a.options) && images.length) {
+    const lignes = typeof a.texte === "string" ? a.texte.split("\n").filter(Boolean) : [];
+    return images.map((u, i) => ({ url: u, legende: `Photo ${lignes[i] ?? i + 1}` }));
+  }
+  const autres = images.filter((u) => u !== a.image);
+  return autres.map((u, i) => ({ url: u, legende: `${i + 1}/${autres.length}` }));
+}
+
+/** « samedi 5/12 à 12:00 », heure de Paris. */
+function quand(iso: unknown): string {
+  const t = Date.parse(String(iso));
+  if (!Number.isFinite(t)) return "";
+  const f = (o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString("fr-FR", { timeZone: "Europe/Paris", ...o });
+  return `${f({ weekday: "long" })} ${f({ day: "numeric" })}/${f({ month: "numeric" })} à ${f({ hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/**
+ * Ce que fait chaque bouton, en clair (03/12 : « si je dis valider, je ne sais pas ce qu'il se passe »).
+ * `apercu.effet` si l'agent le fournit ; sinon le texte connu de l'action.
+ */
+function effets(d: Demande): string {
+  const a = d.apercu || {};
+  if (typeof a.effet === "string" && a.effet) return a.effet;
+  const ou = (n: number) => [2, 3, 4].slice(0, Math.max(0, n - 1)).map((k) => `« ${k} »`).join(", ").replace(/, ([^,]*)$/, " ou $1");
+  if (d.action === "publier_instagram") {
+    const nb = Array.isArray(a.variantes) ? a.variantes.length : 1;
+    const essai = (a.sujet as any)?.essai;
+    return [
+      essai ? "✅ = Instagram contrôle le post, RIEN n'est publié (test)"
+        : `✅ = publié ${quand(a.heure) || "au créneau prévu"}${nb > 1 ? ` en couleur ${Number(a.couleur) || 1}` : ""} (carrousel${galerie(d).some((v) => v.legende.startsWith("Story")) ? " + story" : ""})`,
+      nb > 1 ? `✏️ puis ${ou(nb)} = cette couleur ; ✏️ puis un texte = post refait selon ta consigne` : "✏️ puis un texte = post refait selon ta consigne",
+      "❌ = post abandonné, rien n'est publié",
+    ].join("\n");
+  }
+  if (d.action === "choisir_portrait") {
+    const nb = Array.isArray(a.options) ? a.options.length : 1;
+    const nom = /^Portrait de (.+?) :/.exec(d.titre)?.[1] ?? "ce candidat";
+    return [
+      `✅ = la photo 1 devient le portrait de ${nom} dans ses posts « programme » (rien n'est publié maintenant)`,
+      `✏️ puis ${nb > 1 ? `${ou(nb)} = cette photo ; ou ` : ""}une vraie photo = Rose la détoure`,
+      `❌ = aucune ne va (pas de post programme pour ${nom} sans portrait ; tu peux envoyer une photo avec la légende « portrait ${nom} »)`,
+    ].join("\n");
+  }
+  return "";
+}
+
+function corpsDemande(d: Demande, vues = 0): string {
+  const a = d.apercu || {};
+  const effet = effets(d);
+  const fin = [
+    effet ? `\n${effet}` : "",
     [RISQUE[d.risque] || "", d.cout_estime ? `coût ${d.cout_estime} €` : ""].filter(Boolean).join(" · "),
     QG_URL ? `Détail dans le QG : ${QG_URL}/#${d.id}` : "",
-  ];
-  return lignes.filter(Boolean).join("\n").slice(0, 1024);
+  ].filter(Boolean).join("\n");
+  const tete = [
+    `*${coupe(d.titre, 200)}*`,
+    vues ? `👆 ${vues} image${vues > 1 ? "s" : ""} juste au-dessus` : "",
+    d.resume ? coupe(d.resume, 400) : "",
+    typeof a.destinataire === "string" ? `Destinataire : ${a.destinataire}` : "",
+    typeof a.lien === "string" ? `Voir : ${a.lien}` : "",
+  ].filter(Boolean).join("\n");
+  // Les boutons expliqués et le lien du QG passent avant l'extrait (corps limité à 1 024 signes).
+  const place = Math.min(450, 1024 - tete.length - fin.length - 8);
+  const extrait = typeof a.texte === "string" && a.texte && place > 80 ? `\n« ${coupe(a.texte, place)} »` : "";
+  return [tete + extrait, fin].filter(Boolean).join("\n").slice(0, 1024);
 }
 
 async function envoyerDemande(d: Demande): Promise<{ ok: boolean; id?: string; erreur?: string }> {
   const a = d.apercu || {};
   const entete = `${d.urgence ? "🔴 " : ""}${EQUIPES[d.equipe] || d.equipe}${d.societe === "daedalus" ? " · DAEDALUS" : ""}`;
-  const image = typeof a.image === "string" && /^https:\/\//.test(a.image) ? a.image : null;
+  // D'abord tout le contenu, image par image et dans l'ordre ; le message à boutons arrive en dernier.
+  const vues = galerie(d);
+  let montrees = 0;
+  for (const v of vues) {
+    const r = await envoyer({ type: "image", image: { link: v.url, ...(v.legende ? { caption: coupe(v.legende, 1000) } : {}) } });
+    if (r.ok) montrees++;
+    else if (horsFenetre(r.json)) break;
+  }
+  // En-tête : l'image qui n'est pas déjà dans la galerie (la planche des couleurs), sinon un titre.
+  const image = estUrl(a.image) && !vues.some((v) => v.url === a.image) ? a.image : null;
   const r = await envoyer({
     type: "interactive",
     interactive: {
       type: "button",
       header: image ? { type: "image", image: { link: image } } : { type: "text", text: coupe(entete, 60) },
-      body: { text: corpsDemande(d) },
+      body: { text: corpsDemande(d, montrees) },
       footer: { text: coupe(`${image ? entete + " · " : ""}${d.agent}`, 60) },
       action: {
         buttons: [
@@ -178,7 +267,11 @@ async function passage(s: SupabaseClient) {
     }
   }
   let envoyees = 0;
+  const debut = Date.now();
   for (const d of (ouverte ? attente ?? [] : []) as Demande[]) {
+    // Une demande, c'est maintenant jusqu'à 9 messages (slides, story, boutons) : pg_net coupe à 10 s,
+    // on n'en commence pas une nouvelle après 4 s ; la suite part à la minute suivante.
+    if (Date.now() - debut > 4000) break;
     const r = await envoyerDemande(d);
     await s.from("qg_demandes").update(r.ok
       ? { whatsapp_envoye_le: new Date().toISOString(), whatsapp_message_id: r.id, whatsapp_erreur: null }

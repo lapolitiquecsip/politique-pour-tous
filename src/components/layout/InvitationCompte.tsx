@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Vote, LayoutDashboard, Sparkles, HandCoins, Landmark, ArrowRight, Check, type LucideIcon } from "lucide-react";
 import { usePremium } from "@/lib/hooks/usePremium";
 import { mesurerAction } from "@/lib/mesure";
-import { BoutonGoogle, useGoogleActif } from "@/components/auth/BoutonGoogle";
+import { BoutonFournisseur, useFournisseurs } from "@/components/auth/ConnexionSociale";
 
 /**
  * Invitation à créer un compte gratuit (03/12/2026, demande d'Hippolyte) : une fenêtre centrée, dans
@@ -55,7 +55,7 @@ export default function InvitationCompte() {
   const { userId, loading } = usePremium();
   const [ouvert, setOuvert] = useState(false);
   const fenetre = useRef<HTMLDivElement>(null);
-  const google = useGoogleActif();
+  const sociaux = useFournisseurs();
 
   // Pages vues dans la session, et arrivée depuis un moteur de recherche (lue sur la première page).
   useEffect(() => {
@@ -186,7 +186,8 @@ export default function InvitationCompte() {
               </ul>
 
               <div className="mt-5 border-t border-white/[0.08] pt-4 sm:mt-6 sm:pt-5">
-               <div className="flex flex-col items-stretch gap-2.5 sm:flex-row-reverse">
+               {/* Un seul fournisseur : à côté du bouton principal ; deux (Google et Apple) : sur une ligne en dessous. */}
+               <div className={`flex flex-col items-stretch gap-2.5 ${sociaux.length === 1 ? "sm:flex-row-reverse" : ""}`}>
                 <Link href={`/login/?inscription=1&suite=${suite}`} onClick={() => { mesurerAction("invitation_compte_clic"); fermer(); }}
                   className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-6 py-3.5 font-staatliches text-[1.35rem] uppercase leading-none tracking-wide text-white shadow-[0_12px_32px_-10px_rgba(56,189,248,0.7)] outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0f1f] whitespace-nowrap sm:flex-[1.35] sm:px-5 sm:text-[1.25rem]">
                   {/* reflet qui traverse le bouton de temps en temps */}
@@ -195,8 +196,13 @@ export default function InvitationCompte() {
                   <span className="relative">Créer mon compte gratuit</span>
                   <ArrowRight size={18} className="relative transition-transform group-hover:translate-x-0.5" />
                 </Link>
-                {/* En un clic avec Google (03/12), seulement si Google est activé dans Supabase. */}
-                {google && <BoutonGoogle suite={chemin} source="invitation" className="sm:flex-1 [&_button]:whitespace-nowrap" avant={fermer} />}
+                {/* En un clic avec Google (03/12) ou Apple (04/12), seulement s'ils sont activés dans Supabase. */}
+                {sociaux.length === 1 && <BoutonFournisseur fournisseur={sociaux[0]} suite={chemin} source="invitation" className="sm:flex-1" avant={fermer} />}
+                {sociaux.length > 1 && (
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {sociaux.map(f => <BoutonFournisseur key={f} fournisseur={f} suite={chemin} source="invitation" avant={fermer} />)}
+                  </div>
+                )}
                </div>
                 <p className="mt-3 text-center text-[13px] text-slate-400">
                   Déjà inscrit ?{" "}

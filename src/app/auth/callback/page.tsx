@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, AlertCircle, Lock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { mesurerAction } from "@/lib/mesure";
-import { CLE_OAUTH } from "@/components/auth/BoutonGoogle";
+import { CLE_OAUTH } from "@/components/auth/ConnexionSociale";
 
 /**
  * Retour des liens envoyés par e-mail : confirmation d'inscription, et
@@ -22,12 +22,12 @@ import { CLE_OAUTH } from "@/components/auth/BoutonGoogle";
  */
 type Etat = "attente" | "connecte" | "confirme" | "erreur" | "nouveau_mdp" | "mdp_ok" | "google_nouveau" | "google_connecte";
 
-/** Retour de Google (03/12) : la page d'où l'on est parti, gardée 15 min dans sessionStorage par BoutonGoogle. */
-const lireOauth = (): { suite: string } | null => {
+/** Retour de Google ou d'Apple : la page d'où l'on est parti, gardée 15 min dans sessionStorage (ConnexionSociale). */
+const lireOauth = (): { suite: string; nom: string; fournisseur: string } | null => {
   if (typeof window === "undefined") return null;
   try {
     const o = JSON.parse(sessionStorage.getItem(CLE_OAUTH) || "null");
-    return o && Date.now() - Number(o.depuis) < 15 * 60e3 ? { suite: /^\/(?!\/)/.test(o.suite) ? o.suite : "/" } : null;
+    return o && Date.now() - Number(o.depuis) < 15 * 60e3 ? { suite: /^\/(?!\/)/.test(o.suite) ? o.suite : "/", fournisseur: o.fournisseur === "apple" ? "apple" : "google", nom: o.fournisseur === "apple" ? "Apple" : "Google" } : null;
   } catch { return null; }
 };
 
@@ -62,7 +62,7 @@ export default function AuthCallbackPage() {
         try { sessionStorage.removeItem(CLE_OAUTH); } catch { /* rien */ }
         const cree = Date.parse(data.session.user.created_at || "");
         const nouveau = Number.isFinite(cree) && Date.now() - cree < 10 * 60e3;
-        if (nouveau) mesurerAction("inscription_google");
+        if (nouveau) mesurerAction(`inscription_${oauth.fournisseur}`);
         setEtat(nouveau ? "google_nouveau" : "google_connecte");
         setTimeout(() => router.replace(oauth.suite), nouveau ? 1800 : 900);
         return;
@@ -137,7 +137,7 @@ export default function AuthCallbackPage() {
             <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-500" />{" "}
             <h1 className="mb-2 text-2xl font-extrabold text-foreground">{etat === "google_nouveau" ? "Bienvenue !" : "Vous êtes connecté"}</h1>{" "}
             <p className="text-muted-foreground">
-              {etat === "google_nouveau" ? "Votre compte est créé avec Google. On vous ramène où vous étiez…" : "On vous ramène où vous étiez…"}
+              {etat === "google_nouveau" ? `Votre compte est créé avec ${oauth?.nom ?? "Google"}. On vous ramène où vous étiez…` : "On vous ramène où vous étiez…"}
             </p>
           </>
         )}{" "}
@@ -154,7 +154,7 @@ export default function AuthCallbackPage() {
             <h1 className="mb-2 text-2xl font-extrabold text-foreground">{oauth ? "Connexion interrompue" : "Lien non valide"}</h1>{" "}
             <p className="text-muted-foreground">
               {oauth
-                ? "La connexion avec Google a été annulée ou n'a pas abouti. Vous pouvez réessayer, ou créer votre compte avec votre e-mail."
+                ? `La connexion avec ${oauth.nom} a été annulée ou n'a pas abouti. Vous pouvez réessayer, ou créer votre compte avec votre e-mail.`
                 : url.erreur || "Ce lien n'a pas pu être utilisé. Retournez à la connexion pour en demander un nouveau."}
             </p>{" "}
             <Link href="/login" className={bouton}>Aller à la connexion</Link>

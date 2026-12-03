@@ -16,14 +16,19 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { codeParrain, mesurerAction } from "@/lib/mesure";
-import { BoutonGoogle, useGoogleActif } from "@/components/auth/BoutonGoogle";
+import { BoutonFournisseur, useFournisseurs } from "@/components/auth/ConnexionSociale";
 
 export default function LoginPage() {
   // « ?inscription=1 » (invitation à créer un compte) : le formulaire s'ouvre en mode inscription.
   // Lu après le premier rendu : la page est pré-générée, sans connaître l'adresse.
   const [retourPaiement, setRetourPaiement] = useState(false);
-  useEffect(() => { setRetourPaiement(new URLSearchParams(window.location.search).has("retour_paiement")); }, []);
-  const [isLogin, setIsLogin] = useState(() => typeof window === "undefined" || !new URLSearchParams(window.location.search).has("inscription"));
+  // (Lire « ?inscription » dans l'état initial faisait échouer l'hydratation : le serveur rendait « Bon retour ! ».)
+  const [isLogin, setIsLogin] = useState(true);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    setRetourPaiement(p.has("retour_paiement"));
+    if (p.has("inscription")) setIsLogin(false);
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -36,7 +41,7 @@ export default function LoginPage() {
   const [dejaInscrit, setDejaInscrit] = useState(false);
   const [reinit, setReinit] = useState<"" | "envoi" | "ok" | "attendre">("");
   const router = useRouter();
-  const google = useGoogleActif();
+  const sociaux = useFournisseurs();
   // La page où revenir après Google (« ?suite= », chemin interne seulement), lue après le premier rendu.
   const [suiteDemandee, setSuiteDemandee] = useState("/");
   useEffect(() => {
@@ -213,10 +218,10 @@ export default function LoginPage() {
           </motion.div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Google en un clic (03/12), affiché seulement s'il est activé dans Supabase. */}
-            {google && (
+            {/* Google (03/12) et Apple (04/12) en un clic, affichés seulement s'ils sont activés dans Supabase. */}
+            {sociaux.length > 0 && (
               <>
-                <BoutonGoogle suite={suiteDemandee} source="login" />
+                {sociaux.map(f => <BoutonFournisseur key={f} fournisseur={f} suite={suiteDemandee} source="login" className="-mt-2 first:mt-0" />)}
                 <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   <span className="h-px flex-1 bg-border" /> ou avec votre e-mail <span className="h-px flex-1 bg-border" />
                 </div>

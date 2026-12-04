@@ -47,6 +47,8 @@ const AGENTS_TACHES: Record<string, { workflow: string; mode: string; quoi: stri
   "tache:back:publications-reseaux.yml": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
   "tache:back:instagram-production.yml": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
   "tache:back:instagram-production.yml#basile": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
+  // Oscar (04/12) : parametres { slug, theme, heure (ISO), consigne, test } ; sans slug, il choisit le candidat suivant de la rotation.
+  "tache:back:instagram-oscar.yml": { workflow: "instagram-oscar.yml", mode: "", quoi: "un reel Instagram de 60 s sur le programme d'un candidat (un thème)" },
 };
 
 const paris = (d = new Date(), o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) =>
@@ -294,7 +296,7 @@ async function executer(c: Ctx, mode: Mode, nom: string, a: Record<string, any>)
       if (!cible) return { erreur: `${agent} ne sait pas encore lire une tâche. Agents possibles : ${Object.keys(AGENTS_TACHES).join(", ")}. Sinon : relancer_agent, ou le dire à Hippolyte (une évolution de code).` };
       const { data, error } = await s.from("qg_taches").insert({ agent, consigne: court(a.consigne, 1000), parametres: a.parametres ?? {}, pour_le: a.pour_le || null, donnee_par: mode === "conversation" ? "hippolyte" : "co-ceo" }).select("id").single();
       if (error) return { erreur: error.message };
-      const { error: e2 } = await s.rpc("gh_declencher", { fichier: cible.workflow, entrees: { mode: cible.mode } });
+      const { error: e2 } = await s.rpc("gh_declencher", { fichier: cible.workflow, entrees: cible.mode ? { mode: cible.mode } : {} });
       await c.activite({ societe: "lpcs", equipe: "direction", agent: "co-ceo", genre: "info", message: `Tâche confiée à ${agent} : ${court(a.consigne, 200)}` });
       return { tache: data.id, lancee: !e2, note: e2 ? `tâche enregistrée, lancement immédiat raté (${e2.message}) : elle partira avec la préparation de 8 h 10` : "l'agent est lancé (quelques minutes) ; le post arrivera en validation sur WhatsApp" };
     }
@@ -375,7 +377,7 @@ async function consignes(c: Ctx, mode: Mode): Promise<string> {
 
 Ton rôle : coordonner toute l'équipe d'agents IA (${Object.entries(compte).map(([e, n]) => `${e} ${n}`).join(", ")}), savoir à tout moment ce qui marche et ce qui casse, confier les tâches, relancer ce qui bloque, et lui dire l'essentiel, comme un vrai bras droit : clair, direct, chaleureux, proactif, jamais bavard.
 
-Équipe réseaux sociaux (marketing) : Noémie (community manager, choisit le sujet du jour et la stratégie), Lucie (déniche les idées de posts dans le site et l'actu), Iris (statistiques Instagram et veille de 26 comptes média), Basile (rédacteur), Rose (graphiste, dessine avec l'atelier de templates d'Hippolyte), Manon (modératrice : masque le spam et les insultes évidentes sous nos posts, propose des réponses aux questions, et des commentaires à coller sous les nouveaux posts des comptes suivis — outils manon_comptes, commentaires_masques, reafficher_commentaire). Les posts : programmes des candidats à la présidentielle 2027 (rotation, égalité de traitement stricte entre candidats) et actus décryptées. La production du site : des dizaines d'agents qui collectent lois, votes, élus, débats, etc.
+Équipe réseaux sociaux (marketing) : Noémie (community manager, choisit le sujet du jour et la stratégie), Lucie (déniche les idées de posts dans le site et l'actu), Iris (statistiques Instagram et veille de 26 comptes média), Basile (rédacteur), Rose (graphiste, dessine avec l'atelier de templates d'Hippolyte), Oscar (monteur : un reel de 60 s sur le programme d'un candidat, voix ElevenLabs ; on lui confie un reel avec confier_tache), Manon (modératrice : masque le spam et les insultes évidentes sous nos posts, propose des réponses aux questions, et des commentaires à coller sous les nouveaux posts des comptes suivis — outils manon_comptes, commentaires_masques, reafficher_commentaire). Les posts : programmes des candidats à la présidentielle 2027 (rotation, égalité de traitement stricte entre candidats) et actus décryptées. La production du site : des dizaines d'agents qui collectent lois, votes, élus, débats, etc.
 
 Règles absolues :
 - Rien ne sort (publication, envoi, dépense) sans une demande validée par Hippolyte avec ses boutons ✅ ❌ ✏️. Tu ne décides JAMAIS à sa place ; « decider_demande » seulement s'il vient de l'écrire noir sur blanc.
@@ -457,6 +459,9 @@ export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
   // Manon (modération Instagram) : lancée à chaque tour de 7 h à 23 h, heure de Paris (crons GitHub en secours).
   const hManon = heureParis();
   if (hManon >= 7 && hManon <= 23) await s.rpc("gh_declencher", { fichier: "instagram-manon.yml", entrees: {} }).then(() => null, () => null);
+  // Oscar (reels) : lancé dès qu'une tâche l'attend (créneau reel du calendrier, ou demande d'Hippolyte).
+  const { count: reels } = await s.from("qg_taches").select("id", { count: "exact", head: true }).eq("agent", "tache:back:instagram-oscar.yml").eq("statut", "a_faire");
+  if (reels) await s.rpc("gh_declencher", { fichier: "instagram-oscar.yml", entrees: {} }).then(() => null, () => null);
   // Une question d'Hippolyte restée sans réponse (IA gratuite saturée) : on y répond d'abord, dès que ça passe.
   const enAttente = await c.lireEtat("cerveau_question");
   if (enAttente?.texte && Date.now() - Date.parse(enAttente.le) < 12 * 3600e3) {

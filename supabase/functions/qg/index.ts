@@ -173,6 +173,8 @@ async function envoyerDemande(d: Demande): Promise<{ ok: boolean; id?: string; e
     if (r.ok) montrees++;
     else if (horsFenetre(r.json)) break;
   }
+  // Une vidéo (reel d'Oscar, 04/12) : la vidéo entière, lisible dans WhatsApp (16 Mo au plus, Oscar s'y tient).
+  if (estUrl(a.video)) await envoyer({ type: "video", video: { link: a.video, caption: "Le reel complet : regarde-le avant de valider." } });
   // Un texte à copier tel quel (commentaire proposé par Manon) : seul dans son message, pour l'appui long → Copier.
   if (typeof a.a_copier === "string" && a.a_copier.trim()) await texte(a.a_copier.trim());
   // En-tête : l'image qui n'est pas déjà dans la galerie (la planche des couleurs), sinon un titre.

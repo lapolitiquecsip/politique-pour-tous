@@ -173,6 +173,8 @@ async function envoyerDemande(d: Demande): Promise<{ ok: boolean; id?: string; e
     if (r.ok) montrees++;
     else if (horsFenetre(r.json)) break;
   }
+  // Un texte à copier tel quel (commentaire proposé par Manon) : seul dans son message, pour l'appui long → Copier.
+  if (typeof a.a_copier === "string" && a.a_copier.trim()) await texte(a.a_copier.trim());
   // En-tête : l'image qui n'est pas déjà dans la galerie (la planche des couleurs), sinon un titre.
   const image = estUrl(a.image) && !vues.some((v) => v.url === a.image) ? a.image : null;
   const r = await envoyer({

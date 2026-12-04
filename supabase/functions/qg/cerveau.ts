@@ -176,6 +176,11 @@ function outils(mode: Mode) {
       agent: txt("identifiant de l'agent"), mode: txt("mode du workflow si besoin (ex. « veille » pour Iris, « preparer » pour les posts)"),
     }, ["agent"]),
     fn("renvoyer_demande", "Renvoie à Hippolyte sur WhatsApp une demande en attente, avec toutes ses images et ses boutons.", { id: txt("identifiant de la demande") }, ["id"]),
+    fn("manon_comptes", "Les comptes Instagram que Manon surveille : à chaque nouveau post, elle propose à Hippolyte un commentaire à coller (Instagram interdit aux applis de commenter chez les autres). 10 comptes au plus, comptes professionnels seulement.", {
+      action: txt("lister | ajouter | retirer"), pseudo: txt("pseudo Instagram, sans @ (pour ajouter ou retirer)"),
+    }, ["action"]),
+    fn("commentaires_masques", "Les derniers commentaires masqués par Manon (spam, insultes), avec leur identifiant."),
+    fn("reafficher_commentaire", "Réaffiche sous notre post un commentaire masqué par Manon (erreur de tri).", { id: txt("identifiant du commentaire (voir commentaires_masques)") }, ["id"]),
     fn("memoriser", "Retient une note durable (préférence d'Hippolyte, consigne permanente, contexte). Relue à chaque conversation.", { note: txt("la note, courte") }, ["note"]),
     fn("oublier", "Efface une note retenue.", { numero: num("numéro de la note (voir la liste dans tes consignes)") }, ["numero"]),
   ];
@@ -306,6 +311,33 @@ async function executer(c: Ctx, mode: Mode, nom: string, a: Record<string, any>)
       return { relance: f, note: "lancé sur GitHub ; résultat visible dans l'activité d'ici quelques minutes (si le workflow refuse le mode, rien ne part)" };
     }
     case "renvoyer_demande": return { envoyee: await c.renvoyerDemande(String(a.id)) };
+    case "manon_comptes": {
+      const comptes: string[] = (await c.lireEtat("manon_comptes"))?.comptes ?? [];
+      const p = String(a.pseudo ?? "").trim().replace(/^@/, "").toLowerCase();
+      if (a.action === "ajouter") {
+        if (!/^[a-z0-9._]{1,30}$/.test(p)) return { erreur: "pseudo Instagram invalide" };
+        if (!comptes.includes(p)) { if (comptes.length >= 10) return { erreur: "10 comptes au plus" }; comptes.push(p); }
+      } else if (a.action === "retirer") {
+        const i = comptes.indexOf(p); if (i >= 0) comptes.splice(i, 1);
+      }
+      if (a.action !== "lister") await c.ecrireEtat("manon_comptes", { comptes });
+      return { comptes, note: a.action === "ajouter" ? "Manon part de maintenant : elle proposera un commentaire à chaque NOUVEAU post (pas l'historique), à son passage horaire. Un compte non professionnel est illisible." : undefined };
+    }
+    case "commentaires_masques": {
+      const m: any[] = (await c.lireEtat("manon_masques")) ?? [];
+      return m.slice(-15).reverse().map((x) => ({ id: x.id, de: `@${x.pseudo}`, texte: court(x.texte, 160), categorie: x.categorie, le: x.le ? paris(new Date(x.le)) : null, post: x.post }));
+    }
+    case "reafficher_commentaire": {
+      const { data: j } = await s.from("jetons_reseaux").select("jeton").eq("plateforme", "instagram").maybeSingle();
+      if (!j?.jeton) return { erreur: "pas de jeton Instagram" };
+      const base = String(j.jeton).startsWith("EAA") ? "https://graph.facebook.com/v23.0" : "https://graph.instagram.com/v23.0";
+      const r = await fetch(`${base}/${encodeURIComponent(String(a.id))}`, { method: "POST", body: new URLSearchParams({ hide: "false", access_token: j.jeton }) });
+      if (!r.ok) return { erreur: `Instagram a refusé (${r.status})` };
+      const m: any[] = (await c.lireEtat("manon_masques")) ?? [];
+      await c.ecrireEtat("manon_masques", m.filter((x) => x.id !== String(a.id)));
+      await c.activite({ societe: "lpcs", equipe: "marketing", agent: "tache:back:instagram-manon.yml", genre: "info", message: `Commentaire réaffiché à la demande d'Hippolyte (${a.id}).` });
+      return { ok: true };
+    }
     case "memoriser": {
       const notes: string[] = (await c.lireEtat("cerveau_memoire"))?.notes ?? [];
       notes.push(court(a.note, 300));
@@ -343,7 +375,7 @@ async function consignes(c: Ctx, mode: Mode): Promise<string> {
 
 Ton rôle : coordonner toute l'équipe d'agents IA (${Object.entries(compte).map(([e, n]) => `${e} ${n}`).join(", ")}), savoir à tout moment ce qui marche et ce qui casse, confier les tâches, relancer ce qui bloque, et lui dire l'essentiel, comme un vrai bras droit : clair, direct, chaleureux, proactif, jamais bavard.
 
-Équipe réseaux sociaux (marketing) : Noémie (community manager, choisit le sujet du jour et la stratégie), Lucie (déniche les idées de posts dans le site et l'actu), Iris (statistiques Instagram et veille de 26 comptes média), Basile (rédacteur), Rose (graphiste, dessine avec l'atelier de templates d'Hippolyte). Les posts : programmes des candidats à la présidentielle 2027 (rotation, égalité de traitement stricte entre candidats) et actus décryptées. La production du site : des dizaines d'agents qui collectent lois, votes, élus, débats, etc.
+Équipe réseaux sociaux (marketing) : Noémie (community manager, choisit le sujet du jour et la stratégie), Lucie (déniche les idées de posts dans le site et l'actu), Iris (statistiques Instagram et veille de 26 comptes média), Basile (rédacteur), Rose (graphiste, dessine avec l'atelier de templates d'Hippolyte), Manon (modératrice : masque le spam et les insultes évidentes sous nos posts, propose des réponses aux questions, et des commentaires à coller sous les nouveaux posts des comptes suivis — outils manon_comptes, commentaires_masques, reafficher_commentaire). Les posts : programmes des candidats à la présidentielle 2027 (rotation, égalité de traitement stricte entre candidats) et actus décryptées. La production du site : des dizaines d'agents qui collectent lois, votes, élus, débats, etc.
 
 Règles absolues :
 - Rien ne sort (publication, envoi, dépense) sans une demande validée par Hippolyte avec ses boutons ✅ ❌ ✏️. Tu ne décides JAMAIS à sa place ; « decider_demande » seulement s'il vient de l'écrire noir sur blanc.
@@ -422,6 +454,9 @@ export async function converser(c: Ctx, texteRecu: string, garder = true): Promi
  */
 export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
   const s = c.s;
+  // Manon (modération Instagram) : lancée à chaque tour de 7 h à 23 h, heure de Paris (crons GitHub en secours).
+  const hManon = heureParis();
+  if (hManon >= 7 && hManon <= 23) await s.rpc("gh_declencher", { fichier: "instagram-manon.yml", entrees: {} }).then(() => null, () => null);
   // Une question d'Hippolyte restée sans réponse (IA gratuite saturée) : on y répond d'abord, dès que ça passe.
   const enAttente = await c.lireEtat("cerveau_question");
   if (enAttente?.texte && Date.now() - Date.parse(enAttente.le) < 12 * 3600e3) {

@@ -558,10 +558,11 @@ async function recevoir(s: SupabaseClient, m: any) {
   if (m.id) await graph(`${env("WHATSAPP_PHONE_NUMBER_ID")}/messages`, { messaging_product: "whatsapp", status: "read", message_id: m.id, typing_indicator: { type: "text" } }).catch(() => null);
   const reponse = await converser(contexte(s), corps).catch((e) => { console.error("cerveau", e); return null; });
   if (reponse) { await texte(reponse); return; }
-  // Sans modèle disponible : l'ancien co-CEO.
+  // Sans modèle disponible (IA gratuite à sa limite) : la question est gardée, le tour horaire y répondra.
+  await ecrireEtat(s, "cerveau_question", { texte: corps, le: new Date().toISOString() });
   if (/^(etat|recap|bilan)\b/.test(mot)) { await texte(await texteRecap(s)); return; }
   await texte([
-    "🧠 Mon cerveau est indisponible pour l'instant (Gemini saturé, secours épuisé ou en panne). Ce que je sais faire sans lui :",
+    "🧠 Mon IA gratuite est à sa limite pour le moment. Je garde ta question et je te réponds dès que ça se libère (au plus tard dans l'heure). En attendant :",
     "• *état* : le récap de la journée",
     "• *attente* : te renvoyer les demandes en attente",
     "• les boutons ✅ ❌ ✏️ sous chaque demande",

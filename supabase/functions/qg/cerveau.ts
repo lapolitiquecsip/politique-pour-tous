@@ -13,7 +13,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
  * Tout ce qui sort ou dépense passe toujours par une demande et ses boutons ✅ ❌ ✏️.
  *
  * Modèles : Gemini GRATUIT d'abord (API compatible OpenAI, cascade de modèles), DeepSeek en secours,
- * plafonné à COCEO_BUDGET (2 $ par mois, décision du 03/12) dans ia_depenses (poste « coceo »), et
+ * COUPÉ par défaut depuis le 04/12 (COCEO_BUDGET = 0 : le co-CEO doit coûter 0 €), sinon plafonné à COCEO_BUDGET dans ia_depenses (poste « coceo »), et
  * jamais au-delà du plafond global de 20 $. Sans modèle : réponse simple (récap brut).
  *
  * Deux entrées : `converser` (un message d'Hippolyte) et `reflechir` (pg_cron, toutes les heures :
@@ -36,7 +36,8 @@ type Message = { role: "system" | "user" | "assistant" | "tool"; content: string
 type Mode = "conversation" | "tour" | "matin";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
-const BUDGET = Number(env("COCEO_BUDGET", "2"));
+// 0 € par défaut (04/12, Hippolyte : « c'est trop ») : pas de DeepSeek pour le co-CEO. COCEO_BUDGET > 0 le réactive.
+const BUDGET = Number(env("COCEO_BUDGET", "0"));
 const BUDGET_GLOBAL = Number(env("IA_BUDGET_MOIS", "20"));
 const GEMINI = env("COCEO_MODELES", "gemini-3.6-flash,gemini-3.5-flash,gemini-flash-latest,gemini-3.1-flash-lite,gemini-flash-lite-latest")
   .split(",").map((m) => m.trim()).filter(Boolean);
@@ -68,7 +69,9 @@ async function depenseDuMois(s: SupabaseClient): Promise<{ coceo: number; total:
 
 /** Un tour de modèle : Gemini gratuit (modèle par modèle), puis DeepSeek si le budget le permet. */
 async function modele(s: SupabaseClient, messages: Message[], outils: unknown[], etat: { geminiKo: boolean; cout: number; modele: string }): Promise<Message | null> {
-  const cle = env("LLM_FREE_API_KEY");
+  // Sa propre clé gratuite (projet Google Cloud « LA POLITIQUE C SIMPLE ») : un quota rien qu'à lui, au lieu de
+  // partager celui des autres agents (Basile, Iris, Lucie…), qui le saturaient l'après-midi.
+  const cle = env("COCEO_GEMINI_KEY") || env("LLM_FREE_API_KEY");
   if (cle && !etat.geminiKo) {
     for (const m of GEMINI) {
       try {
@@ -87,7 +90,7 @@ async function modele(s: SupabaseClient, messages: Message[], outils: unknown[],
   }
   const ds = env("DEEPSEEK_API_KEY");
   const dep = await depenseDuMois(s);
-  if (!ds || !dep || dep.coceo >= BUDGET || dep.total >= BUDGET_GLOBAL) { console.log("cerveau : pas de secours (clé, budget ou journal illisible)"); return null; }
+  if (BUDGET <= 0 || !ds || !dep || dep.coceo >= BUDGET || dep.total >= BUDGET_GLOBAL) { console.log("cerveau : pas de secours (clé, budget ou journal illisible)"); return null; }
   // DeepSeek ne connaît pas les champs propres à Gemini (signatures de pensée) : on les retire.
   const propres = messages.map(({ extra_content: _e, ...m }) => ({ ...m, tool_calls: m.tool_calls?.map(({ extra_content: _x, ...t }: any) => t) }));
   try {
@@ -381,6 +384,12 @@ export async function converser(c: Ctx, texteRecu: string, garder = true): Promi
  */
 export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
   const s = c.s;
+  // Une question d'Hippolyte restée sans réponse (IA gratuite saturée) : on y répond d'abord, dès que ça passe.
+  const enAttente = await c.lireEtat("cerveau_question");
+  if (enAttente?.texte && Date.now() - Date.parse(enAttente.le) < 12 * 3600e3) {
+    const rep = await converser(c, String(enAttente.texte)).catch(() => null);
+    if (rep) { await c.ecrireEtat("cerveau_question", {}); await c.dire(`(Réponse à « ${court(enAttente.texte, 80)} »)\n\n${rep}`); }
+  }
   const h = heureParis();
   const jour = jourParis();
   const memo = (await c.lireEtat("cerveau_tour")) ?? {};

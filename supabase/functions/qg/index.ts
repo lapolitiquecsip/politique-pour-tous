@@ -646,6 +646,35 @@ Deno.serve(async (req) => {
       const attendre = enFond(p);
       return json(attendre ? await attendre : { lance: true });
     }
+    // Diagnostic des clés Gemini du cerveau : statut et début de la réponse de Google, JAMAIS la clé.
+    if (action === "diagnostic_ia") {
+      const res: Record<string, unknown> = {};
+      for (const [nom, k] of [["COCEO_GEMINI_KEY", env("COCEO_GEMINI_KEY")], ["LLM_FREE_API_KEY", env("LLM_FREE_API_KEY")]]) {
+        if (!k) { res[nom] = "absente"; continue; }
+        const essais: Record<string, string> = {};
+        for (const [mode, url, entetes, corps] of [
+          ["openai", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", { Authorization: `Bearer ${k}` }, { model: "gemini-flash-lite-latest", messages: [{ role: "user", content: "Réponds OK" }], max_tokens: 20 }],
+          ["natif", "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent", { "x-goog-api-key": k }, { contents: [{ parts: [{ text: "Réponds OK" }] }] }],
+        ] as [string, string, Record<string, string>, unknown][]) {
+          const r = await fetch(url, { method: "POST", headers: { ...entetes, "Content-Type": "application/json" }, body: JSON.stringify(corps) }).catch((e) => ({ status: 0, text: async () => String(e) } as any));
+          const t = String(await r.text()).replace(/\s+/g, " ");
+          // 429 : seulement le détail de la limite (métrique, identifiant, valeur, délai), pas le texte générique.
+          essais[mode] = `${r.status} ${r.status === 429 ? [...t.matchAll(/"(quotaMetric|quotaId|quotaValue|retryDelay)": ?"?([^",}]*)/g)].map((x) => `${x[1]}=${x[2]}`).join(" ; ") : t.slice(0, 160)}`;
+        }
+        // Vitesse de chaque modèle (clé dédiée seulement) : pour choisir l'ordre de la cascade.
+        if (nom === "COCEO_GEMINI_KEY") {
+          for (const m of ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]) {
+            const t0 = Date.now();
+            const r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", { method: "POST", signal: AbortSignal.timeout(45000),
+              headers: { Authorization: `Bearer ${k}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ model: m, messages: [{ role: "user", content: "En une phrase : qu'est-ce que le Sénat ?" }], max_tokens: 400, reasoning_effort: "low" }) }).catch(() => null);
+            essais[`vitesse ${m}`] = `${r?.status ?? "délai"} en ${((Date.now() - t0) / 1000).toFixed(1)} s`;
+          }
+        }
+        res[nom] = { format: k.startsWith("AIza") ? "AIza…" : k.slice(0, 3) + "…", ...essais };
+      }
+      return json(res);
+    }
     // Essai du cerveau sans WhatsApp : { texte } → sa réponse (rien n'est envoyé ni gardé dans le fil).
     if (action === "converser") {
       const { texte: t } = await req.json().catch(() => ({}));

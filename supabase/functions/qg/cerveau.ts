@@ -67,25 +67,54 @@ async function depenseDuMois(s: SupabaseClient): Promise<{ coceo: number; total:
   return { coceo, total };
 }
 
-/** Un tour de modèle : Gemini gratuit (modèle par modèle), puis DeepSeek si le budget le permet. */
-async function modele(s: SupabaseClient, messages: Message[], outils: unknown[], etat: { geminiKo: boolean; cout: number; modele: string }): Promise<Message | null> {
-  // Sa propre clé gratuite (projet Google Cloud « LA POLITIQUE C SIMPLE ») : un quota rien qu'à lui, au lieu de
-  // partager celui des autres agents (Basile, Iris, Lucie…), qui le saturaient l'après-midi.
-  const cle = env("COCEO_GEMINI_KEY") || env("LLM_FREE_API_KEY");
-  if (cle && !etat.geminiKo) {
-    for (const m of GEMINI) {
+type Etat = { geminiKo: boolean; cout: number; modele: string; refus?: string; fixe?: [string, string, string] };
+/** Les gros modèles (meilleurs mais parfois très lents, 45 s sans réponse la nuit du 04/12) ont 12 s ; les « lite » 30 s. */
+const LOURDS = /^gemini-\d+(\.\d+)?-flash$/;
+
+/**
+ * Un tour de modèle : Gemini gratuit (modèle par modèle), puis DeepSeek si le budget le permet (coupé par défaut).
+ * Un modèle trop lent est écarté 30 min (qg_etat « cerveau_lents ») ; celui qui a répondu garde la main pour toute
+ * la réflexion (les signatures de pensée de Gemini 3 ne passent pas d'un modèle à l'autre).
+ */
+async function modele(s: SupabaseClient, messages: Message[], outils: unknown[], etat: Etat): Promise<Message | null> {
+  // Sa propre clé gratuite (projet Google Cloud dédié) : un quota rien qu'à lui ; la clé partagée des agents en repli.
+  const cles = [["dédiée", env("COCEO_GEMINI_KEY")], ["partagée", env("LLM_FREE_API_KEY")]].filter(([, k]) => k) as [string, string][];
+  if (cles.length && !etat.geminiKo) {
+    const { data: l } = await s.from("qg_etat").select("valeur").eq("cle", "cerveau_lents").maybeSingle();
+    const lents: Record<string, string> = (l?.valeur as Record<string, string>) ?? {};
+    const essais: [string, string, string][] = etat.fixe ? [etat.fixe] : cles.flatMap(([quelle, cle]) =>
+      GEMINI.filter((m) => !(lents[m] && Date.now() - Date.parse(lents[m]) < 30 * 60e3)).map((m) => [quelle, cle, m] as [string, string, string]));
+    let cleRefusee = "";
+    for (const [quelle, cle, m] of essais) {
+      if (quelle === cleRefusee) continue;
       try {
         const r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-          method: "POST", signal: AbortSignal.timeout(40000),
+          method: "POST", signal: AbortSignal.timeout(LOURDS.test(m) && !etat.fixe ? 12000 : 30000),
           headers: { Authorization: `Bearer ${cle}`, "Content-Type": "application/json" },
           body: JSON.stringify({ model: m, messages, tools: outils, tool_choice: "auto", temperature: 0.4, max_tokens: 6000, reasoning_effort: "low" }),
         });
-        if (!r.ok) { console.log(`cerveau ${m} : ${r.status} ${court(await r.text().catch(() => ""), 200)}`); continue; }
+        if (!r.ok) {
+          console.log(`cerveau ${m} (clé ${quelle}) : ${r.status} ${court(await r.text().catch(() => ""), 200)}`);
+          if (r.status === 401 || r.status === 403) { etat.refus = `${quelle} ${r.status}`; cleRefusee = quelle; }   // clé refusée : la suivante
+          continue;
+        }
         const d = await r.json();
         const msg = d?.choices?.[0]?.message;
-        if (msg && (msg.content?.trim() || msg.tool_calls?.length)) { etat.modele = m; return { ...msg, role: "assistant", content: msg.content ?? null }; }
-      } catch (e) { console.log(`cerveau ${m} : ${(e as Error).message}`); }
+        if (msg && (msg.content?.trim() || msg.tool_calls?.length)) {
+          etat.modele = `${m}, clé ${quelle}`;
+          etat.fixe = [quelle, cle, m];
+          return { ...msg, role: "assistant", content: msg.content ?? null };
+        }
+      } catch (e) {
+        console.log(`cerveau ${m} (clé ${quelle}) : ${(e as Error).message}`);
+        if ((e as Error).name === "TimeoutError" && LOURDS.test(m)) {
+          lents[m] = new Date().toISOString();
+          await s.from("qg_etat").upsert({ cle: "cerveau_lents", valeur: lents, maj_le: new Date().toISOString() });
+        }
+      }
     }
+    // Le modèle retenu a échoué en cours de route : on retente toute la cascade une fois avant d'abandonner.
+    if (etat.fixe) { etat.fixe = undefined; return modele(s, messages, outils, etat); }
     etat.geminiKo = true;   // saturé : pas retenté dans la même réflexion
   }
   const ds = env("DEEPSEEK_API_KEY");
@@ -333,15 +362,24 @@ ${notes.length ? `\nCe qu'Hippolyte t'a demandé de retenir :\n${notes.map((n, i
 ${mode === "matin" ? `C'est le POINT DU MATIN (8 h). Fais le tour avec vue_ensemble (et d'autres outils si besoin) puis écris le message du matin : ce qui s'est passé depuis hier soir, ce qui est en panne et ce que tu as fait ou proposes, les décisions qui l'attendent, ce qui est prévu aujourd'hui (posts, tâches), et 1 à 3 priorités. Court et utile.` : `C'est ton TOUR HORAIRE automatique (Hippolyte ne t'a rien demandé). Regarde les changements listés, agis si c'est utile (relancer un agent après une panne passagère, une seule fois), puis décide s'il faut le prévenir. S'il n'y a rien qui mérite son attention, réponds exactement « SILENCE ». ${heureParis() >= 22 || heureParis() < 8 ? "C'est la nuit : ne le réveille que pour une vraie urgence (site en panne, dépense anormale, publication ratée) en commençant ton message par « URGENT » ; sinon écris le message normalement, il attendra le point du matin." : "Ne le dérange pas pour des broutilles : une panne qui s'est réparée seule, une alerte sans conséquence."} Une tâche ratée n'est JAMAIS reconfiée telle quelle : lis sa cause, et ne réessaie que si cette cause a disparu ; sinon explique-la à Hippolyte et propose une solution. En tour automatique, ne crée pas de nouvelle tâche de contenu (post) qu'il n'a pas demandée.`}`}`;
 }
 
+/** Le format de WhatsApp : *gras* (un seul astérisque), _italique_, pas de titres Markdown. */
+function pourWhatsApp(t: string): string {
+  return t.trim()
+    .replace(/\*\*(.+?)\*\*/g, "*$1*")
+    .replace(/__(.+?)__/g, "_$1_")
+    .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
 /** La boucle : le modèle appelle des outils jusqu'à sa réponse finale (8 tours au plus). */
 async function penser(c: Ctx, mode: Mode, messages: Message[]): Promise<{ texte: string | null; modele: string; cout: number }> {
-  const etat = { geminiKo: false, cout: 0, modele: "" };
+  const etat: Etat = { geminiKo: false, cout: 0, modele: "" };
   const liste = outils(mode);
   for (let tour = 0; tour < 8; tour++) {
     const r = await modele(c.s, messages, liste, etat);
     if (!r) return { texte: null, modele: etat.modele, cout: etat.cout };
     messages.push(r);
-    if (!r.tool_calls?.length) return { texte: (r.content ?? "").trim() || null, modele: etat.modele, cout: etat.cout };
+    if (!r.tool_calls?.length) return { texte: pourWhatsApp(r.content ?? "") || null, modele: etat.modele, cout: etat.cout };
     for (const appel of r.tool_calls) {
       let args: Record<string, any> = {};
       try { args = JSON.parse(appel.function?.arguments || "{}"); } catch { /* arguments illisibles : outil appelé sans */ }
@@ -352,7 +390,7 @@ async function penser(c: Ctx, mode: Mode, messages: Message[]): Promise<{ texte:
   }
   messages.push({ role: "user", content: "Conclus maintenant en une réponse, sans nouvel outil." });
   const fin = await modele(c.s, messages, [], etat);
-  return { texte: (fin?.content ?? "").trim() || null, modele: etat.modele, cout: etat.cout };
+  return { texte: pourWhatsApp(fin?.content ?? "") || null, modele: etat.modele, cout: etat.cout };
 }
 
 type Echange = { r: "user" | "assistant"; t: string; le: string };

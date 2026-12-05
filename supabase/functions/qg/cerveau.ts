@@ -43,7 +43,13 @@ const GEMINI = env("COCEO_MODELES", "gemini-3.6-flash,gemini-3.5-flash,gemini-fl
   .split(",").map((m) => m.trim()).filter(Boolean);
 
 /** Les agents qui savent lire une tâche (qg_taches) — à compléter quand un agent apprend à le faire. */
-const AGENTS_TACHES: Record<string, { workflow: string; mode: string; quoi: string }> = {
+const AGENTS_TACHES: Record<string, { workflow: string; mode: string; quoi: string; delai?: string }> = {
+  // L'équipe senior de l'orchestrateur (VPS, 06/12/2026) : le serveur prend la tâche dans les 2 minutes et lance l'agent.
+  "claude:mecanicien": { workflow: "", mode: "", delai: "vps", quoi: "Gustave (Claude) : vérifier ou corriger une info du site (fiche d'élu, candidat, chiffre), réparer un robot en panne" },
+  "claude:redacteur": { workflow: "", mode: "", delai: "vps", quoi: "Edgar (Claude) : relire un contenu avant publication, suivre ou relancer un prospect (Notion, Gmail)" },
+  "claude:studio": { workflow: "", mode: "", delai: "vps", quoi: "Studio (Claude) : créer ou adapter un contenu (version TikTok, design d'un gabarit), une tâche de code" },
+  "codex:leon": { workflow: "", mode: "", delai: "vps", quoi: "Léon (Codex) : écrire ou relire du code, auditer les chiffres et la fraîcheur des données du site" },
+  "gemini:ariane": { workflow: "", mode: "", delai: "vps", quoi: "Ariane (Gemini) : rechercher et vérifier des faits sur le web, avec sources (actualité, candidats, prospects, tendances)" },
   "tache:back:publications-reseaux.yml": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
   "tache:back:instagram-production.yml": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
   "tache:back:instagram-production.yml#basile": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
@@ -299,6 +305,7 @@ async function executer(c: Ctx, mode: Mode, nom: string, a: Record<string, any>)
       if (error) return { erreur: error.message };
       if (!cible.workflow) {
         await c.activite({ societe: "lpcs", equipe: "direction", agent: "co-ceo", genre: "info", message: `Tâche confiée à ${agent} : ${court(a.consigne, 200)}` });
+        if (cible.delai === "vps") return { tache: data.id, note: "le serveur de l'orchestrateur lance l'agent dans les 2 minutes ; il rendra compte ici (tâche faite ou échouée), et ce qui doit partir en ligne reviendra en validation sur WhatsApp" };
         return { tache: data.id, note: "Oscar la prendra à son prochain passage horaire sur le PC d'Hippolyte (8 h-21 h, PC allumé) ; le reel arrivera ensuite en validation sur WhatsApp" };
       }
       const { error: e2 } = await s.rpc("gh_declencher", { fichier: cible.workflow, entrees: cible.mode ? { mode: cible.mode } : {} });

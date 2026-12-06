@@ -45,11 +45,11 @@ const GEMINI = env("COCEO_MODELES", "gemini-3.6-flash,gemini-3.5-flash,gemini-fl
 /** Les agents qui savent lire une tâche (qg_taches) — à compléter quand un agent apprend à le faire. */
 const AGENTS_TACHES: Record<string, { workflow: string; mode: string; quoi: string; delai?: string }> = {
   // L'équipe senior de l'orchestrateur (VPS, 06/12/2026) : le serveur prend la tâche dans les 2 minutes et lance l'agent.
-  "claude:mecanicien": { workflow: "", mode: "", delai: "vps", quoi: "Gustave (Claude) : vérifier ou corriger une info du site (fiche d'élu, candidat, chiffre), réparer un robot en panne" },
-  "claude:redacteur": { workflow: "", mode: "", delai: "vps", quoi: "Edgar (Claude) : relire un contenu avant publication, suivre ou relancer un prospect (Notion, Gmail)" },
-  "claude:studio": { workflow: "", mode: "", delai: "vps", quoi: "Studio (Claude) : créer ou adapter un contenu (version TikTok, design d'un gabarit), une tâche de code" },
-  "codex:leon": { workflow: "", mode: "", delai: "vps", quoi: "Léon (Codex) : écrire ou relire du code, auditer les chiffres et la fraîcheur des données du site" },
-  "gemini:ariane": { workflow: "", mode: "", delai: "vps", quoi: "Ariane (Gemini) : rechercher et vérifier des faits sur le web, avec sources (actualité, candidats, prospects, tendances)" },
+  "claude:mecanicien": { workflow: "", mode: "", delai: "vps", quoi: "Gustave (Claude) : vérifier ou corriger une info du site (fiche d'élu, candidat, affaire, chiffre), réparer une donnée fausse" },
+  "claude:redacteur": { workflow: "", mode: "", delai: "vps", quoi: "Edgar (Claude), rédacteur en chef : choisir un sujet et écrire un post ou le script d'un reel (priorité : candidats à la présidentielle, carrousels complets sur les lois), relire un contenu, suivre un prospect. Il passe ensuite la main à Rose pour le design" },
+  "claude:rose": { workflow: "", mode: "", delai: "vps", quoi: "Rose (Claude), directrice artistique : monter un carrousel sur mesure à partir d'un texte d'Edgar, version TikTok, amélioration de la charte. parametres : { texte (chemin du texte d'Edgar sur le serveur), consigne, test }" },
+  "codex:leon": { workflow: "", mode: "", delai: "vps", quoi: "Léon (Codex), données et technique : réparer un robot en panne, auditer les chiffres et la fraîcheur des données, écrire ou relire du code" },
+  "gemini:vigie": { workflow: "", mode: "", delai: "vps", quoi: "Vigie (Gemini), veille : rechercher et vérifier des faits sur le web, avec sources (actualité, candidats, prospects, tendances)" },
   "tache:back:publications-reseaux.yml": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
   "tache:back:instagram-production.yml": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
   "tache:back:instagram-production.yml#basile": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },

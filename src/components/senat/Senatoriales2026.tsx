@@ -231,7 +231,11 @@ export default function Senatoriales2026() {
   // rattachés à un groupe, ce qui suit la prise de fonctions.
   const solde = useMemo(() => {
     if (!statut?.groups_after || !statut.groups_before) return [];
-    const avant = statut.groups_before, apres = statut.groups_after;
+    // Le Sénat a renommé le code du groupe centriste (« UC » → « UCI ») : un seul groupe, une seule ligne.
+    const fusion = (g: Record<string, number>) => Object.entries(g).reduce<Record<string, number>>((acc, [k, v]) => {
+      const code = k === "UC" ? "UCI" : k; acc[code] = (acc[code] || 0) + v; return acc;
+    }, {});
+    const avant = fusion(statut.groups_before), apres = fusion(statut.groups_after);
     return [...new Set([...Object.keys(avant), ...Object.keys(apres)])]
       .map(code => ({ code, avant: avant[code] || 0, apres: apres[code] || 0, ...groupeSenat(code) }))
       .filter(g => g.avant || g.apres)

@@ -26,6 +26,7 @@ export const PARTY_NAMES: Record<string, string> = {
   // Sénat Groups
   "CRCE-K": "Communiste Républicain Citoyen Écologiste - Kanaky",
   "UC": "Union Centriste",
+  "UCI": "Union Centriste et Indépendants",
   "RDSE": "Rassemblement Démocratique et Social Européen",
   "LIRT": "Les Indépendants - République et Territoires",
   "EST": "Écologiste - Solidarité et Territoires",

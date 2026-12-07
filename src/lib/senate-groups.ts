@@ -19,6 +19,9 @@ export const SENATE_GROUPS: Record<string, SenateGroup> = {
   SER: { label: "Socialiste (SER)", color: "#E24E8B", order: 2, slug: "parti-socialiste" },
   RDSE: { label: "RDSE", color: "#E0A02E", order: 3, slug: "rdse" },
   RDPI: { label: "RDPI", color: "#8B5CF6", order: 4, slug: "renaissance" },
+  // Code officiel du Sénat depuis octobre 2026 : « UCI » (63 sénateurs). « UC » reste pour les
+  // compositions antérieures (solde avant/après du renouvellement).
+  UCI: { label: "Union Centriste et Indép.", color: "#F2960F", order: 5, slug: "union-centriste" },
   UC: { label: "Union Centriste et Indép.", color: "#F2960F", order: 5, slug: "union-centriste" },
   "Les Indépendants": { label: "Les Indépendants", color: "#5B9BD5", order: 6, slug: "les-independants" },
   "Les Républicains": { label: "Les Républicains", color: "#2E5AAC", order: 7, slug: "les-republicains" },

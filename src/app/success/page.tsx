@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, KeyRound, Layers, Loader2, Mail, MapPin, ShieldCheck, Users, UserRound } from "lucide-react";
+import { ArrowRight, Check, KeyRound, Layers, Loader2, Mail, MapPin, ShieldCheck, Sparkles, Users, UserRound } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 /**
@@ -95,10 +95,12 @@ export default function SuccessPage() {
     return id ? !!(await appeler(id, true)).envoye : false;
   };
 
+  // 07/12/2026 : la page prend la couleur de l'offre prise (violet = Pro, ambre = Premium), pour qu'on voie tout de suite laquelle.
+  const pro = "offre" in etat && etat.offre === "pro";
   return (
-    <div className="relative flex min-h-[calc(100dvh-5rem)] items-start justify-center overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 px-4 pb-16 pt-6 text-white md:items-center md:py-16">
-      <div aria-hidden className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full bg-amber-500/25 blur-[110px]" />{" "}
-      <div aria-hidden className="pointer-events-none absolute bottom-0 left-0 h-72 w-72 rounded-full bg-emerald-500/15 blur-[110px]" />{" "}
+    <div className={`relative flex min-h-[calc(100dvh-5rem)] items-start justify-center overflow-hidden bg-gradient-to-br px-4 pb-16 pt-6 text-white md:items-center md:py-16 ${pro ? "from-slate-950 via-[#1a1035] to-violet-950" : "from-slate-950 via-slate-900 to-amber-950"}`}>
+      <div aria-hidden className={`pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full blur-[110px] ${pro ? "bg-violet-500/30" : "bg-amber-500/25"}`} />{" "}
+      <div aria-hidden className={`pointer-events-none absolute bottom-0 left-0 h-72 w-72 rounded-full blur-[110px] ${pro ? "bg-fuchsia-500/20" : "bg-emerald-500/15"}`} />{" "}
       <div className="relative w-full max-w-md">
         {etat.nom === "chargement" && <Chargement />}
         {etat.nom === "pret" && <Pret offre={etat.offre} email={etat.email} nouveau={etat.nouveau} />}
@@ -141,9 +143,9 @@ function Pret({ offre, email, nouveau }: { offre: Offre; email: string; nouveau:
   const pro = offre === "pro";
   return (
     <>
-      <PastilleOk texte="Paiement confirmé" />{" "}
+      <div className="flex flex-wrap items-center gap-2"><BadgeOffre offre={offre} />{" "}<PastilleOk texte="Activé" /></div>{" "}
       <h1 className="mt-4 font-staatliches text-[44px] uppercase leading-[0.95] tracking-tight md:text-6xl">
-        Bienvenue dans <span className={pro ? "text-fuchsia-300" : "text-amber-400"}>{nomOffre(offre)}</span>
+        Bienvenue dans <span className={pro ? "text-violet-300" : "text-amber-400"}>{nomOffre(offre)}</span>
       </h1>{" "}
       <p className="mt-3 text-[16px] leading-relaxed text-white/75">
         Dernière étape : dites-nous ce qui vous concerne, et vos alertes se règlent toutes seules.
@@ -152,14 +154,14 @@ function Pret({ offre, email, nouveau }: { offre: Offre; email: string; nouveau:
       <ul className="mt-5 grid grid-cols-2 gap-2">
         {ETAPES.map(({ Icone, texte }) => (
           <li key={texte} className="flex items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-2.5 text-[13px] font-bold ring-1 ring-white/10">
-            <Icone size={15} className={`shrink-0 ${pro ? "text-fuchsia-300" : "text-amber-400"}`} />{" "}
+            <Icone size={15} className={`shrink-0 ${pro ? "text-violet-300" : "text-amber-400"}`} />{" "}
             {texte}
           </li>
         ))}
       </ul>{" "}
 
       <a href={GUIDE} className={`group mt-5 flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-2xl px-5 text-[17px] font-black shadow-xl transition hover:brightness-110 active:scale-[0.99] ${pro
-        ? "bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white shadow-fuchsia-500/25"
+        ? "bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white shadow-violet-500/25"
         : "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-amber-500/25"}`}>
         Personnaliser mes alertes <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
       </a>{" "}
@@ -224,28 +226,64 @@ function Activation({ email }: { email: string }) {
   );
 }
 
-/** Compte déjà existant : on ne connecte jamais d'office, le lien prouve que l'adresse est bien la sienne. */
+/** Badge de l'offre prise, en grand : on doit voir d'un coup d'œil si c'est Pro (violet) ou Premium (ambre). */
+function BadgeOffre({ offre }: { offre: Offre | null }) {
+  if (!offre) return null;
+  const pro = offre === "pro";
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-black uppercase tracking-[0.14em] shadow-lg ${pro
+      ? "bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-violet-500/30"
+      : "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-amber-500/25"}`}>
+      <Sparkles size={14} className="shrink-0" /> {pro ? "Pro" : "Premium"}
+    </span>
+  );
+}
+
+/** Compte déjà existant : on ne connecte jamais d'office, le lien prouve que l'adresse est bien la sienne.
+ *  07/12/2026 : couleurs de l'offre (violet pour Pro) et les 3 gestes à faire, numérotés. */
 function LienEnvoye({ offre, email, envoye, renvoyer }: { offre: Offre | null; email: string; envoye: boolean; renvoyer: () => Promise<boolean> }) {
   const [renvoi, setRenvoi] = useState<"" | "envoi" | "ok" | "echec">(envoye ? "" : "echec");
+  const pro = offre === "pro";
+  const accent = pro ? "text-violet-300" : "text-amber-400";
+  const pastille = pro ? "bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white" : "bg-amber-400 text-slate-950";
+  const etapes = [
+    <>Ouvrez l&apos;e-mail envoyé à <strong className="break-all text-white">{email}</strong></>,
+    <>Cliquez sur le lien <strong className="text-white">« Me connecter »</strong></>,
+    <>Vous arrivez dans votre espace{offre ? ` ${nomOffre(offre)}` : ""}, prêt à régler vos alertes</>,
+  ];
   return (
     <>
-      <PastilleOk texte={`Abonnement ${nomOffre(offre)} activé`} />{" "}
-      <h1 className="mt-4 font-staatliches text-[44px] uppercase leading-[0.95] tracking-tight">Ouvrez votre <span className="text-amber-400">e-mail</span></h1>{" "}
-      <p className="mt-3 text-[16px] leading-relaxed text-white/75">
-        Cette adresse a déjà un compte. Par sécurité, confirmez que c&apos;est bien le vôtre : le lien envoyé à <strong className="break-all text-white">{email}</strong> vous connecte et ouvre vos réglages.
-      </p>{" "}
-      <div className="mt-5 flex items-center gap-3 rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-950"><Mail size={20} /></span>{" "}
-        <p className="text-[13px] leading-snug text-white/70">Le lien arrive en moins d&apos;une minute. Pensez à regarder dans les courriers indésirables.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <BadgeOffre offre={offre} />{" "}
+        <PastilleOk texte="Activé" />
       </div>{" "}
-      <a href={CONNEXION} className="mt-5 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 text-[16px] font-black text-slate-900">
-        <KeyRound size={18} className="shrink-0" /> Me connecter par mot de passe
-      </a>{" "}
+      <h1 className="mt-4 font-staatliches text-[44px] uppercase leading-[0.95] tracking-tight md:text-[52px]">
+        Votre {nomOffre(offre) || "abonnement"} est prêt.<br /><span className={accent}>Ouvrez votre e-mail</span>
+      </h1>{" "}
+      <p className="mt-3 text-[15px] leading-relaxed text-white/70">
+        Cette adresse a déjà un compte : par sécurité, on vous envoie un lien pour confirmer que c&apos;est bien vous.
+      </p>{" "}
+      <ol className="mt-5 space-y-2.5">
+        {etapes.map((e, i) => (
+          <li key={i} className="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-3 text-[14px] leading-snug text-white/80 ring-1 ring-white/10">
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[15px] font-black ${pastille}`}>
+              {i === 0 ? <Mail size={16} /> : i + 1}
+            </span>{" "}
+            <span>{e}</span>
+          </li>
+        ))}
+      </ol>{" "}
+      <p className="mt-3 text-[13px] leading-snug text-white/55">Le lien arrive en moins d&apos;une minute. Pensez à regarder dans les courriers indésirables.</p>{" "}
       <button type="button" disabled={renvoi === "envoi"} onClick={async () => { setRenvoi("envoi"); setRenvoi((await renvoyer().catch(() => false)) ? "ok" : "echec"); }}
-        className="mt-3 min-h-[44px] w-full text-center text-[14px] font-bold text-white/75 underline underline-offset-4 disabled:opacity-60">
-        {renvoi === "envoi" ? "Envoi…" : renvoi === "ok" ? "Lien renvoyé" : "Renvoyer le lien"}
+        className={`mt-5 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-[16px] font-black shadow-xl transition hover:brightness-110 disabled:opacity-60 ${pro
+          ? "bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white shadow-violet-500/25"
+          : "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-amber-500/25"}`}>
+        <Mail size={18} className="shrink-0" /> {renvoi === "envoi" ? "Envoi…" : renvoi === "ok" ? "Lien renvoyé" : "Je n'ai rien reçu : renvoyer le lien"}
       </button>{" "}
-      {renvoi === "echec" && <p className="mt-1 text-center text-[13px] font-bold text-rose-300">L&apos;envoi a échoué. Réessayez, ou connectez-vous avec votre mot de passe.</p>}
+      {renvoi === "echec" && <p className="mt-2 text-center text-[13px] font-bold text-rose-300">L&apos;envoi a échoué. Réessayez, ou connectez-vous avec votre mot de passe.</p>}
+      <a href={CONNEXION} className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 text-[14px] font-bold text-white/75 underline underline-offset-4 hover:text-white">
+        <KeyRound size={16} className="shrink-0" /> Me connecter plutôt avec mon mot de passe
+      </a>
     </>
   );
 }
@@ -258,7 +296,7 @@ function AutreCompte({ offre, email, actuel, changer }: { offre: Offre | null; e
       <p className="mt-3 text-[16px] leading-relaxed text-white/75">
         Votre abonnement {nomOffre(offre)} est lié à <strong className="break-all text-white">{email}</strong>, mais vous êtes connecté avec <strong className="break-all text-white">{actuel}</strong>.
       </p>{" "}
-      <button type="button" onClick={changer} className="mt-5 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 text-[16px] font-black text-slate-950">
+      <button type="button" onClick={changer} className={`mt-5 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-[16px] font-black ${offre === "pro" ? "bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white" : "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950"}`}>
         Passer sur le compte de l&apos;abonnement <ArrowRight size={18} />
       </button>{" "}
       <p className="mt-4 text-center text-[13px] text-white/60">

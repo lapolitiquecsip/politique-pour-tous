@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
 export const CGV_VERSION = '2026-11-19';
 /** Accord d'achat donné sans compte, en attente d'être versé au compte que le paiement crée. */
 const CLE_ACCORD_ATTENTE = 'lpcs.accord-achat-attente';
-export type AbonnementEnCours = { id?: string; nom: string; montant: string; periode: string; fin: number; fin_texte: string; resilie?: boolean };
+export type AbonnementEnCours = { id?: string; nom: string; montant: string; periode: string; fin: number; fin_texte: string; resilie?: boolean; essai_fin?: number; essai_fin_texte?: string };
 /** Un résultat de api.rechercherLois. */
 export type LoiTrouvee = { id: string; titre: string; type: string | null; statut: string | null; date: string | null };
 

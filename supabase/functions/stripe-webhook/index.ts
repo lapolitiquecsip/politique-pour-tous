@@ -72,7 +72,7 @@ async function confirmerCommande(session: any, tier: 'elite' | 'pro', offre: { m
     `Offre : ${nom}, ${montant} TTC par ${annuel ? 'an' : 'mois'}, souscrite le ${jour}.`,
     ...(finEssaiTexte ? [`Essai gratuit : aucun prélèvement jusqu'au ${finEssaiTexte}. Le premier paiement de ${montant} aura lieu ce jour-là, sauf si vous résiliez avant ; dans ce cas, rien ne vous sera prélevé.`] : []),
     `Reconduction : l'abonnement se renouvelle automatiquement chaque ${annuel ? 'année' : 'mois'} au même prix, sauf résiliation.`,
-    `Résiliation : à tout moment, en ligne depuis votre espace (« Résilier mon abonnement ») ; elle prend effet à la fin de la période payée.`,
+    `Résiliation : à tout moment, en un clic : https://lapolitiquecestsimple.fr/dashboard/?resilier=1 (ou depuis votre espace, « Résilier mon abonnement ») ; elle prend effet à la fin de la période payée${finEssaiTexte ? `, et pendant l'essai rien n'est prélevé` : ''}.`,
     finEssaiTexte ? `Rétractation : pendant l'essai, il suffit de résilier, sans frais. Après le premier paiement, vous pouvez encore vous rétracter dans les 14 jours suivant la souscription, en nous écrivant via la page Contact ; vous serez remboursé, déduction faite du montant correspondant aux jours payés déjà écoulés.` : `Rétractation : vous avez demandé à accéder à l'offre immédiatement. Vous pouvez toutefois vous rétracter dans les 14 jours suivant la souscription, en nous écrivant via la page Contact ; vous serez remboursé, déduction faite du montant correspondant aux jours déjà écoulés.`,
   ]
   try {

@@ -301,6 +301,17 @@ async function passage(s: SupabaseClient) {
   // 3. Les soldes (Treg, DeepSeek, Anthropic), chaque matin : message d'information, sans bouton.
   let treg = false;
   if (heureParis() === Number(env("QG_HEURE_TREG", "9")) && (await lireEtat(s, "treg"))?.jour !== jour) treg = await soldeTreg(s, ouverte);
+  // 4. Les rappels aux abonnés (fonction abonnement) : fin d'essai gratuit à 3 jours (lien « résilier en un clic »)
+  // et échéance des abonnements annuels (C. conso. L215-1). Rien ne les lançait avant le 07/12 : une fois par jour, à 10 h.
+  if (heureParis() === 10 && (await lireEtat(s, "rappels_abonnes"))?.jour !== jour) {
+    await ecrireEtat(s, "rappels_abonnes", { jour, lance_le: new Date().toISOString() });
+    const r = await fetch(`${env("SUPABASE_URL")}/functions/v1/abonnement`, {
+      method: "POST", headers: { Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" }, body: "{}",
+    }).catch(e => ({ ok: false, status: 0, text: async () => String(e) }) as any);
+    const corps = await r.text().catch(() => "");
+    await ecrireEtat(s, "rappels_abonnes", { jour, lance_le: new Date().toISOString(), ok: r.ok, reponse: corps.slice(0, 300) });
+    if (!r.ok) await activite(s, { equipe: "developpement", agent: "co-ceo", genre: "attention", message: `Rappels aux abonnés (essais, échéances) non envoyés : HTTP ${r.status} ${corps.slice(0, 120)}` });
+  }
   return { envoyees, relance, ouverte, recap, treg };
 }
 

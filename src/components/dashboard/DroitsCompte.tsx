@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { CalendarClock, Download, Trash2, Loader2, AlertTriangle, Check, XCircle } from "lucide-react";
 import { api, type AbonnementEnCours } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -11,12 +12,28 @@ const titre = "flex items-center gap-2 text-[10px] font-black uppercase tracking
 /**
  * Résiliation en ligne (C. conso. L215-1-1) : un bouton toujours visible pour un abonné,
  * un écran de confirmation qui dit ce qui va se passer, puis l'accusé par e-mail.
+ *
+ * 07/12/2026 (« super facile de résilier ») : le lien /dashboard/?resilier=1 (e-mails de confirmation et de fin
+ * d'essai, bandeau de l'espace) ouvre directement l'écran de confirmation : un seul clic reste à faire.
  */
+export const LIEN_RESILIER = "/dashboard/?resilier=1";
+
 export function ResiliationAbonnement() {
   const [adresse, setAdresse] = useState("");
   const [etape, setEtape] = useState<"repos" | "chargement" | "confirmer" | "fait" | "aucun" | "erreur">("repos");
   const [subs, setSubs] = useState<AbonnementEnCours[]>([]);
   const [erreur, setErreur] = useState("");
+  const bloc = useRef<HTMLDivElement>(null);
+  const direct = useRef(false);
+
+  // Arrivée par le lien « résilier » : l'écran de confirmation s'ouvre seul, à l'écran.
+  useEffect(() => {
+    if (direct.current || typeof window === "undefined" || new URLSearchParams(window.location.search).get("resilier") !== "1") return;
+    direct.current = true;
+    void ouvrir();
+    setTimeout(() => bloc.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const ouvrir = async () => {
     setEtape("chargement");
@@ -35,14 +52,16 @@ export function ResiliationAbonnement() {
 
   if (etape === "repos" || etape === "chargement") {
     return (
+      <div ref={bloc}>
       <button onClick={ouvrir} disabled={etape === "chargement"}
         className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 px-5 py-3 text-[11px] font-black uppercase tracking-widest text-white/80 transition hover:border-rose-300/60 hover:text-white disabled:opacity-50">
         {etape === "chargement" ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />} Résilier mon abonnement
       </button>
+      </div>
     );
   }
   return (
-    <div className="w-full rounded-2xl border border-white/15 bg-black/30 p-4 text-[13px] leading-relaxed text-white/80">
+    <div ref={bloc} className="w-full rounded-2xl border border-white/15 bg-black/30 p-4 text-[13px] leading-relaxed text-white/80">
       {etape === "confirmer" && (
         <>
           <p className="font-bold text-white">Confirmer la résiliation</p>{" "}
@@ -50,7 +69,9 @@ export function ResiliationAbonnement() {
             {subs.map((s, i) => (
               <li key={i}>
                 Offre {s.nom}{s.montant ? ` (${s.montant} par ${s.periode})` : ""} :{" "}
-                {s.resilie ? <>déjà résiliée, fin le {s.fin_texte}.</> : <>accès conservé jusqu&apos;au <strong>{s.fin_texte}</strong>, puis plus aucun prélèvement.</>}{" "}
+                {s.resilie ? <>déjà résiliée, fin le {s.fin_texte}.</>
+                  : s.essai_fin_texte ? <>essai gratuit : accès conservé jusqu&apos;au <strong>{s.essai_fin_texte}</strong>, et <strong>rien ne vous sera prélevé</strong>.</>
+                  : <>accès conservé jusqu&apos;au <strong>{s.fin_texte}</strong>, puis plus aucun prélèvement.</>}{" "}
               </li>
             ))}
           </ul>{" "}
@@ -164,11 +185,26 @@ export function MesDonnees() {
  */
 export function BandeauFinAbonnement() {
   const [fins, setFins] = useState<{ nom: string; fin_texte: string }[]>([]);
+  const [essais, setEssais] = useState<{ nom: string; essai_fin_texte?: string; montant: string; periode: string }[]>([]);
   useEffect(() => {
     let vivant = true;
-    api.etatAbonnement().then((l: any[]) => { if (vivant) setFins((l || []).filter(x => x.resilie)); }).catch(() => {});
+    api.etatAbonnement().then((l: any[]) => {
+      if (!vivant) return;
+      setFins((l || []).filter(x => x.resilie));
+      setEssais((l || []).filter(x => !x.resilie && x.essai_fin_texte));
+    }).catch(() => {});
     return () => { vivant = false; };
   }, []);
+  // Essai gratuit en cours : sa fin et la résiliation en un clic, toujours sous les yeux (07/12/2026).
+  if (!fins.length && essais.length) return (
+    <div className="container relative z-20 mx-auto mb-4 max-w-6xl px-4">
+      <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-fuchsia-400/40 bg-fuchsia-400/10 px-4 py-3 text-[14px] leading-snug text-slate-900 dark:text-white">
+        <CalendarClock size={17} className="shrink-0 text-fuchsia-600 dark:text-fuchsia-300" />{" "}
+        <span><strong>Essai gratuit {essais[0].nom} jusqu&apos;au {essais[0].essai_fin_texte}.</strong> Ensuite {essais[0].montant} par {essais[0].periode}, sauf si vous résiliez avant : rien ne sera prélevé.</span>{" "}
+        <Link href={LIEN_RESILIER} className="ml-auto rounded-xl border border-slate-900/20 px-3 py-1.5 text-[12px] font-bold hover:bg-slate-900/5 dark:border-white/25 dark:hover:bg-white/10">Résilier en un clic</Link>
+      </p>
+    </div>
+  );
   if (!fins.length) return null;
   return (
     <div className="container relative z-20 mx-auto mb-4 max-w-6xl px-4">

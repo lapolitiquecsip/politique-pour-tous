@@ -334,7 +334,7 @@ export default function EspacePersonnel({ mode = "tout" }: { mode?: ModeEspace }
         <p className="text-slate-400 max-w-md mb-8">
           Veuillez vous connecter pour accéder à votre espace personnel et suivre votre activité citoyenne.
         </p>{" "}
-        <Link href="/login" className="px-8 py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-slate-800 transition-all">
+        <Link href={typeof window !== "undefined" && window.location.search ? `/login/?suite=${encodeURIComponent(window.location.pathname + window.location.search)}` : "/login"} className="px-8 py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-slate-800 transition-all">
           Se connecter
         </Link>
       </div>

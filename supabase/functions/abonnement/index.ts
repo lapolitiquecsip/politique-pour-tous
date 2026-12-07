@@ -80,7 +80,55 @@ async function rappelsAnnuels() {
     }
     curseur = page.has_more ? page.data[page.data.length - 1].id : undefined;
   } while (curseur);
-  return { ok: true, abonnements_vus: vus, rappels_envoyes: envoyes };
+  const essais = await rappelsEssais();
+  return { ok: true, abonnements_vus: vus, rappels_envoyes: envoyes, ...essais };
+}
+
+/** Le lien qui ouvre directement l'écran de résiliation (connexion d'abord si besoin, puis retour ici). */
+const LIEN_RESILIER = "https://lapolitiquecestsimple.fr/dashboard/?resilier=1";
+
+/**
+ * Essai gratuit (Premium 7 jours, Pro 14 jours par lien) : un e-mail 3 jours avant la fin, une fois par essai,
+ * avec le lien de résiliation en un clic (demande d'Hippolyte du 07/12 : « super facile de résilier »).
+ */
+async function rappelsEssais() {
+  const maintenant = Math.floor(Date.now() / 1000);
+  let envoyes = 0, vus = 0, curseur: string | undefined;
+  do {
+    const page: any = await stripe.subscriptions.list({ status: "trialing", limit: 100, starting_after: curseur, expand: ["data.customer"] });
+    for (const s of page.data) {
+      vus++;
+      if (s.cancel_at_period_end || !s.trial_end) continue;
+      const jours = (s.trial_end - maintenant) / 86400;
+      if (jours <= 0 || jours > 3.5) continue;
+      if (s.metadata?.rappel_essai === String(s.trial_end)) continue;
+      const email = typeof s.customer === "object" ? s.customer?.email : null;
+      if (!email) continue;
+      const { nom, montant, periode } = offre(s);
+      const fin = dateFr(s.trial_end);
+      const texte = `Bonjour,
+
+Votre essai gratuit de l'offre ${nom} se termine le ${fin}. Sans action de votre part, l'abonnement commencera ce jour-là, au prix de ${montant} par ${periode}.
+
+Vous ne souhaitez pas continuer ? Résiliez en un clic, sans rien payer : ${LIEN_RESILIER}
+
+Vous garderez l'accès jusqu'au ${fin} et rien ne vous sera prélevé.
+
+La Politique C'est Simple`;
+      const html = `<div style="font-family:Arial,sans-serif;max-width:600px;color:#0f172a;line-height:1.6">
+  <p>Bonjour,</p>
+  <p>Votre essai gratuit de l'offre <strong>${nom}</strong> se termine le <strong>${fin}</strong>. Sans action de votre part, l'abonnement commencera ce jour-là, au prix de ${montant} par ${periode}.</p>
+  <p>Vous ne souhaitez pas continuer ? Résiliez en un clic, sans rien payer :</p>
+  <p><a href="${LIEN_RESILIER}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:12px">Résilier mon essai</a></p>
+  <p>Vous garderez l'accès jusqu'au ${fin} et rien ne vous sera prélevé.</p>
+  <p>La Politique C'est Simple</p></div>`;
+      await envoyer(email, `Votre essai ${nom} se termine le ${fin}`, texte, html);
+      await stripe.subscriptions.update(s.id, { metadata: { ...s.metadata, rappel_essai: String(s.trial_end) } });
+      envoyes++;
+    }
+    curseur = page.has_more ? page.data[page.data.length - 1].id : undefined;
+  } while (curseur);
+  return { essais_vus: vus, rappels_essai_envoyes: envoyes };
 }
 
 serve(async (req) => {
@@ -109,6 +157,7 @@ serve(async (req) => {
     const etat = subs.map((s: any) => ({
       id: s.id, ...offre(s), fin: s.current_period_end, fin_texte: dateFr(s.current_period_end),
       resilie: !!s.cancel_at_period_end,
+      ...(s.status === "trialing" && s.trial_end ? { essai_fin: s.trial_end, essai_fin_texte: dateFr(s.trial_end) } : {}),
     }));
     if (action === "etat") return json({ abonnements: etat });
     if (action !== "resilier") return json({ error: "action inconnue" }, 400);

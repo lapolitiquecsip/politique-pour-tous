@@ -160,8 +160,10 @@ serve(async (req) => {
         await supabase.from('profiles').update({ stripe_customer_id: session.customer }).eq('id', targetId)
       }
       // Parrainage : commission sur ce premier paiement (une seule par facture).
+      // Essai gratuit (0 € encaissé) : rien ici ; le premier vrai prélèvement passe par invoice.paid (07/12/2026 :
+      // avant, le parrain touchait sa commission sur un essai, même résilié sans avoir rien payé).
       const offre = await offreEnEuros(session)
-      await commissionner(supabase, targetId, session.invoice ?? session.id, offre.montant)
+      if ((session.amount_total ?? 0) > 0) await commissionner(supabase, targetId, session.invoice ?? session.id, offre.montant)
       // Fin de l'essai gratuit, s'il y en a un (statut « trialing ») : annoncée dans la confirmation.
       let finEssai: number | null = null
       try {

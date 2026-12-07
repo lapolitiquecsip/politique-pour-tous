@@ -507,6 +507,15 @@ function FenetrePro(props: Props) {
               <span className="inline-flex items-center gap-1"><ShieldCheck size={12} className="text-fuchsia-500" /> Paiement Stripe</span>
             </div>
           </div>
+          {essai ? (
+            // Le mot d'Hippolyte aux testeurs du post LinkedIn (07/12/2026).
+            <p className="mt-3 rounded-2xl border border-fuchsia-200/70 bg-white px-4 py-3 text-[13px] leading-relaxed text-slate-700 dark:border-fuchsia-400/20 dark:bg-white/[0.03] dark:text-slate-300">
+              <span aria-hidden>👋 </span>Envoyez-moi vos retours au{" "}
+              <a href="tel:+33782339474" className="font-bold text-fuchsia-700 underline-offset-2 hover:underline dark:text-fuchsia-300">07 82 33 94 74</a>{" "}
+              ou sur mon LinkedIn ! Merci !
+              <span className="mt-1 block text-[12px] font-bold text-slate-500 dark:text-slate-400">Hippolyte, fondateur de La Politique C&apos;est Simple</span>
+            </p>
+          ) : null}
           <Formulaire {...props} premium />
           {!essai && (
           <a data-offre-lien="page" href="/premium/?offres=1"

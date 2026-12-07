@@ -26,10 +26,14 @@ import { mesurerAction } from "@/lib/mesure";
  * Pro (02/12/2026, demande d'Hippolyte) : même fenêtre, en version Pro — film de 40 s sans son (loupes de lecture) tourné
  * avec de vraies captures de l'espace Pro (motion-lpcs, composition PubProSite), pastilles synchronisées,
  * captures de repli (public/pro-apercu). Pas d'essai gratuit pour le Pro : le prix est dû à la souscription.
+ * Exception (07/12/2026) : le lien du post LinkedIn (/premium/?essai=pro14) ouvre cette fenêtre en « essai 14 jours »
+ * (prop `essai`), payée par une session Stripe créée par la fonction essai-pro (essai inscrit dans l'abonnement).
  */
 type Props = {
   cle: "elite" | "pro"; offre: string; prix: string; periode: "mois" | "an"; userId: string | null;
   onFermer: () => void; onContinuer: () => void;
+  /** Essai gratuit de N jours (lien du post LinkedIn « Pro 14 jours », 07/12/2026) : rien n'est prélevé pendant l'essai. */
+  essai?: number;
 };
 
 export default function AccordAchat(props: Props) {
@@ -60,7 +64,7 @@ export default function AccordAchat(props: Props) {
 
 /* ─────────────────────────── Le récapitulatif légal et l'accord ─────────────────────────── */
 
-function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = false }: Props & { premium?: boolean }) {
+function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = false, essai }: Props & { premium?: boolean }) {
   const pro = cle === "pro" && premium;   // la vitrine Pro : bouton et accents violets
   const [cgv, setCgv] = useState(false);
   const [immediat, setImmediat] = useState(false);
@@ -81,7 +85,9 @@ function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = 
       <ul className={`mt-3 space-y-1.5 leading-relaxed ${premium ? "text-[13px] text-slate-600 dark:text-slate-400" : "text-sm"}`}>
         {cle === "elite"
           ? <li><strong className="text-slate-900 dark:text-white">7 jours d&apos;essai gratuit</strong>, puis <strong className="text-slate-900 dark:text-white">{prix} TTC par {periode}</strong>. Rien n&apos;est prélevé si vous résiliez pendant l&apos;essai.</li>
-          : <li><strong>{prix} TTC par {periode}</strong>, prélevé à la souscription puis à chaque échéance.</li>}{" "}
+          : essai
+            ? <li><strong className="text-slate-900 dark:text-white">{essai} jours d&apos;essai gratuit</strong>, puis <strong className="text-slate-900 dark:text-white">{prix} TTC par {periode}</strong>. Rien n&apos;est prélevé si vous résiliez pendant l&apos;essai.</li>
+            : <li><strong>{prix} TTC par {periode}</strong>, prélevé à la souscription puis à chaque échéance.</li>}{" "}
         <li>Renouvellement automatique chaque {periode === "an" ? "année" : "mois"}, au même prix, jusqu&apos;à résiliation.</li>{" "}
         <li>Résiliable à tout moment en ligne, depuis votre espace ; effet à la fin de la période payée.</li>{" "}
         {!userId && <li>Pas besoin de compte : il est créé avec l&apos;adresse e-mail saisie au paiement.</li>}
@@ -103,11 +109,13 @@ function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = 
         className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-sm font-black uppercase tracking-widest transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 ${pro
           ? `bg-gradient-to-r from-fuchsia-500 via-purple-600 to-violet-700 text-white ${pret ? "sword-shine shadow-[0_12px_34px_-8px_rgba(192,38,211,0.7)]" : ""}`
           : `bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 text-slate-950 ${premium && pret ? "sword-shine shadow-[0_12px_34px_-8px_rgba(245,158,11,0.7)]" : ""}`}`}>
-        {envoi ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />} {cle === "elite" ? (premium ? "Démarrer mes 7 jours gratuits" : "Démarrer l'essai gratuit") : "Continuer vers le paiement"}
+        {envoi ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />} {cle === "elite" ? (premium ? "Démarrer mes 7 jours gratuits" : "Démarrer l'essai gratuit") : essai ? `Démarrer mes ${essai} jours gratuits` : "Continuer vers le paiement"}
       </button>{" "}
       {premium && !cgv && !immediat && <p className={`mt-2 text-center text-[11px] font-semibold ${pro ? "text-fuchsia-700 dark:text-fuchsia-300" : "text-amber-700 dark:text-amber-300"}`}>Cochez les deux cases pour continuer.</p>}
       <p className="mt-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
-        Vous validerez la commande, avec obligation de paiement, sur la page sécurisée de Stripe.
+        {essai
+          ? <>Stripe vous demandera une carte : rien n&apos;est prélevé avant la fin des {essai} jours, et vous pouvez résilier d&apos;ici là en un clic.</>
+          : <>Vous validerez la commande, avec obligation de paiement, sur la page sécurisée de Stripe.</>}
       </p>{" "}
 
       {!userId && (
@@ -357,7 +365,7 @@ const ESPACE_PRO = { id: "espace", court: "Espace", Icone: LineChart, titre: "To
   texte: "Le point du jour, vos veilles, vos alertes et tous les outils, au même endroit.", image: "/pro-apercu/espace.jpg", alt: "Mon espace Pro" };
 
 function FenetrePro(props: Props) {
-  const { onFermer, prix, periode } = props;
+  const { onFermer, prix, periode, essai } = props;
   const [actif, setActif] = useState(0);
   const [auto, setAuto] = useState(true);
   const video = useRef<HTMLVideoElement>(null);
@@ -403,7 +411,7 @@ function FenetrePro(props: Props) {
 
           <div className="relative">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300/40 bg-gradient-to-r from-fuchsia-400/15 to-violet-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-fuchsia-200">
-              <LineChart size={12} className="text-fuchsia-300" /> Pro
+              <LineChart size={12} className="text-fuchsia-300" /> Pro{essai ? ` · Essai gratuit ${essai} jours` : ""}
             </span>
             <h2 id="accord-titre" className="mt-3 font-staatliches text-[2.2rem] uppercase leading-[0.9] tracking-tight md:text-[2.6rem]">
               Ne ratez <span className="bg-gradient-to-b from-fuchsia-100 via-fuchsia-300 to-violet-400 bg-clip-text text-transparent">plus rien</span> du Parlement.
@@ -466,8 +474,20 @@ function FenetrePro(props: Props) {
 
         {/* ═════ L'offre et l'accord ═════ */}
         <section ref={offre} className="flex flex-col p-6 md:p-8">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-fuchsia-700 dark:text-fuchsia-300">Votre abonnement Pro</p>
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-fuchsia-700 dark:text-fuchsia-300">{essai ? `Essayez Pro ${essai} jours, gratuitement` : "Votre abonnement Pro"}</p>
           <div className="mt-3 rounded-2xl border border-fuchsia-200 bg-gradient-to-br from-fuchsia-50 to-violet-50/40 p-4 dark:border-fuchsia-400/30 dark:from-fuchsia-400/10 dark:to-transparent">
+            {essai ? (
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-[12px] font-bold text-slate-500 dark:text-slate-400">{essai} jours offerts</p>
+                  <p className="font-staatliches text-5xl leading-none text-slate-900 dark:text-white">0 €</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[12px] font-bold text-slate-500 dark:text-slate-400">Puis {prix} par mois</p>
+                  <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">sans engagement</p>
+                </div>
+              </div>
+            ) : (
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="text-[12px] font-bold text-slate-500 dark:text-slate-400">{periode === "an" ? "Par an" : "Par mois"}</p>
@@ -478,17 +498,21 @@ function FenetrePro(props: Props) {
                 <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{periode === "an" ? "renouvelé chaque année" : "ou 239 € par an"}</p>
               </div>
             </div>
+            )}
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-fuchsia-200/70 pt-3 text-[12px] font-semibold text-slate-700 dark:border-fuchsia-400/20 dark:text-slate-300">
               <span className="inline-flex items-center gap-1"><Sparkles size={12} className="text-fuchsia-500" /> Accès immédiat</span>
+              {essai ? <span className="inline-flex items-center gap-1"><Check size={12} className="text-fuchsia-500" /> Rien de prélevé pendant l&apos;essai</span> : null}
               <span className="inline-flex items-center gap-1"><Check size={12} className="text-fuchsia-500" /> Résiliable en ligne</span>
               <span className="inline-flex items-center gap-1"><ShieldCheck size={12} className="text-fuchsia-500" /> Paiement Stripe</span>
             </div>
           </div>
           <Formulaire {...props} premium />
+          {!essai && (
           <a data-offre-lien="page" href="/premium/?offres=1"
             className="mt-4 text-center text-[12px] font-bold text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white">
             Comparer avec l&apos;offre Premium →
           </a>
+          )}
         </section>
 
         {/* Téléphone : la vitrine est longue, l'abonnement reste à portée de pouce jusqu'à l'offre. */}
@@ -496,8 +520,8 @@ function FenetrePro(props: Props) {
           <div className="sticky bottom-0 z-10 col-span-full border-t border-fuchsia-300/30 bg-[#0a0f1f]/95 p-3 backdrop-blur md:hidden">
             <button type="button" onClick={() => offre.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
               className="sword-shine flex w-full items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-purple-600 to-violet-700 px-5 py-3.5 text-white shadow-[0_10px_30px_-8px_rgba(192,38,211,0.7)]">
-              <span className="text-left"><span className="block text-[11px] font-bold opacity-80">{periode === "an" ? "Par an" : "Par mois"}</span><span className="font-staatliches text-2xl leading-none">{prix}</span></span>
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-black uppercase tracking-wider">Choisir Pro <ArrowRight size={16} /></span>
+              <span className="text-left"><span className="block text-[11px] font-bold opacity-80">{essai ? `${essai} jours offerts` : periode === "an" ? "Par an" : "Par mois"}</span><span className="font-staatliches text-2xl leading-none">{essai ? "0 €" : prix}</span></span>
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-black uppercase tracking-wider">{essai ? "Essayer Pro" : "Choisir Pro"} <ArrowRight size={16} /></span>
             </button>
           </div>
         )}

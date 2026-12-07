@@ -7,6 +7,10 @@ import { PLANS, SALES_OPEN } from "@/lib/constants";
 import { lienPaiementStripe } from "@/lib/utils";
 import { mesurerAction, mesurerPuisPartir } from "@/lib/mesure";
 import { EVENEMENT_ESSAI, lienVersOffres } from "@/lib/essai-premium";
+import { supabase } from "@/lib/supabase";
+
+/** Les codes d'essai Pro ouverts par un lien (?essai=…) ; mêmes codes que la fonction Edge essai-pro. */
+const ESSAIS_PRO: Record<string, number> = { pro14: 14 };
 
 /**
  * La fenêtre « Essai gratuit Premium », une pour tout le site (voir src/lib/essai-premium.ts).
@@ -18,17 +22,42 @@ import { EVENEMENT_ESSAI, lienVersOffres } from "@/lib/essai-premium";
  * Pro (02/12/2026) : un lien de l'offre Pro (data-offre-lien="pro" : verrous du Journal officiel, des
  * commissions, des amendements, des Dynamiques…) ouvre la fenêtre Pro, sauf pour un membre déjà Pro.
  * Le lien « Premium » du menu (data-offre-lien="page") mène toujours à la page des offres.
+ *
+ * Essai Pro par lien (07/12/2026, post LinkedIn d'Hippolyte) : ?essai=pro14 sur n'importe quelle page ouvre la fenêtre Pro
+ * en version « 14 jours offerts » ; le paiement passe par la fonction essai-pro (session Stripe avec l'essai).
  */
 export default function EssaiPremium() {
   const { userId, isPremium, loading, tier } = usePremium();
   const [ouverte, setOuverte] = useState(false);
   const [pro, setPro] = useState(false);
+  const [essai, setEssai] = useState<{ code: string; jours: number } | null>(null);
   const actif = SALES_OPEN && !loading && !isPremium;
   const actifRef = useRef(actif);
   actifRef.current = actif;
   const proActif = SALES_OPEN && !loading && tier !== "pro";
   const proRef = useRef(proActif);
   proRef.current = proActif;
+
+  // Le lien d'essai Pro : la fenêtre s'ouvre seule, une fois la session lue (un membre déjà Pro n'a rien à essayer).
+  useEffect(() => {
+    if (loading || typeof window === "undefined") return;
+    const code = new URLSearchParams(window.location.search).get("essai") ?? "";
+    const jours = ESSAIS_PRO[code];
+    if (!jours || tier === "pro") return;
+    setEssai({ code, jours });
+    setPro(true);
+    void mesurerAction(`essai_pro_${code}`);
+  }, [loading, tier]);
+
+  const demarrerEssai = async (code: string) => {
+    try {
+      const { data, error } = await supabase.functions.invoke("essai-pro", { body: { code, userId } });
+      if (error || !data?.url) throw new Error(error?.message ?? data?.erreur ?? "sans lien");
+      await mesurerPuisPartir("clic_paiement", data.url);
+    } catch {
+      alert("L'essai n'a pas pu démarrer. Réessayez dans un instant, ou écrivez-nous depuis la page Contact.");
+    }
+  };
 
   useEffect(() => {
     const ouvrir = (origine: string) => {
@@ -68,8 +97,9 @@ export default function EssaiPremium() {
 
   if (pro) return (
     <AccordAchat cle="pro" offre={PLANS.pro.name} prix={`${PLANS.pro.monthly.toFixed(2).replace(".", ",")} €`} periode="mois" userId={userId}
+      essai={essai?.jours}
       onFermer={() => setPro(false)}
-      onContinuer={() => { void mesurerPuisPartir("clic_paiement", lienPaiementStripe(userId, "pro", "monthly")); }} />
+      onContinuer={() => { if (essai) void demarrerEssai(essai.code); else void mesurerPuisPartir("clic_paiement", lienPaiementStripe(userId, "pro", "monthly")); }} />
   );
   if (!ouverte) return null;
   return (

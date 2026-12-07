@@ -77,7 +77,8 @@ function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = 
     catch { setErreur(true); setEnvoi(false); }
   };
   // Un membre pas encore connecté : il se connecte et retrouve cette même fenêtre.
-  const suite = `/premium/?commande=${cle}${periode === "an" ? "&annuel=1" : ""}`;
+  // Essai par lien : on revient sur ce même lien (?essai=…) pour retrouver la fenêtre d'essai.
+  const suite = essai && typeof window !== "undefined" ? `/premium/${window.location.search}` : `/premium/?commande=${cle}${periode === "an" ? "&annuel=1" : ""}`;
   const pret = cgv && immediat && !envoi;
 
   return (

@@ -1,10 +1,10 @@
 {
   "source": "Ukraine Support Tracker — Institut de Kiel (IfW)",
   "sourceUrl": "https://www.kielinstitut.de/research/topics/war-against-ukraine/ukraine-support-tracker/",
-  "release": "Release 31",
+  "release": "Release 32",
   "unit": "Md€",
   "metric": "Aide bilatérale allouée, cumul depuis janvier 2022",
-  "updatedAt": "2026-11-30",
+  "updatedAt": "2026-12-07",
   "france": {
     "financial": 0.8,
     "humanitarian": 0.88,
@@ -15,52 +15,52 @@
   "eu": {
     "name": "EU (Commission and Council)",
     "en": "EU (Commission and Council)",
-    "financial": 87.61,
-    "humanitarian": 3.28,
-    "military": 8.87,
-    "total": 99.77,
+    "financial": 90.59,
+    "humanitarian": 3.34,
+    "military": 16.27,
+    "total": 110.2,
     "euMember": false
   },
-  "totalAll": 382.89,
+  "totalAll": 399.65,
   "donors": [
     {
       "name": "États-Unis",
-      "total": 115.38,
-      "military": 64.62,
+      "total": 115.73,
+      "military": 64.96,
       "financial": 47.3,
       "humanitarian": 3.47,
       "isFrance": false
     },
     {
       "name": "Union européenne",
-      "total": 99.77,
-      "military": 8.87,
-      "financial": 87.61,
-      "humanitarian": 3.28,
+      "total": 110.2,
+      "military": 16.27,
+      "financial": 90.59,
+      "humanitarian": 3.34,
       "isEU": true
     },
     {
       "name": "Allemagne",
-      "total": 30.84,
-      "military": 25.0,
-      "financial": 1.66,
-      "humanitarian": 4.17,
+      "total": 31.86,
+      "military": 25.41,
+      "financial": 1.68,
+      "humanitarian": 4.78,
       "isFrance": false
     },
     {
       "name": "Royaume-Uni",
-      "total": 22.8,
-      "military": 16.18,
-      "financial": 5.15,
-      "humanitarian": 1.46,
+      "total": 23.93,
+      "military": 16.92,
+      "financial": 5.46,
+      "humanitarian": 1.56,
       "isFrance": false
     },
     {
       "name": "Canada",
-      "total": 14.85,
-      "military": 5.82,
-      "financial": 8.42,
-      "humanitarian": 0.61,
+      "total": 16.15,
+      "military": 6.08,
+      "financial": 9.43,
+      "humanitarian": 0.64,
       "isFrance": false
     },
     {
@@ -72,35 +72,35 @@
       "isFrance": false
     },
     {
-      "name": "Danemark",
-      "total": 11.74,
-      "military": 10.54,
-      "financial": 0.22,
-      "humanitarian": 0.99,
+      "name": "Pays-Bas",
+      "total": 12.85,
+      "military": 10.09,
+      "financial": 0.88,
+      "humanitarian": 1.89,
       "isFrance": false
     },
     {
       "name": "Norvège",
-      "total": 11.53,
+      "total": 12.11,
       "military": 7.46,
-      "financial": 2.04,
-      "humanitarian": 2.03,
+      "financial": 2.56,
+      "humanitarian": 2.09,
+      "isFrance": false
+    },
+    {
+      "name": "Danemark",
+      "total": 11.97,
+      "military": 10.75,
+      "financial": 0.22,
+      "humanitarian": 1.0,
       "isFrance": false
     },
     {
       "name": "Suède",
-      "total": 11.33,
-      "military": 9.27,
-      "financial": 1.0,
-      "humanitarian": 1.05,
-      "isFrance": false
-    },
-    {
-      "name": "Pays-Bas",
-      "total": 11.2,
-      "military": 9.36,
-      "financial": 0.72,
-      "humanitarian": 1.13,
+      "total": 11.34,
+      "military": 9.22,
+      "financial": 1.01,
+      "humanitarian": 1.1,
       "isFrance": false
     },
     {
@@ -113,8 +113,8 @@
     },
     {
       "name": "Pologne",
-      "total": 5.89,
-      "military": 4.45,
+      "total": 5.79,
+      "military": 4.35,
       "financial": 0.93,
       "humanitarian": 0.51,
       "isFrance": false

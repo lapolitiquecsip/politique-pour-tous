@@ -346,7 +346,71 @@ async function soldeTreg(s: SupabaseClient, ouverte: boolean): Promise<boolean> 
     if (a.etat === "refuse" || a.etat === "cle") alertes.push("⚠️ Anthropic : sans crédit, les analyses de l'Exécutif, le récapitulatif Pro et les secours de lecture s'arrêtent.");
     else if (Number.isFinite(Number(a.estimation)) && Number(a.estimation) < 2) alertes.push("⚠️ Anthropic à recharger bientôt (estimation sous 2 $).");
   } else lignes.push("• Anthropic (Claude) : inconnu (pas encore relevé)");
-  return message(`💳 Soldes du matin\n${lignes.join("\n")}${alertes.length ? `\n${alertes.join("\n")}` : ""}`, ouverte);
+  const soldes = `💳 *Soldes*\n${lignes.join("\n")}${alertes.length ? `\n${alertes.join("\n")}` : ""}`;
+  let nuit = "";
+  try { nuit = await texteNuit(s); } catch (e) { nuit = `🌙 Récap de la nuit indisponible (${String(e).slice(0, 120)}).`; }
+  return message(coupe(`☀️ *Bilan du matin*\n\n${nuit}\n\n${soldes}`, 3900), ouverte);
+}
+
+/** Les agents IA (ceux qui travaillent seuls sur le serveur ou le PC), dans l'ordre de la journée. */
+const AGENTS_IA: [string, string][] = [
+  ["claude:mecanicien", "Gustave (réparations du site)"], ["codex:leon", "Léon (chiffres, santé, code)"],
+  ["gemini:vigie", "Vigie (veille)"], ["claude:redacteur", "Edgar (rédaction)"], ["claude:rose", "Rose (design, reels)"],
+];
+const nomAgent = (id: string, prenom?: string | null) => AGENTS_IA.find(a => a[0] === id)?.[1].split(" (")[0] ?? prenom ?? id.replace(/^tache:(back|front):|\.yml.*$/g, "");
+
+/**
+ * Ce que l'équipe a fait depuis la veille au soir (demande d'Hippolyte du 07/12 : « tous les matins, en plus des
+ * dépenses, un récap de ce que les agents ont fait dans la nuit, sur le site, en réseaux… »). Tout vient du QG :
+ * passages et notes des agents, tâches finies, demandes créées, posts publiés, tâches automatiques en panne.
+ */
+async function texteNuit(s: SupabaseClient): Promise<string> {
+  const depuis = new Date(Date.now() - 13 * 3600e3).toISOString();   // message à 9 h → depuis 20 h la veille
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
+  const [{ data: agents }, { data: act }, { data: taches }, { data: dem }, { data: posts }, { data: pannes }, { count: tournees }] = await Promise.all([
+    s.from("qg_agents").select("id, prenom, dernier_passage, dernier_etat, dernier_message").in("id", AGENTS_IA.map(a => a[0])),
+    s.from("qg_activite").select("agent, genre, message, le").gte("le", depuis).order("le"),
+    s.from("qg_taches").select("agent, statut, consigne, resultat").in("statut", ["faite", "echec"]).gte("maj_le", depuis),
+    s.from("qg_demandes").select("titre, equipe, agent").gte("cree_le", depuis).order("cree_le"),
+    s.from("instagram_posts").select("format, legende").gte("publie_le", depuis),
+    s.from("qg_agents").select("id, prenom, dernier_message").eq("dernier_etat", "panne").like("id", "tache:%").limit(8),
+    s.from("qg_agents").select("id", { count: "exact", head: true }).like("id", "tache:%").gte("dernier_passage", depuis).neq("dernier_etat", "panne"),
+  ]);
+  const icone = (e?: string | null) => e === "panne" ? "⛔" : e === "attention" ? "⚠️" : "✅";
+  const out: string[] = ["🌙 *Cette nuit, l'équipe*"];
+
+  // 1. Les agents IA : passé ou non, et ce qu'ils disent
+  for (const [id, nom] of AGENTS_IA) {
+    const a = (agents ?? []).find(x => x.id === id);
+    const notes = (act ?? []).filter(x => x.agent === id).map(x => x.message);
+    const passe = a?.dernier_passage && a.dernier_passage >= depuis;
+    if (!passe && !notes.length) { out.push(`— ${nom} : pas de passage`); continue; }
+    const dit = coupe(String(notes.at(-1) ?? a?.dernier_message ?? "passage sans note"), 170);
+    out.push(`${icone(passe ? a?.dernier_etat : "ok")} ${nom}${passe ? ` (${hm(a!.dernier_passage)})` : ""} : ${dit}`);
+  }
+
+  // 2. Les tâches confiées, finies ou échouées
+  const finies = (taches ?? []).filter(t => t.statut === "faite"), ratees = (taches ?? []).filter(t => t.statut === "echec");
+  if (finies.length || ratees.length) {
+    out.push(`\n🛠️ *Tâches* : ${finies.length} faite${finies.length > 1 ? "s" : ""}${ratees.length ? `, ${ratees.length} en échec` : ""}`);
+    for (const t of [...ratees, ...finies].slice(0, 4)) out.push(`${t.statut === "echec" ? "⛔" : "•"} ${nomAgent(t.agent)} : ${coupe(String(t.resultat || t.consigne).replace(/\s+/g, " "), 130)}`);
+  }
+
+  // 3. Réseaux : publié, proposé à ta validation, modération et veille
+  const reseaux: string[] = [];
+  if (posts?.length) reseaux.push(`• Publié : ${posts.length} post${posts.length > 1 ? "s" : ""} (${posts.map(p => `${p.format} « ${coupe(String(p.legende ?? "").split("\n")[0], 50)} »`).join(", ")})`);
+  const proposes = (dem ?? []).filter(d => d.equipe === "marketing" || /instagram|reseaux|oscar|rose/.test(String(d.agent)));
+  if (proposes.length) reseaux.push(`• À valider : ${proposes.slice(0, 3).map(d => coupe(d.titre, 60)).join(" · ")}${proposes.length > 3 ? ` (+${proposes.length - 3})` : ""}`);
+  for (const [agent, nom] of [["tache:back:instagram-manon.yml", "Manon (modération)"], ["tache:back:instagram-apprentissage.yml", "Iris (veille)"]]) {
+    const n = (act ?? []).filter(x => x.agent === agent);
+    const alerte = n.find(x => x.genre === "attention" || x.genre === "panne");
+    if (n.length) reseaux.push(`• ${nom} : ${coupe(String((alerte ?? n.at(-1))!.message), 110)}`);
+  }
+  out.push(`\n📱 *Réseaux*\n${reseaux.length ? reseaux.join("\n") : "• Rien de publié ni de proposé cette nuit."}`);
+
+  // 4. Le site : tâches automatiques
+  out.push(`\n🌐 *Site* : ${tournees ?? 0} tâches automatiques passées sans souci${pannes?.length ? ` ; en panne : ${pannes.map(p => nomAgent(p.id, p.prenom)).join(", ")}` : " ; aucune en panne"}.`);
+  return out.join("\n");
 }
 
 async function texteRecap(s: SupabaseClient): Promise<string> {

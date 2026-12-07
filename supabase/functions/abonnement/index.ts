@@ -86,6 +86,8 @@ async function rappelsAnnuels() {
 
 /** Le lien qui ouvre directement l'écran de résiliation (connexion d'abord si besoin, puis retour ici). */
 const LIEN_RESILIER = "https://lapolitiquecestsimple.fr/dashboard/?resilier=1";
+/** S'abonner pour de bon après un essai sans carte (la fenêtre d'achat Pro de la page des offres). */
+const LIEN_CONTINUER = "https://lapolitiquecestsimple.fr/premium/?commande=pro";
 
 /**
  * Essai gratuit (Premium 7 jours, Pro 14 jours par lien) : un e-mail 3 jours avant la fin, une fois par essai,
@@ -106,6 +108,27 @@ async function rappelsEssais() {
       if (!email) continue;
       const { nom, montant, periode } = offre(s);
       const fin = dateFr(s.trial_end);
+      // Essai sans carte (lien Pro du 07/12) : rien ne sera prélevé ; l'accès s'arrête seul, on propose de continuer.
+      if (!s.default_payment_method) {
+        const texteSansCarte = [
+          "Bonjour,",
+          `Votre essai gratuit de l'offre ${nom} se termine le ${fin}. Aucune carte n'étant enregistrée, rien ne vous sera prélevé : votre accès ${nom} s'arrêtera simplement ce jour-là.`,
+          `Vous souhaitez continuer ? Abonnez-vous à partir du ${fin} (${montant} par ${periode}, sans engagement) : ${LIEN_CONTINUER}`,
+          "Merci d'avoir testé l'offre ; vos retours nous intéressent : répondez simplement à cet e-mail.",
+          "La Politique C'est Simple",
+        ].join("\n\n");
+        const htmlSansCarte = `<div style="font-family:Arial,sans-serif;max-width:600px;color:#0f172a;line-height:1.6">
+  <p>Bonjour,</p>
+  <p>Votre essai gratuit de l'offre <strong>${nom}</strong> se termine le <strong>${fin}</strong>. Aucune carte n'étant enregistrée, <strong>rien ne vous sera prélevé</strong> : votre accès ${nom} s'arrêtera simplement ce jour-là.</p>
+  <p>Vous souhaitez continuer ? Abonnez-vous à partir du ${fin} (${montant} par ${periode}, sans engagement) :</p>
+  <p><a href="${LIEN_CONTINUER}" style="display:inline-block;background:#a21caf;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:12px">Continuer avec ${nom}</a></p>
+  <p>Merci d'avoir testé l'offre ; vos retours nous intéressent : répondez simplement à cet e-mail.</p>
+  <p>La Politique C'est Simple</p></div>`;
+        await envoyer(email, `Votre essai ${nom} se termine le ${fin}`, texteSansCarte, htmlSansCarte);
+        await stripe.subscriptions.update(s.id, { metadata: { ...s.metadata, rappel_essai: String(s.trial_end) } });
+        envoyes++;
+        continue;
+      }
       const texte = `Bonjour,
 
 Votre essai gratuit de l'offre ${nom} se termine le ${fin}. Sans action de votre part, l'abonnement commencera ce jour-là, au prix de ${montant} par ${periode}.
@@ -157,7 +180,7 @@ serve(async (req) => {
     const etat = subs.map((s: any) => ({
       id: s.id, ...offre(s), fin: s.current_period_end, fin_texte: dateFr(s.current_period_end),
       resilie: !!s.cancel_at_period_end,
-      ...(s.status === "trialing" && s.trial_end ? { essai_fin: s.trial_end, essai_fin_texte: dateFr(s.trial_end) } : {}),
+      ...(s.status === "trialing" && s.trial_end ? { essai_fin: s.trial_end, essai_fin_texte: dateFr(s.trial_end), sans_carte: !s.default_payment_method } : {}),
     }));
     if (action === "etat") return json({ abonnements: etat });
     if (action !== "resilier") return json({ error: "action inconnue" }, 400);

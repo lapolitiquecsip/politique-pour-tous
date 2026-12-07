@@ -7,8 +7,8 @@ import Stripe from "https://esm.sh/stripe@14.16.0?target=deno";
  *
  * Les liens de paiement Stripe du site n'ont pas d'essai pour le Pro (le prix est dû à la souscription) :
  * on crée donc une session Checkout d'abonnement au prix Pro mensuel, avec l'essai inscrit dans
- * l'abonnement. Stripe demande une carte ; rien n'est prélevé avant la fin de l'essai ; sans moyen de
- * paiement à la fin, l'abonnement est annulé. Le webhook (stripe-webhook) active le Pro comme pour un
+ * l'abonnement. AUCUNE carte n'est demandée (07/12) : à la fin de l'essai, sans moyen de paiement,
+ * l'abonnement est annulé et l'accès s'arrête ; pour continuer, on s'abonne normalement. Le webhook (stripe-webhook) active le Pro comme pour un
  * achat (prix Pro dans les lignes, statut « trialing » annoncé dans la confirmation), et /success relie
  * le compte (session-paiement accepte « no_payment_required »).
  *
@@ -66,7 +66,11 @@ serve(async (req) => {
         trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
         metadata: { essai: String(code) },
       },
-      payment_method_collection: "always",
+      // SANS carte (choix d'Hippolyte du 07/12 : « je recherche des testeurs ») : à la fin de l'essai, sans moyen
+      // de paiement, l'abonnement est annulé (end_behavior) et le webhook retire l'accès. Rien n'est jamais prélevé.
+      payment_method_collection: "if_required",
+      // Stripe écrit d'office « Puis 24,99 € par mois à partir du … » : on précise que, sans carte, rien n'est prélevé.
+      custom_text: { submit: { message: `Aucune carte demandée : rien ne vous sera prélevé. À la fin des ${essai.jours} jours, l'accès Pro s'arrête de lui-même, sauf si vous choisissez de vous abonner.` } },
       client_reference_id: reference,
       metadata: { essai: String(code) },
       locale: "fr",

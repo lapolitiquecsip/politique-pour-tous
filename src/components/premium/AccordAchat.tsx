@@ -87,10 +87,10 @@ function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = 
         {cle === "elite"
           ? <li><strong className="text-slate-900 dark:text-white">7 jours d&apos;essai gratuit</strong>, puis <strong className="text-slate-900 dark:text-white">{prix} TTC par {periode}</strong>. Rien n&apos;est prélevé si vous résiliez pendant l&apos;essai.</li>
           : essai
-            ? <li><strong className="text-slate-900 dark:text-white">{essai} jours d&apos;essai gratuit</strong>, puis <strong className="text-slate-900 dark:text-white">{prix} TTC par {periode}</strong>. Rien n&apos;est prélevé si vous résiliez pendant l&apos;essai.</li>
+            ? <li><strong className="text-slate-900 dark:text-white">{essai} jours d&apos;essai gratuit, sans carte bancaire.</strong> Rien ne vous sera prélevé : à la fin de l&apos;essai, l&apos;accès s&apos;arrête de lui-même, sauf si vous choisissez de vous abonner ({prix} TTC par {periode}, sans engagement).</li>
             : <li><strong>{prix} TTC par {periode}</strong>, prélevé à la souscription puis à chaque échéance.</li>}{" "}
-        <li>Renouvellement automatique chaque {periode === "an" ? "année" : "mois"}, au même prix, jusqu&apos;à résiliation.</li>{" "}
-        <li>Résiliable à tout moment en ligne, depuis votre espace ; effet à la fin de la période payée.</li>{" "}
+        {!essai && <><li>Renouvellement automatique chaque {periode === "an" ? "année" : "mois"}, au même prix, jusqu&apos;à résiliation.</li>{" "}
+        <li>Résiliable à tout moment en ligne, depuis votre espace ; effet à la fin de la période payée.</li>{" "}</>}
         {!userId && <li>Pas besoin de compte : il est créé avec l&apos;adresse e-mail saisie au paiement.</li>}
       </ul>{" "}
 
@@ -115,7 +115,7 @@ function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = 
       {premium && !cgv && !immediat && <p className={`mt-2 text-center text-[11px] font-semibold ${pro ? "text-fuchsia-700 dark:text-fuchsia-300" : "text-amber-700 dark:text-amber-300"}`}>Cochez les deux cases pour continuer.</p>}
       <p className="mt-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
         {essai
-          ? <>Stripe vous demandera une carte : rien n&apos;est prélevé avant la fin des {essai} jours, et vous pouvez résilier d&apos;ici là en un clic.</>
+          ? <>Aucune carte bancaire demandée : seulement votre adresse e-mail, sur la page sécurisée de Stripe.</>
           : <>Vous validerez la commande, avec obligation de paiement, sur la page sécurisée de Stripe.</>}
       </p>{" "}
 
@@ -484,8 +484,8 @@ function FenetrePro(props: Props) {
                   <p className="font-staatliches text-5xl leading-none text-slate-900 dark:text-white">0 €</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[12px] font-bold text-slate-500 dark:text-slate-400">Puis {prix} par mois</p>
-                  <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">sans engagement</p>
+                  <p className="text-[12px] font-bold text-slate-500 dark:text-slate-400">Sans carte bancaire</p>
+                  <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">rien à résilier</p>
                 </div>
               </div>
             ) : (
@@ -502,7 +502,7 @@ function FenetrePro(props: Props) {
             )}
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-fuchsia-200/70 pt-3 text-[12px] font-semibold text-slate-700 dark:border-fuchsia-400/20 dark:text-slate-300">
               <span className="inline-flex items-center gap-1"><Sparkles size={12} className="text-fuchsia-500" /> Accès immédiat</span>
-              {essai ? <span className="inline-flex items-center gap-1"><Check size={12} className="text-fuchsia-500" /> Rien de prélevé pendant l&apos;essai</span> : null}
+              {essai ? <span className="inline-flex items-center gap-1"><Check size={12} className="text-fuchsia-500" /> Aucun prélèvement</span> : null}
               <span className="inline-flex items-center gap-1"><Check size={12} className="text-fuchsia-500" /> Résiliable en ligne</span>
               <span className="inline-flex items-center gap-1"><ShieldCheck size={12} className="text-fuchsia-500" /> Paiement Stripe</span>
             </div>

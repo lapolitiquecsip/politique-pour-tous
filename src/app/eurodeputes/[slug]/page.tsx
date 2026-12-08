@@ -9,7 +9,7 @@ export const dynamic = "force-static";
 
 export async function generateStaticParams() {
   try {
-    const meps = await api.getMeps();
+    const meps = await api.getMeps(true);
     return (meps as any[]).filter(m => m.slug).map(m => ({ slug: m.slug }));
   } catch {
     return [];

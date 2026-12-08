@@ -31,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [deputes, senateurs, eurodeputes, ministres, presidents, lois] = await Promise.all([
     essai(() => api.getDeputies() as Promise<any[]>),
     essai(() => api.getSenators() as Promise<any[]>),
-    essai(() => api.getMeps() as Promise<any[]>),
+    essai(() => api.getMeps(true) as Promise<any[]>),
     essai(() => api.getMinisters() as Promise<any[]>),
     essai(() => api.getPresidents() as Promise<any[]>),
     essai(async () => {

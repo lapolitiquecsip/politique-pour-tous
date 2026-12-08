@@ -198,11 +198,13 @@ export const api = {
   },
 
   // Eurodéputés (députés européens français).
-  getMeps: async () => {
-    const { data, error } = await supabase
+  getMeps: async (includeFormer = false) => {
+    let query = supabase
       .from('meps')
       .select('id, full_name, first_name, last_name, slug, photo_url, national_party, ep_group, ep_group_code, country')
       .order('last_name');
+    if (!includeFormer) query = query.eq('sitting', true);
+    const { data, error } = await query;
     if (error) { console.error(error); return []; }
     return data || [];
   },
@@ -2161,7 +2163,7 @@ export const api = {
       supabase.from('senators').select('slug, first_name, last_name, party, photo_url').in('party', aliases).neq('sitting', false).order('last_name'),
       supabase.from('presidential_candidates').select('id, slug, full_name, party, photo_url').in('party', aliases).eq('status', 'declared'),
       // Casse variable côté Parlement européen → filtrage insensible à la casse.
-      supabase.from('meps').select('id, full_name, national_party, ep_group').order('full_name'),
+      supabase.from('meps').select('id, full_name, national_party, ep_group').eq('sitting', true).order('full_name'),
     ]);
     const meps = (mepsAll.data || []).filter((m: any) => lower.has((m.national_party || '').toLowerCase()));
     return { deputies: dep.data || [], senators: sen.data || [], candidates: cand.data || [], meps };
@@ -2519,6 +2521,7 @@ export const api = {
     ];
     for (const s of sources) {
       let q = supabase.from(s.table).select('slug, photo_url, ' + (s.nameCol || 'first_name, last_name'));
+      if (s.table === 'meps') q = q.eq('sitting', true);
       if (s.table === 'presidential_candidates') q = q.eq('status', 'declared');
       if (s.nameCol) q = q.ilike(s.nameCol, name);
       else { const parts = name.split(/\s+/); q = q.ilike('last_name', parts[parts.length - 1]).ilike('first_name', parts[0]); }
@@ -2539,7 +2542,7 @@ export const api = {
     const [deps, sens, meps, mins, cands, parties] = await Promise.all([
       supabase.from('deputies').select('slug, first_name, last_name, party, photo_url').neq('sitting', false).limit(1000),
       supabase.from('senators').select('slug, first_name, last_name, party, photo_url').neq('sitting', false).limit(1000),
-      supabase.from('meps').select('slug, full_name, ep_group_code, photo_url').limit(1000),
+      supabase.from('meps').select('slug, full_name, ep_group_code, photo_url').eq('sitting', true).limit(1000),
       supabase.from('minister_profiles').select('slug, full_name, title, photo_url').limit(1000),
       supabase.from('presidential_candidates').select('slug, full_name, photo_url').eq('status', 'declared').limit(1000),
       supabase.from('political_parties').select('slug, name').limit(1000),

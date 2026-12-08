@@ -12,7 +12,7 @@
 export const SITE = "https://lapolitiquecestsimple.fr";
 
 export type Reseau = "LinkedIn" | "Instagram" | "TikTok";
-export type LienSuivi = { code: string; reseau: Reseau; endroit: string; ou: string };
+export type LienSuivi = { code: string; reseau: Reseau; endroit: string; ou: string; court?: string };
 
 export const LIENS_SUIVI: LienSuivi[] = [
   { code: "li-profil", reseau: "LinkedIn", endroit: "Ton profil — site web", ou: "Profil › Coordonnées › Site web (et le lien personnalisé sous ton nom)" },
@@ -24,10 +24,14 @@ export const LIENS_SUIVI: LienSuivi[] = [
   { code: "ig-bio", reseau: "Instagram", endroit: "Lien en bio", ou: "Profil › Modifier le profil › Liens" },
   { code: "ig-story", reseau: "Instagram", endroit: "Stories (sticker lien)", ou: "Sticker « Lien » dans une story" },
   { code: "ig-message", reseau: "Instagram", endroit: "Messages privés", ou: "Quand tu envoies le site en message" },
-  { code: "tt-bio", reseau: "TikTok", endroit: "Lien en bio", ou: "Profil › Modifier le profil › Site web" },
+  { code: "tt-bio", reseau: "TikTok", endroit: "Lien en bio", ou: "Profil › Modifier le profil › Site web", court: "/tt" },
 ];
 
-export const lienDeSuivi = (code: string, chemin = "/") => `${SITE}${chemin}?via=${code}`;
+/** Le lien à coller : l'adresse courte quand elle existe (ex. /tt, sobre en bio), sinon « ?via=<code> ». */
+export const lienDeSuivi = (code: string, chemin = "/") => {
+  const court = chemin === "/" ? LIENS_SUIVI.find(l => l.code === code)?.court : undefined;
+  return court ? `${SITE.replace(/^https:\/\//, "")}${court}` : `${SITE}${chemin}?via=${code}`;
+};
 export const lienConnu = (code: string) => LIENS_SUIVI.find(l => l.code === code) ?? null;
 /** Le réseau d'un code, d'après son préfixe (li-, ig-, tt-) s'il n'est pas dans la liste. */
 export const reseauDe = (code: string): Reseau | "Autres" =>

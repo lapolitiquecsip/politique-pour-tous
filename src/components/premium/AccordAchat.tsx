@@ -31,7 +31,7 @@ import { mesurerAction } from "@/lib/mesure";
  */
 type Props = {
   cle: "elite" | "pro"; offre: string; prix: string; periode: "mois" | "an"; userId: string | null;
-  onFermer: () => void; onContinuer: () => void;
+  onFermer: () => void; onContinuer: (email?: string) => void | Promise<string | void>;
   /** Essai gratuit de N jours (lien du post LinkedIn « Pro 14 jours », 07/12/2026) : rien n'est prélevé pendant l'essai. */
   essai?: number;
 };
@@ -70,16 +70,24 @@ function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = 
   const [immediat, setImmediat] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(false);
+  // Essai sans carte (08/12/2026) : plus de page Stripe ; l'adresse est saisie ici, l'essai est créé côté serveur.
+  const [email, setEmail] = useState("");
+  const [refus, setRefus] = useState<string | null>(null);
+  const emailOk = !essai || !!userId || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
 
   const continuer = async () => {
-    setEnvoi(true); setErreur(false);
-    try { await api.enregistrerAccordAchat(offre, periode === "an" ? "annuel" : "mensuel"); onContinuer(); }
+    setEnvoi(true); setErreur(false); setRefus(null);
+    try {
+      await api.enregistrerAccordAchat(offre, periode === "an" ? "annuel" : "mensuel");
+      const r = await onContinuer(essai && !userId ? email.trim() : undefined);
+      if (typeof r === "string") { setRefus(r); setEnvoi(false); }
+    }
     catch { setErreur(true); setEnvoi(false); }
   };
   // Un membre pas encore connecté : il se connecte et retrouve cette même fenêtre.
   // Essai par lien : on revient sur ce même lien (?essai=…) pour retrouver la fenêtre d'essai.
   const suite = essai && typeof window !== "undefined" ? `/premium/${window.location.search}` : `/premium/?commande=${cle}${periode === "an" ? "&annuel=1" : ""}`;
-  const pret = cgv && immediat && !envoi;
+  const pret = cgv && immediat && emailOk && !envoi;
 
   return (
     <>
@@ -91,8 +99,16 @@ function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = 
             : <li><strong>{prix} TTC par {periode}</strong>, prélevé à la souscription puis à chaque échéance.</li>}{" "}
         {!essai && <><li>Renouvellement automatique chaque {periode === "an" ? "année" : "mois"}, au même prix, jusqu&apos;à résiliation.</li>{" "}
         <li>Résiliable à tout moment en ligne, depuis votre espace ; effet à la fin de la période payée.</li>{" "}</>}
-        {!userId && <li>Pas besoin de compte : il est créé avec l&apos;adresse e-mail saisie au paiement.</li>}
+        {!userId && <li>Pas besoin de compte : il est créé avec l&apos;adresse e-mail saisie {essai ? "ci-dessous" : "au paiement"}.</li>}
       </ul>{" "}
+
+      {essai && !userId && (
+        <label className="mt-4 block text-sm">
+          <span className="font-bold text-slate-900 dark:text-white">Votre adresse e-mail</span>
+          <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="vous@exemple.fr"
+            className="mt-1.5 min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-[16px] text-slate-900 placeholder-slate-400 focus:border-fuchsia-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+        </label>
+      )}
 
       <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-snug">
         <input type="checkbox" checked={cgv} onChange={e => setCgv(e.target.checked)} className={`mt-0.5 h-4 w-4 shrink-0 ${pro ? "accent-fuchsia-600" : "accent-amber-500"}`} />{" "}
@@ -105,6 +121,7 @@ function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = 
       </label>{" "}
 
       {erreur && <p className="mt-3 text-sm text-rose-600 dark:text-rose-400">Votre accord n&apos;a pas pu être enregistré. Réessayez dans un instant.</p>}{" "}
+      {refus && <p className="mt-3 text-sm font-semibold text-rose-600 dark:text-rose-400">{refus}</p>}{" "}
 
       <button onClick={continuer} disabled={!pret}
         className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-sm font-black uppercase tracking-widest transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 ${pro
@@ -112,10 +129,11 @@ function Formulaire({ cle, offre, prix, periode, userId, onContinuer, premium = 
           : `bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 text-slate-950 ${premium && pret ? "sword-shine shadow-[0_12px_34px_-8px_rgba(245,158,11,0.7)]" : ""}`}`}>
         {envoi ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />} {cle === "elite" ? (premium ? "Démarrer mes 7 jours gratuits" : "Démarrer l'essai gratuit") : essai ? `Démarrer mes ${essai} jours gratuits` : "Continuer vers le paiement"}
       </button>{" "}
+      {premium && essai && !userId && cgv && immediat && !emailOk && <p className="mt-2 text-center text-[11px] font-semibold text-fuchsia-700 dark:text-fuchsia-300">Saisissez votre adresse e-mail pour démarrer.</p>}
       {premium && !cgv && !immediat && <p className={`mt-2 text-center text-[11px] font-semibold ${pro ? "text-fuchsia-700 dark:text-fuchsia-300" : "text-amber-700 dark:text-amber-300"}`}>Cochez les deux cases pour continuer.</p>}
       <p className="mt-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
         {essai
-          ? <>Aucune carte bancaire demandée : seulement votre adresse e-mail, sur la page sécurisée de Stripe.</>
+          ? <>Aucune carte bancaire : seulement votre adresse e-mail. Rien ne vous sera jamais prélevé.</>
           : <>Vous validerez la commande, avec obligation de paiement, sur la page sécurisée de Stripe.</>}
       </p>{" "}
 

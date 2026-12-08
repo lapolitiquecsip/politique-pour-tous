@@ -66,6 +66,13 @@ export default function SuccessPage() {
     if (lance.current) return;   // le jeton de connexion ne sert qu'une fois
     lance.current = true;
     (async () => {
+      // Essai Pro sans carte (08/12/2026) : créé sans page Stripe, le lien de connexion est déjà parti.
+      const q = new URLSearchParams(window.location.search);
+      if (q.get("essai") === "pro") {
+        const { data: { session: deja } } = await supabase.auth.getSession();
+        if (deja?.user) return finirConnecte(deja.user.id, deja.user.email ?? "", false);
+        return setEtat({ nom: "lien", offre: "pro", email: q.get("e") || "votre adresse", envoye: true });
+      }
       const sessionId = new URLSearchParams(window.location.search).get("session_id");
       const { data: { session } } = await supabase.auth.getSession();
       const moi = session?.user ?? null;
@@ -91,6 +98,12 @@ export default function SuccessPage() {
   }, [appeler, finirConnecte]);
 
   const renvoyer = async () => {
+    if (new URLSearchParams(window.location.search).get("essai") === "pro") {
+      let email = ""; try { email = sessionStorage.getItem("lpcs.essai.email") ?? ""; } catch { /* navigation privée */ }
+      if (!email) return false;
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}${GUIDE}` } });
+      return !error || error.status === 429;
+    }
     const id = new URLSearchParams(window.location.search).get("session_id");
     return id ? !!(await appeler(id, true)).envoye : false;
   };
@@ -261,7 +274,7 @@ function LienEnvoye({ offre, email, envoye, renvoyer }: { offre: Offre | null; e
         Votre {nomOffre(offre) || "abonnement"} est prêt.<br /><span className={accent}>Ouvrez votre e-mail</span>
       </h1>{" "}
       <p className="mt-3 text-[15px] leading-relaxed text-white/70">
-        Cette adresse a déjà un compte : par sécurité, on vous envoie un lien pour confirmer que c&apos;est bien vous.
+        {typeof window !== "undefined" && new URLSearchParams(window.location.search).get("essai") ? "Votre essai est activé. Pour vous connecter en toute sécurité, on vous a envoyé un lien par e-mail." : "Cette adresse a déjà un compte : par sécurité, on vous envoie un lien pour confirmer que c'est bien vous."}
       </p>{" "}
       <ol className="mt-5 space-y-2.5">
         {etapes.map((e, i) => (

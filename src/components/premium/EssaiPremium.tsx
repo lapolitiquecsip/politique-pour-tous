@@ -49,14 +49,23 @@ export default function EssaiPremium() {
     void mesurerAction(`essai_pro_${code}`);
   }, [loading, tier]);
 
-  const demarrerEssai = async (code: string) => {
-    try {
-      const { data, error } = await supabase.functions.invoke("essai-pro", { body: { code, userId } });
-      if (error || !data?.url) throw new Error(error?.message ?? data?.erreur ?? "sans lien");
-      await mesurerPuisPartir("clic_paiement", data.url);
-    } catch {
-      alert("L'essai n'a pas pu démarrer. Réessayez dans un instant, ou écrivez-nous depuis la page Contact.");
+  // 08/12/2026 : l'essai sans carte est créé côté serveur (plus de page Stripe, qui annonçait à tort
+  // « Puis 24,99 € par mois »). Connecté : on recharge son espace ; sinon : « ouvrez votre e-mail ».
+  // Une chaîne renvoyée = message à afficher dans la fenêtre (essai déjà utilisé, déjà Pro…).
+  const demarrerEssai = async (code: string, email?: string): Promise<string | void> => {
+    const { data, error } = await supabase.functions.invoke("essai-pro", { body: { code, userId, email } });
+    if (error || !data?.ok) {
+      let motif = data?.erreur as string | undefined;
+      try { motif ??= (await (error as any)?.context?.json?.())?.erreur; } catch { /* corps illisible */ }
+      if (motif === "essai_deja_utilise") return "Cette adresse a déjà profité de l'essai gratuit. Pour continuer, choisissez l'abonnement Pro.";
+      if (motif === "deja_pro") return "Cette adresse a déjà l'offre Pro. Connectez-vous pour en profiter.";
+      if (motif === "adresse e-mail invalide") return "Cette adresse e-mail n'est pas valide.";
+      return "L'essai n'a pas pu démarrer. Réessayez dans un instant, ou écrivez-nous depuis la page Contact.";
     }
+    void mesurerAction("clic_paiement");
+    if (data.connecte) { window.location.href = "/premium/?bienvenue=1"; return; }
+    try { sessionStorage.setItem("lpcs.essai.email", String(email ?? "")); } catch { /* navigation privée */ }
+    window.location.href = `/success/?essai=pro&e=${encodeURIComponent(data.email_masque ?? "")}`;
   };
 
   useEffect(() => {
@@ -99,7 +108,7 @@ export default function EssaiPremium() {
     <AccordAchat cle="pro" offre={PLANS.pro.name} prix={`${PLANS.pro.monthly.toFixed(2).replace(".", ",")} €`} periode="mois" userId={userId}
       essai={essai?.jours}
       onFermer={() => setPro(false)}
-      onContinuer={() => { if (essai) void demarrerEssai(essai.code); else void mesurerPuisPartir("clic_paiement", lienPaiementStripe(userId, "pro", "monthly")); }} />
+      onContinuer={(email?: string) => { if (essai) return demarrerEssai(essai.code, email); void mesurerPuisPartir("clic_paiement", lienPaiementStripe(userId, "pro", "monthly")); }} />
   );
   if (!ouverte) return null;
   return (

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connexion TikTok — La politique, c'est Simple</title>
+</head>
+<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#111">
+<p>Connexion de TikTok à La politique, c'est Simple…</p>
+<script>
+  // Retour de TikTok (OAuth) : le code et l'état passent à la fonction qui les échange (09/12/2026).
+  // Adresse déclarée dans l'application TikTok : https://lapolitiquecestsimple.fr/tiktok/
+  var q = window.location.search;
+  if (q.indexOf("code=") >= 0 || q.indexOf("error=") >= 0) {
+    window.location.replace("https://rsudvwqgjesswmssqcvi.supabase.co/functions/v1/tiktok" + q);
+  } else {
+    document.body.innerHTML = "<p>La politique, c'est Simple publie ses vidéos sur TikTok depuis cette page de connexion. Rien à faire ici.</p>";
+  }
+</script>
+</body>
+</html>

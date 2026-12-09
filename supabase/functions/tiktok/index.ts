@@ -12,15 +12,16 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
  *   POST ?action=etat    → état de la connexion, sans jeton.
  *
  * Appels internes (POST) : clé « service » de Supabase en Authorization (celle du backend), vérifiée en lisant une
- * table fermée au public. Redirection à déclarer dans l'application TikTok :
- *   https://rsudvwqgjesswmssqcvi.supabase.co/functions/v1/tiktok
+ * table fermée au public. Redirection à déclarer dans l'application TikTok (page public/tiktok/ du site, qui renvoie ici) :
+ *   https://lapolitiquecestsimple.fr/tiktok/
  * Secrets : TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET (supabase secrets set …) ; TIKTOK_SCOPES facultatif.
  * Déploiement : supabase functions deploy tiktok --no-verify-jwt (TikTok revient sans jeton Supabase).
  */
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const API = "https://open.tiktokapis.com/v2";
-const REDIRECTION = `${env("SUPABASE_URL")}/functions/v1/tiktok`;
+// Adresse de retour déclarée chez TikTok : sur le domaine du site (vérifié), qui renvoie ici code et état.
+const REDIRECTION = env("TIKTOK_REDIRECTION", "https://lapolitiquecestsimple.fr/tiktok/");
 const SCOPES = env("TIKTOK_SCOPES", "user.info.basic,video.upload,video.publish");
 
 const db = (): SupabaseClient => createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });

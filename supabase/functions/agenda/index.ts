@@ -47,6 +47,7 @@ Deno.serve(async (req) => {
       .gte("publie_le", new Date(Date.now() - 14 * 864e5).toISOString()).order("publie_le", { ascending: false }),
     s.from("qg_etat").select("valeur").eq("cle", "iris_direct_tiktok").maybeSingle(),
   ]);
+  const { data: rev } = await s.from("qg_etat").select("valeur").eq("cle", "agenda_revision").maybeSingle();
   const ids = (lignes ?? []).map((l) => l.demande).filter(Boolean);
   const { data: dem } = ids.length ? await s.from("qg_demandes").select("id, titre, statut").in("id", ids) : { data: [] as any[] };
   const titre = new Map((dem ?? []).map((d: any) => [d.id, d]));
@@ -72,6 +73,7 @@ Deno.serve(async (req) => {
     calendrier: strat?.calendrier ?? {},
     regles: objet(strat?.regles),
     raisons: objet(strat?.raisons),
+    revision: rev?.valeur ?? null,   // bilan du dimanche : notes par thème et par moment, changements appliqués
     creneaux,
     prochains: creneaux.filter((c) => Date.parse(c.creneau) > Date.now() - 12 * 3600e3),
     hors_agenda: (nos ?? []).filter((x: any) => !rattaches.has(`${x.plateforme}:${x.post_id}`)).map(post),

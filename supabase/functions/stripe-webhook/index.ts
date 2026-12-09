@@ -187,6 +187,8 @@ serve(async (req) => {
       }
     }
 
+    // 09/12 : l'état exact des abonnements (essai / payé / montant) suit chaque événement Stripe (fonction « abonnements »).
+    await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/abonnements`, { method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}` } }).catch(() => null)
     return new Response(JSON.stringify({ received: true }), { status: 200 })
 
   } catch (err) {

@@ -1729,6 +1729,12 @@ export const api = {
     if (error) throw error;
     return data as any;
   },
+  // État exact des abonnements depuis Stripe (essai / payé / montant) : fonction « abonnements », administrateurs.
+  synchroAbonnements: async () => {
+    const { data, error } = await supabase.functions.invoke('abonnements', { method: 'POST' });
+    if (error) throw error;
+    return data as { ok?: boolean; incoherences?: string[] };
+  },
   // Donner ou retirer un accès Premium / Pro à un membre (administrateur ; marqué « offert »).
   definirNiveau: async (userId: string, niveau: 'free' | 'elite' | 'pro') => {
     const { data, error } = await supabase.rpc('definir_niveau', { p_user: userId, p_niveau: niveau });

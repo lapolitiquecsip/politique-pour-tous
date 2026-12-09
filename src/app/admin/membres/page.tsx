@@ -17,7 +17,22 @@ type Membre = {
   id: string; email: string; cree_le: string; derniere_connexion: string | null; confirme: boolean;
   niveau: "free" | "elite" | "pro"; stripe_customer_id: string | null; parrain: string | null;
   filleuls: number; administrateur: boolean; offert?: boolean;
+  abonnement?: { statut?: string; essai?: boolean; fin_essai?: string | null; offre?: string; montant?: number; intervalle?: string; mensuel?: number; annule_fin_periode?: boolean; livemode?: boolean; code_essai?: string | null } | null;
 };
+
+/**
+ * L'état RÉEL de l'abonnement (09/12/2026 : « pas de confusion entre un Pro payant et l'essai gratuit ») — Stripe fait foi,
+ * synchronisé par la fonction « abonnements » à l'ouverture de la page et à chaque événement Stripe.
+ */
+type Etat = "paye" | "essai" | "offert" | "sans" | "gratuit";
+function etatDe(m: Membre): Etat {
+  const st = m.abonnement?.statut;
+  if (st === "active" || st === "past_due") return "paye";
+  if (st === "trialing") return "essai";
+  if (m.niveau === "free") return "gratuit";
+  return m.offert ? "offert" : "sans";
+}
+const jourCourt = (d?: string | null) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 
 const NIVEAUX = {
   free: { libelle: "Classique", classe: "bg-slate-100 text-slate-600" },
@@ -44,7 +59,7 @@ function Carte({ titre, valeur, detail, Icone, teinte }: { titre: string; valeur
 export default function MembresPage() {
   const [d, setD] = useState<any | null>(null);
   const [refus, setRefus] = useState(false);
-  const [filtre, setFiltre] = useState<"tous" | "abonnes" | "elite" | "pro" | "free">("tous");
+  const [filtre, setFiltre] = useState<"tous" | Etat>("tous");
   const [recherche, setRecherche] = useState("");
   // Changement de niveau en deux temps (choisir, puis confirmer) : un mauvais clic
   // dans la liste ne doit pas donner ni retirer un abonnement.
@@ -61,23 +76,28 @@ export default function MembresPage() {
     } catch (e: any) { setMessage(e?.message ?? "Erreur"); }
   };
 
+  // Stripe d'abord (état exact des abonnements), puis la liste.
+  const [synchro, setSynchro] = useState<"en_cours" | "ok" | "erreur">("en_cours");
   useEffect(() => {
     api.getMembresAdmin().then(setD).catch(() => setRefus(true));
+    api.synchroAbonnements().then(r => { setSynchro(r?.ok ? "ok" : "erreur"); return recharger(); }).catch(() => setSynchro("erreur"));
   }, []);
 
   const membres: Membre[] = useMemo(() => d?.membres ?? [], [d]);
   const visibles = useMemo(() => {
     const q = recherche.trim().toLowerCase();
     return membres.filter(m =>
-      (filtre === "tous" || (filtre === "abonnes" ? m.niveau !== "free" : m.niveau === filtre))
+      (filtre === "tous" || etatDe(m) === filtre)
       && (!q || m.email?.toLowerCase().includes(q) || (m.parrain ?? "").toLowerCase().includes(q)));
   }, [membres, filtre, recherche]);
 
   const exporter = () => {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const tete = ["E-mail", "Inscription", "Dernière connexion", "Adresse confirmée", "Niveau", "Parrain", "Filleuls", "Client Stripe"];
+    const tete = ["E-mail", "Inscription", "Dernière connexion", "Adresse confirmée", "Niveau", "Abonnement", "Fin de l'essai", "Montant mensuel", "Parrain", "Filleuls", "Client Stripe"];
+    const ETATS = { paye: "payé", essai: "essai gratuit", offert: "offert", sans: "sans abonnement Stripe", gratuit: "" } as const;
     const lignes = visibles.map(m => [m.email, date(m.cree_le), date(m.derniere_connexion), m.confirme ? "oui" : "non",
-      NIVEAUX[m.niveau]?.libelle ?? m.niveau, m.parrain ?? "", m.filleuls, m.stripe_customer_id ?? ""].map(esc).join(";"));
+      NIVEAUX[m.niveau]?.libelle ?? m.niveau, ETATS[etatDe(m)], etatDe(m) === "essai" ? date(m.abonnement?.fin_essai ?? null) : "",
+      etatDe(m) === "paye" ? String(m.abonnement?.mensuel ?? "").replace(".", ",") : "", m.parrain ?? "", m.filleuls, m.stripe_customer_id ?? ""].map(esc).join(";"));
     const blob = new Blob(["﻿" + [tete.map(esc).join(";"), ...lignes].join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -118,10 +138,11 @@ export default function MembresPage() {
         </Link>
       </header>{" "}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Carte titre="Comptes" valeur={String(t.comptes ?? 0)} detail={`${t.confirmes ?? 0} adresses confirmées · ${t.actifs_7j ?? 0} connectés cette semaine`} Icone={Users} teinte="bg-blue-100 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300" />{" "}
-        <Carte titre="Abonnés" valeur={String((t.premium ?? 0) + (t.pro ?? 0))} detail={`${t.premium ?? 0} Premium · ${t.pro ?? 0} Pro${t.offerts ? ` · dont ${t.offerts} offert${t.offerts > 1 ? "s" : ""}` : ""}`} Icone={Crown} teinte="bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300" />{" "}
-        <Carte titre="Revenu mensuel" valeur={euros(t.revenu_mensuel_estime ?? 0)} detail="estimé d'après les abonnés actuels (Stripe fait foi)" Icone={Euro} teinte="bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" />{" "}
+        <Carte titre="Abonnés payants" valeur={String((t.payants_premium ?? 0) + (t.payants_pro ?? 0))} detail={`${t.payants_premium ?? 0} Premium · ${t.payants_pro ?? 0} Pro qui paient${t.offerts ? ` · + ${t.offerts} accès offert${t.offerts > 1 ? "s" : ""}` : ""}`} Icone={Crown} teinte="bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300" />{" "}
+        <Carte titre="Essais gratuits" valeur={String(t.essais ?? 0)} detail={t.essais ? "en cours, rien d'encaissé : ils passent payants seulement s'ils ajoutent une carte" : "aucun essai en cours"} Icone={Gift} teinte="bg-sky-100 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300" />{" "}
+        <Carte titre="Revenu mensuel" valeur={euros(t.revenu_mensuel ?? 0)} detail={`réel : abonnements payants dans Stripe, essais et accès offerts exclus${t.revenu_mode_test ? " · ⚠ abonnements en mode test" : ""}${synchro === "en_cours" ? " · synchro Stripe…" : synchro === "erreur" ? " · ⚠ synchro Stripe impossible" : ""}`} Icone={Euro} teinte="bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" />{" "}
         <Carte titre="Nouveaux" valeur={String(t.nouveaux_7j ?? 0)} detail={`cette semaine · ${t.nouveaux_30j ?? 0} sur 30 jours · ${t.parraines ?? 0} parrainés`} Icone={UserPlus} teinte="bg-violet-100 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300" />
       </div>{" "}
 
@@ -141,7 +162,7 @@ export default function MembresPage() {
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          {([["tous", `Tous · ${membres.length}`], ["abonnes", `Abonnés · ${(t.premium ?? 0) + (t.pro ?? 0)}`], ["elite", `Premium · ${t.premium ?? 0}`], ["pro", `Pro · ${t.pro ?? 0}`], ["free", "Classiques"]] as const).map(([cle, libelle]) => (
+          {([["tous", `Tous · ${membres.length}`], ["paye", `Payants · ${membres.filter(m => etatDe(m) === "paye").length}`], ["essai", `Essais · ${membres.filter(m => etatDe(m) === "essai").length}`], ["offert", `Offerts · ${membres.filter(m => etatDe(m) === "offert").length}`], ...(membres.some(m => etatDe(m) === "sans") ? [["sans", `⚠ Sans abonnement · ${membres.filter(m => etatDe(m) === "sans").length}`]] : []), ["gratuit", "Classiques"]] as [typeof filtre, string][]).map(([cle, libelle]) => (
             <button key={cle} onClick={() => setFiltre(cle)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-black uppercase tracking-wider transition ${filtre === cle ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
               {libelle}{" "}
@@ -158,7 +179,7 @@ export default function MembresPage() {
         </div>{" "}
 
         {message && <p className="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-800">{message}</p>}{" "}
-        <p className="mb-2 text-xs text-slate-400">Cliquez sur le niveau d&apos;un membre pour lui donner ou lui retirer un accès Premium ou Pro. Un accès donné ici est marqué « offert » et ne compte pas dans le revenu.</p>{" "}
+        <p className="mb-2 text-xs text-slate-400">Cliquez sur le niveau d&apos;un membre pour lui donner ou lui retirer un accès Premium ou Pro. Un accès donné ici est marqué « offert » et ne compte pas dans le revenu. À côté du niveau : <b>payé</b> (abonnement Stripe encaissé), <b>essai gratuit</b> (rien d&apos;encaissé, date de fin), <b>offert</b>.</p>{" "}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-sm">
             <thead>
@@ -189,10 +210,18 @@ export default function MembresPage() {
                       <button onClick={() => { setModif({ id: m.id, niveau: m.niveau }); setMessage(null); }} title="Changer le niveau de ce membre"
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black ring-1 ring-transparent transition hover:ring-slate-300 ${NIVEAUX[m.niveau]?.classe ?? ""}`}>
                         {m.niveau === "pro" ? <Crown size={11} /> : m.niveau === "elite" ? <Star size={11} /> : null}{" "}{NIVEAUX[m.niveau]?.libelle ?? m.niveau}{" "}
-                        {m.offert && m.niveau !== "free" && <span className="ml-1 rounded-full bg-white/70 px-1.5 text-[9px] uppercase">offert</span>}{" "}
                         <span className="ml-0.5 text-[10px] opacity-50">▾</span>
                       </button>
-                    )}
+                    )}{" "}
+                    {(() => {
+                      const e = etatDe(m), a = m.abonnement ?? {};
+                      if (e === "gratuit") return null;
+                      const [txt, cls, titre] = e === "paye" ? [`payé · ${euros(a.mensuel ?? 0)}/mois${a.annule_fin_periode ? " · résilié" : ""}`, "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300", `Abonnement ${a.offre} payé (${a.montant} € / ${a.intervalle === "year" ? "an" : "mois"})${a.livemode === false ? " — MODE TEST" : ""}`]
+                        : e === "essai" ? [`essai gratuit · jusqu'au ${jourCourt(a.fin_essai)}`, "bg-sky-100 text-sky-800 dark:bg-sky-500/10 dark:text-sky-300", `Essai ${a.code_essai ?? ""} : rien d'encaissé ; sans carte ajoutée, l'accès s'arrête le ${jourCourt(a.fin_essai)}`]
+                        : e === "offert" ? ["offert", "bg-slate-100 text-slate-600", "Accès donné à la main (Admin) : ne rapporte rien"]
+                        : ["⚠ sans abonnement Stripe", "bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300", "Niveau payant sur le site mais aucun abonnement actif dans Stripe : à vérifier"];
+                      return <span title={titre} className={`ml-1.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-black ${cls}`}>{txt}</span>;
+                    })()}
                   </td>
                   <td className="text-slate-600">{date(m.cree_le)}</td>
                   <td className="text-slate-600">{date(m.derniere_connexion)}</td>

@@ -124,7 +124,10 @@ function effets(d: Demande): string {
     const essai = (a.sujet as any)?.essai;
     return [
       essai ? "✅ = Instagram contrôle le post, RIEN n'est publié (test)"
-        : `✅ = publié ${quand(a.heure) || "au créneau prévu"}${nb > 1 ? ` en couleur ${Number(a.couleur) || 1}` : ""} (carrousel${galerie(d).some((v) => v.legende.startsWith("Story")) ? " + story" : ""})`,
+        : a.format === "reel"
+          // 09/12 : un reel validé part aussi sur TikTok quand le compte est branché (lib/tiktok.ts du backend).
+          ? `✅ = reel publié ${quand(a.heure) || "au créneau prévu"} sur Instagram et TikTok`
+          : `✅ = publié ${quand(a.heure) || "au créneau prévu"}${nb > 1 ? ` en couleur ${Number(a.couleur) || 1}` : ""} (carrousel${galerie(d).some((v) => v.legende.startsWith("Story")) ? " + story" : ""})`,
       nb > 1 ? `✏️ puis ${ou(nb)} = cette couleur ; ✏️ puis un texte = post refait selon ta consigne` : "✏️ puis un texte = post refait selon ta consigne",
       "❌ = post abandonné, rien n'est publié",
     ].join("\n");
@@ -265,12 +268,17 @@ async function passage(s: SupabaseClient) {
   // Fenêtre fermée : les demandes (images, boutons) ne peuvent pas partir. Un modèle approuvé prévient
   // Hippolyte (au plus toutes les 6 h, de 8 h à 22 h) ; sa réponse rouvre la fenêtre et elles partent.
   let relance = false;
-  if (!ouverte && attente?.length) {
+  // Messages d'information en attente (chasse d'Iris, bilan du compte : 09/12) : ils comptent aussi pour la relance.
+  const { count: infosEnAttente } = await s.from("qg_messages").select("id", { count: "exact", head: true }).is("envoye_le", null);
+  if (!ouverte && (attente?.length || infosEnAttente)) {
     const derniere = (await lireEtat(s, "relance"))?.le;
     const h = heureParis();
     if (h >= 8 && h < 22 && (!derniere || Date.now() - Date.parse(derniere) > 6 * 3600e3)) {
       const { count } = await s.from("qg_demandes").select("id", { count: "exact", head: true }).eq("statut", "a_valider").is("whatsapp_envoye_le", null);
-      relance = await message(`📬 ${count ?? attente.length} demande(s) t'attendent, dont « ${coupe(attente[0].titre, 90)} ». Réponds « ok » pour les recevoir ici avec leurs images et leurs boutons.`, false);
+      const n = count ?? attente?.length ?? 0;
+      relance = await message(n
+        ? `📬 ${n} demande(s) t'attendent, dont « ${coupe(attente?.[0]?.titre ?? "", 90)} »${infosEnAttente ? `, et ${infosEnAttente} compte(s) rendu(s) des agents` : ""}. Réponds « ok » pour les recevoir ici avec leurs images et leurs boutons.`
+        : `📬 ${infosEnAttente} compte(s) rendu(s) des agents t'attendent (chasse d'Iris, bilan du compte). Réponds « ok » pour les recevoir ici.`, false);
       // Noté même en cas d'échec (modèle refusé) : pas un essai par minute.
       await ecrireEtat(s, "relance", { le: new Date().toISOString(), ok: relance });
     }
@@ -289,6 +297,40 @@ async function passage(s: SupabaseClient) {
       : { whatsapp_envoye_le: new Date().toISOString(), whatsapp_erreur: r.erreur }).eq("id", d.id);
     if (r.ok) envoyees++;
     else await activite(s, { societe: d.societe, equipe: "direction", agent: "co-ceo", genre: "attention", message: `WhatsApp n'a pas pu envoyer « ${d.titre} » : ${r.erreur}`, demande: d.id });
+  }
+
+  // 1 bis. Les messages d'information des agents (table qg_messages, 09/12 : « je veux recevoir sur WhatsApp les
+  // résultats de la chasse d'Iris ») : images puis texte, sans bouton. Réservés avant l'envoi (pas deux fois le même
+  // si deux passages se chevauchent) ; fenêtre fermée → ils attendent la réponse d'Hippolyte (relance ci-dessus).
+  let infos = 0;
+  if (ouverte && infosEnAttente) {
+    const { data: msgs } = await s.from("qg_messages").select("*").is("envoye_le", null).order("cree_le").limit(3);
+    for (const m of msgs ?? []) {
+      if (Date.now() - debut > 6000) break;
+      const { data: pris } = await s.from("qg_messages").update({ envoye_le: new Date().toISOString() }).eq("id", m.id).is("envoye_le", null).select("id").maybeSingle();
+      if (!pris) continue;
+      for (const im of (Array.isArray(m.images) ? m.images : []) as { url?: string; legende?: string }[]) {
+        if (estUrl(im.url)) await envoyer({ type: "image", image: { link: im.url, ...(im.legende ? { caption: coupe(im.legende, 1000) } : {}) } });
+      }
+      // Un long compte rendu part en plusieurs messages, coupés entre deux lignes (WhatsApp : 4 096 signes au plus).
+      const morceaux: string[] = [];
+      let courant = "";
+      for (const ligne of String(m.texte).split("\n")) {
+        if (courant && (courant + "\n" + ligne).length > 3800) { morceaux.push(courant); courant = ""; }
+        courant = courant ? `${courant}\n${ligne}` : ligne.slice(0, 3800);
+      }
+      if (courant) morceaux.push(courant);
+      let erreur: string | null = null, ferme = false;
+      for (const morceau of morceaux) {
+        const r = await texte(morceau);
+        if (!r.ok) { erreur = JSON.stringify(r.json?.error ?? r.json).slice(0, 400); ferme = horsFenetre(r.json); break; }
+      }
+      if (erreur) {
+        // Fenêtre refermée entre-temps : le message repart au prochain passage ; autre refus : noté, pas de boucle.
+        await s.from("qg_messages").update(ferme ? { envoye_le: null } : { erreur }).eq("id", m.id);
+        await activite(s, { societe: m.societe, equipe: "direction", agent: "co-ceo", genre: "attention", message: `WhatsApp n'a pas pu envoyer le compte rendu de ${m.agent} : ${erreur}` });
+      } else infos++;
+    }
   }
 
   // 2. Le récap du soir, une fois par jour.
@@ -312,7 +354,7 @@ async function passage(s: SupabaseClient) {
     await ecrireEtat(s, "rappels_abonnes", { jour, lance_le: new Date().toISOString(), ok: r.ok, reponse: corps.slice(0, 300) });
     if (!r.ok) await activite(s, { equipe: "developpement", agent: "co-ceo", genre: "attention", message: `Rappels aux abonnés (essais, échéances) non envoyés : HTTP ${r.status} ${corps.slice(0, 120)}` });
   }
-  return { envoyees, relance, ouverte, recap, treg };
+  return { envoyees, infos, relance, ouverte, recap, treg };
 }
 
 /**

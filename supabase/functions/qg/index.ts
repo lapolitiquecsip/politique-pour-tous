@@ -125,11 +125,12 @@ function effets(d: Demande): string {
     return [
       essai ? "✅ = Instagram contrôle le post, RIEN n'est publié (test)"
         : a.format === "reel"
-          // 09/12 : un reel validé part aussi sur TikTok quand le compte est branché (lib/tiktok.ts du backend).
-          ? `✅ = reel publié ${quand(a.heure) || "au créneau prévu"} sur Instagram et TikTok`
-          : `✅ = publié ${quand(a.heure) || "au créneau prévu"}${nb > 1 ? ` en couleur ${Number(a.couleur) || 1}` : ""} (carrousel${galerie(d).some((v) => v.legende.startsWith("Story")) ? " + story" : ""})`,
+          // 09/12 (soir) : Hippolyte poste lui-même. ✅ = bon ; 15 min avant le créneau, la vidéo et la légende
+          // reviennent sur WhatsApp prêtes à poster, et le reel part en brouillon sur TikTok (mode manuel du backend).
+          ? `✅ = bon pour ${quand(a.heure) || "le créneau prévu"} : 15 min avant, je te renvoie la vidéo et la légende à poster sur Instagram (et il part en brouillon sur TikTok)`
+          : `✅ = bon pour ${quand(a.heure) || "le créneau prévu"}${nb > 1 ? ` en couleur ${Number(a.couleur) || 1}` : ""} : 15 min avant, je te renvoie les images et la légende à poster (carrousel${galerie(d).some((v) => v.legende.startsWith("Story")) ? " + story" : ""})`,
       nb > 1 ? `✏️ puis ${ou(nb)} = cette couleur ; ✏️ puis un texte = post refait selon ta consigne` : "✏️ puis un texte = post refait selon ta consigne",
-      "❌ = post abandonné, rien n'est publié",
+      "❌ = post abandonné",
     ].join("\n");
   }
   if (d.action === "choisir_portrait") {

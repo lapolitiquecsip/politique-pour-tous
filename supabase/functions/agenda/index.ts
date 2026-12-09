@@ -9,6 +9,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
  * Déploiement : supabase functions deploy agenda --no-verify-jwt
  */
 const env = (k: string) => Deno.env.get(k) ?? "";
+// regles / raisons : jsonb ou texte JSON selon la colonne → toujours un objet { titre: texte }.
+const objet = (v: unknown): Record<string, unknown> => {
+  if (v && typeof v === "object") return v as Record<string, unknown>;
+  if (typeof v === "string") { try { const o = JSON.parse(v); return o && typeof o === "object" ? o : { note: v }; } catch { return { note: v }; } }
+  return {};
+};
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "content-type" };
 
 Deno.serve(async (req) => {
@@ -34,8 +40,8 @@ Deno.serve(async (req) => {
     ],
     strategie: strat ? { version: strat.version, depuis: strat.active_depuis } : null,
     calendrier: strat?.calendrier ?? {},
-    regles: strat?.regles ?? {},
-    raisons: strat?.raisons ?? {},
+    regles: objet(strat?.regles),
+    raisons: objet(strat?.raisons),
     prochains: (lignes ?? []).map((l: any) => ({
       creneau: l.creneau, format: l.format, contenu: l.contenu, pilier: l.pilier, plateformes: l.plateformes, statut: l.statut,
       sujet: l.sujet ?? (l.demande ? (titre.get(l.demande) as any)?.titre ?? null : null),

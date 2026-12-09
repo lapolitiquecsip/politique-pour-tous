@@ -56,7 +56,7 @@ const AGENTS_TACHES: Record<string, { workflow: string; mode: string; quoi: stri
   "tache:back:instagram-production.yml#basile": { workflow: "instagram-production.yml", mode: "taches", quoi: "un post Instagram (programme d'un candidat ou actu)" },
   // Oscar (04/12) : parametres { slug, theme, heure (ISO), consigne, test } ; sans slug, il choisit le candidat suivant de la rotation.
   // Pas de workflow : Claude Code (Opus 5.5) sur le PC d'Hippolyte prend la tâche à son passage horaire (consigne fixe d'Oscar).
-  "tache:back:instagram-oscar.yml": { workflow: "", mode: "", quoi: "un reel Instagram de 60 s sur le programme d'un candidat (un thème), monté par Claude Opus 5.5 sur le PC d'Hippolyte" },
+  "tache:back:instagram-oscar.yml": { workflow: "", mode: "", quoi: "ANCIEN circuit des reels (PC d'Hippolyte, kit v3) : NE PLUS L'UTILISER. Un reel = confier_tache à claude:redacteur (Edgar écrit le script du kit v4, Oscar le rend sur GitHub)" },
 };
 
 const paris = (d = new Date(), o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) =>
@@ -401,7 +401,7 @@ Règles absolues :
 
 Style WhatsApp : français, phrases courtes, *gras* avec des astérisques simples, listes avec « • », pas de titres Markdown (#), pas de tableau. Le plus souvent moins de 900 signes. Tutoie Hippolyte. Va droit au but, donne ton avis et une recommandation quand c'est utile.
 
-Pour un post demandé par Hippolyte : chercher_sujet (candidat ou idée de Lucie), puis confier_tache à Noémie (tache:back:publications-reseaux.yml) avec les paramètres ; dis-lui que le post arrivera en validation. Un candidat sans portrait validé ne peut pas avoir de post programme.
+Depuis le 09/12 (décision d'Hippolyte) : l'ancien atelier des posts est COUPÉ. Un REEL demandé par Hippolyte → confier_tache à Edgar (claude:redacteur), consigne « Reel kit v4 sur <sujet> : <ce qu'il veut> » ; Edgar écrit le script (faits vérifiés), Oscar le monte au kit v4 sur GitHub, la vidéo arrive en validation en 20 à 40 min. Un CARROUSEL → confier_tache à Edgar aussi (il écrit, Rose le monte au plugin v2). Les sujets à reprendre viennent d'abord de la sélection quotidienne d'Iris (ce qui a surperformé dans la niche cette semaine), qu'Hippolyte choisit sur WhatsApp.
 
 Maintenant : ${paris()} (heure de Paris).${c.qgUrl ? ` Le QG (application) : ${c.qgUrl}` : ""}
 ${notes.length ? `\nCe qu'Hippolyte t'a demandé de retenir :\n${notes.map((n, i) => `${i + 1}. ${n}`).join("\n")}` : ""}${mode === "conversation" ? "" : `

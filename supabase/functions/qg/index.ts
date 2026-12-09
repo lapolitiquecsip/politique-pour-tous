@@ -516,6 +516,11 @@ async function decider(s: SupabaseClient, id: string, statut: string, commentair
     .update({ statut, decide_le: new Date().toISOString(), decide_par: "whatsapp", ...(commentaire ? { commentaire } : {}) })
     .eq("id", id).in("statut", ["a_valider", "a_modifier"]).or(`expire_le.is.null,expire_le.gt.${new Date().toISOString()}`).select("*").maybeSingle();
   if (!d) return null;
+  // 09/12 : un sujet choisi dans la sélection d'Iris (✅, ou ✏️ puis un numéro / une consigne) part tout de suite à
+  // Edgar : la décision lance iris-chasse.yml en mode « decisions » (sans attendre le passage horaire).
+  if (d.action === "choisir_sujet" && (statut === "validee" || (statut === "a_modifier" && commentaire))) {
+    await s.rpc("gh_declencher", { fichier: "iris-chasse.yml", entrees: { mode: "decisions" } }).then(() => null, () => null);
+  }
   await activite(s, {
     societe: d.societe, equipe: d.equipe, agent: d.agent, genre: "decision", demande: d.id,
     message: `${statut === "validee" ? "Validé" : statut === "refusee" ? "Refusé" : "À modifier"} sur WhatsApp : ${d.titre}${commentaire ? ` — « ${commentaire} »` : ""}`,

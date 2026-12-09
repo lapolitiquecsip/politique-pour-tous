@@ -27,6 +27,9 @@ Deno.serve(async (req) => {
     s.from("iris_formats").select("slug, nom, description, ratio_median, exemples, score_chez_nous, statut").order("exemples", { ascending: false }).limit(8),
     s.from("iris_rapports").select("*").order("cree_le", { ascending: false }).limit(1),
   ]);
+  // Les retours sur NOS posts (09/12) : mesure à 24 h / 48 h au même âge + analyse d'Iris (à améliorer, à garder, leçon).
+  const { data: retours } = await s.from("iris_nos_posts").select("plateforme, url, publie_le, format, legende, miniature, dernier, retour")
+    .gte("publie_le", new Date(Date.now() - 21 * 864e5).toISOString()).order("publie_le", { ascending: false }).limit(40);
   const b = bilans.data?.[0];
   const lecture = (b?.lecture ?? {}) as any;
   const pourquoi = new Map(((lecture.posts ?? []) as any[]).map((x) => [String(x.post_id), x]));
@@ -63,6 +66,17 @@ Deno.serve(async (req) => {
         texte_ecran: dc.texte_ecran ?? null, a_notre_sauce: dc.a_notre_sauce ?? null, raison_partage: dc.raison_partage ?? null, ecarter: !!dc.ecarter,
       };
     }).filter((p) => !p.ecarter),
+    retours: (retours ?? []).map((x: any) => {
+      const r = x.retour ?? {}, d = x.dernier ?? {};
+      const mesure = x.plateforme === "instagram" && x.format !== "reel" ? "portee" : "vues";
+      return {
+        plateforme: x.plateforme, url: x.url, publie_le: x.publie_le, format: x.format, miniature: x.miniature,
+        titre: String(x.legende ?? "").split("\n")[0].replace(/\s+/g, " ").trim().slice(0, 110),
+        age_h: d.age_h ?? null, mesure, valeur: d[mesure] ?? null, partages: d.partages ?? null, enregistrements: d.enregistrements ?? null,
+        h24: r.h24 ?? null, h48: r.h48 ?? null, analyse: r.analyse ?? null,
+        verdict: r.analyse?.verdict ?? r.h48?.verdict ?? r.h24?.verdict ?? null,
+      };
+    }),
     hypotheses: hyp.data ?? [],
     formats: fmt.data ?? [],
   };

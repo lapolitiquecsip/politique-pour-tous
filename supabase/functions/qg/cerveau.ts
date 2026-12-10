@@ -153,6 +153,32 @@ async function modele(s: SupabaseClient, messages: Message[], outils: unknown[],
   }
 }
 
+/* ─────────────────────────────── Le coffre (mémoire commune) ─────────────────────────────── */
+
+/**
+ * Le « Contexte complet » du coffre Obsidian (tous les projets, résumé), poussé dans qg_etat « coffre_contexte » par le
+ * serveur à chaque synchro. Découpé en sections (titres « # »/« ## »/« ### ») ; on rend celles qui parlent le plus du sujet.
+ */
+async function chercherCoffre(c: Ctx, sujet: string) {
+  const v = await c.lireEtat("coffre_contexte");
+  const texte: string = v?.texte ?? "";
+  if (!texte) return { erreur: "coffre pas encore synchronisé" };
+  const norm = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const mots = norm(sujet).split(/[^a-z0-9]+/).filter((m) => m.length > 2);
+  const sections: { titre: string; corps: string }[] = [];
+  let cur = { titre: "Début", corps: "" };
+  for (const l of texte.split("\n")) {
+    if (/^#{1,3} /.test(l)) { if (cur.corps.trim()) sections.push(cur); cur = { titre: l.replace(/^#+ /, ""), corps: "" }; }
+    else cur.corps += l + "\n";
+  }
+  if (cur.corps.trim()) sections.push(cur);
+  const score = (x: { titre: string; corps: string }) => { const t = norm(x.titre), b = norm(x.corps); return mots.reduce((n, m) => n + (t.includes(m) ? 5 : 0) + Math.min(5, b.split(m).length - 1), 0); };
+  const meilleures = sections.map((x) => ({ ...x, n: score(x) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 6);
+  let reste = 9000;
+  const extraits = meilleures.map((x) => { const t = x.corps.trim().slice(0, Math.max(0, Math.min(2500, reste))); reste -= t.length; return { section: x.titre, texte: t }; }).filter((x) => x.texte);
+  return { mis_a_jour: v?.le ?? null, sujet, extraits, note: extraits.length ? "Extraits du coffre (la note complète fait foi)." : "Rien trouvé sur ce sujet dans le coffre." };
+}
+
 /* ─────────────────────────────── Les outils ─────────────────────────────── */
 
 const fn = (name: string, description: string, properties: Record<string, unknown> = {}, required: string[] = []) =>
@@ -162,6 +188,10 @@ const num = (description: string) => ({ type: "number", description });
 
 function outils(mode: Mode) {
   const liste = [
+    // 10/12 : le coffre Obsidian d'Hippolyte = la mémoire commune de toutes ses IA (tous ses projets).
+    fn("coffre", "Cherche dans la mémoire commune d'Hippolyte (son coffre Obsidian : tous ses projets — LPCS, DAEDALUS, Orqa, études —, décisions, comptes rendus, mémoire de Claude Code). À appeler dès qu'il parle d'un sujet, d'un projet, d'une personne ou d'une décision passée que tu ne connais pas.", {
+      sujet: txt("mots-clés du sujet (ex. « DAEDALUS Orvault », « agenda TikTok », « Iris sélection »)"),
+    }, ["sujet"]),
     fn("vue_ensemble", "État de toute l'organisation en un coup d'œil : agents en panne ou en alerte, décisions qui attendent Hippolyte, tâches en cours, soldes (Treg, DeepSeek, Anthropic), dépenses IA du mois, compte Instagram, dernier rapport d'Iris. À appeler d'abord pour toute question générale."),
     fn("agents", "Liste des agents (prénom, métier, équipe, outil, rythme, dernier passage, état, dernier message). Filtrer par équipe, état ou texte (prénom, métier, identifiant).", {
       equipe: txt("direction | marketing | production | developpement | prospection"), etat: txt("ok | attention | panne"), recherche: txt("prénom, métier ou bout d'identifiant"),
@@ -234,6 +264,7 @@ async function vueEnsemble(c: Ctx) {
 async function executer(c: Ctx, mode: Mode, nom: string, a: Record<string, any>): Promise<unknown> {
   const s = c.s;
   switch (nom) {
+    case "coffre": return await chercherCoffre(c, String(a.sujet ?? ""));
     case "vue_ensemble": return await vueEnsemble(c);
     case "agents": {
       let q = s.from("qg_agents").select("id, prenom, metier, equipe, service_nom, role, outil, rythme, actif, dernier_passage, dernier_etat, dernier_message").order("ordre").limit(45);
@@ -402,6 +433,8 @@ Règles absolues :
 Style WhatsApp : français, phrases courtes, *gras* avec des astérisques simples, listes avec « • », pas de titres Markdown (#), pas de tableau. Le plus souvent moins de 900 signes. Tutoie Hippolyte. Va droit au but, donne ton avis et une recommandation quand c'est utile.
 
 Depuis le 09/12 (décision d'Hippolyte) : l'ancien atelier des posts est COUPÉ. Un REEL demandé par Hippolyte → confier_tache à Edgar (claude:redacteur), consigne « Reel kit v4 sur <sujet> : <ce qu'il veut> » ; Edgar écrit le script (faits vérifiés), Oscar le monte au kit v4 sur GitHub, la vidéo arrive en validation en 20 à 40 min. Un CARROUSEL → confier_tache à Edgar aussi (il écrit, Rose le monte au plugin v2). Les sujets à reprendre viennent d'abord de la sélection quotidienne d'Iris (ce qui a surperformé dans la niche cette semaine), qu'Hippolyte choisit sur WhatsApp.
+
+Mémoire commune : le coffre Obsidian d'Hippolyte contient TOUT le contexte de ses projets (LPCS, son agence DAEDALUS avec son associé Gabriel, son stage chez Orqa FPV, ses études, ses idées). Quand il parle de quelque chose que tu ne connais pas, appelle l'outil « coffre » avant de répondre ; ne dis jamais que tu ne sais pas sans l'avoir consulté.
 
 Maintenant : ${paris()} (heure de Paris).${c.qgUrl ? ` Le QG (application) : ${c.qgUrl}` : ""}
 ${notes.length ? `\nCe qu'Hippolyte t'a demandé de retenir :\n${notes.map((n, i) => `${i + 1}. ${n}`).join("\n")}` : ""}${mode === "conversation" ? "" : `

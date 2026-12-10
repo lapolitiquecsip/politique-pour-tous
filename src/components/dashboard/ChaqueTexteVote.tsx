@@ -66,11 +66,12 @@ export default function ChaqueTexteVote({ userId, variante = "premium" }: { user
         <span className="flex items-start gap-3">
           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${pro ? "bg-white/10 text-fuchsia-200" : "bg-amber-400/15 text-amber-300"}`}><Vote size={18} /></span>{" "}
           <span>
-            <span className="block font-bold text-white">Chaque texte voté, par e-mail</span>{" "}
+            <span className="block font-bold text-white">Tous les textes votés, par e-mail</span>{" "}
             <span className="mt-0.5 block text-[13px] leading-snug text-white/65">
-              Dès qu&apos;un texte est voté à l&apos;Assemblée ou au Sénat : le résultat, le vote de chaque groupe, de vos élus suivis et de vos partis suivis
-, <strong className="text-white">et l&apos;analyse détaillée complète du texte</strong>, mesure par mesure (si elle n&apos;est pas encore rédigée, elle vous arrive dans un second e-mail dès qu&apos;elle est prête).
-              Il part dès que le scrutin officiel est publié : en général la nuit qui suit pour l&apos;Assemblée, quelques jours après pour le Sénat.
+              Sans cocher cette case, vous recevez déjà, dans un e-mail chaque soir, <strong className="text-white">chaque texte voté où votre parti suivi a voté</strong> (son vote en tête, puis celui de chaque groupe)
+              et <strong className="text-white">chaque texte qui porte sur vos thématiques</strong>, avec ce qu&apos;il change pour vous d&apos;après votre profil.
+              Cochez pour recevoir <strong className="text-white">tous</strong> les textes votés à l&apos;Assemblée et au Sénat. Chaque texte arrive expliqué, avec le résultat, le vote de vos élus suivis
+              et <strong className="text-white">l&apos;analyse détaillée complète</strong>, mesure par mesure (si elle n&apos;est pas encore rédigée, elle suit dans un second e-mail).
             </span>
           </span>
         </span>{" "}

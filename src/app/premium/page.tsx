@@ -46,7 +46,7 @@ const COMPARATIF: Groupe[] = [
       // FollowButton, DeputyClient
       { t: "Suivre vos députés, sénateurs et eurodéputés", d: "Une alerte à chacun de leurs votes, expliqué", g: false, p: true, x: true, demo: "notif", lien: "Voir le fil d'alertes" },
       // ChaqueTexteVote, alertes-textes (données)
-      { t: "Un e-mail à chaque texte voté, Assemblée et Sénat", d: "Le résultat, le vote de chaque groupe, de vos élus et des partis que vous suivez", g: false, p: true, x: true },
+      { t: "Chaque soir, les textes votés qui vous concernent", d: "Ceux où votre parti suivi a voté et ceux de vos thématiques, expliqués et adaptés à votre profil ; ou tous, si vous le souhaitez", g: false, p: true, x: true },
       // EspacePersonnel (verrou « alertes »)
       { t: "Alertes personnalisées, aussi par e-mail", d: "Selon vos centres d'intérêt, votre commune et votre département", g: false, p: true, x: true },
       // local/budget, CommuneDetailPanel
@@ -103,7 +103,7 @@ const ESSENTIEL: Groupe[] = [
   {
     titre: "Suivre", icone: MapPin, lignes: [
       { t: "Vos élus suivis, une alerte à chacun de leurs votes", g: false, p: true, x: true, demo: "notif", lien: "Voir le fil" },
-      { t: "Un e-mail à chaque texte voté, avec le vote de vos élus et partis", g: false, p: true, x: true },
+      { t: "Les textes votés de votre parti et de vos thématiques, expliqués", g: false, p: true, x: true },
       { t: "Alertes sur votre territoire, aussi par e-mail", g: false, p: true, x: true },
       { t: "Auditions des ministres résumées", g: false, p: true, x: true },
     ],

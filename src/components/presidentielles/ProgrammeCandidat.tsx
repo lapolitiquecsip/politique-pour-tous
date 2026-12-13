@@ -247,7 +247,9 @@ export default function ProgrammeCandidat({ proposals, sources = [], titre = "So
   // cinquante thèmes à plat se parcouraient sans fin. Les thèmes sont alors rangés sous leur
   // plan, replié : quelques lignes d'abord, les thèmes du plan ouvert ensuite.
   // Une page par thème (É. Philippe : 15 pages, 15 thèmes) : rien à regrouper, thèmes à plat.
-  const parPlan = urls.length > 1 && Object.keys(groups).length > 12 && urls.length < Object.keys(groups).length;
+  // Une page par thème (Debout la France : 32 pages, 32 thèmes) : un « plan » d'un seul thème n'aide
+  // pas, thèmes à plat. Rangement par plan seulement si un plan porte en moyenne au moins 2 thèmes.
+  const parPlan = urls.length > 1 && Object.keys(groups).length > 12 && urls.length * 2 <= Object.keys(groups).length;
   // Les chapitres d'un livre-programme sont regroupés par partie (6 lignes au lieu de 23) ;
   // à l'intérieur, chaque chapitre a son intertitre.
   type Plan = { url: string; nom: string; livre: boolean; chapitres: { url: string; titre: string; themes: string[] }[]; n: number };

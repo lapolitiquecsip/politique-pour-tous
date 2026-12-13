@@ -222,7 +222,15 @@ export default function ProgrammeCandidat({ proposals, sources = [], titre = "So
   const urls = [...new Set(proposals.map(p => p.source_url).filter(Boolean) as string[])];
   // Sources affichées en bas : le livre une seule fois (son sommaire), pas ses 23 chapitres.
   // Idem pour les 15 pages thématiques d'É. Philippe : un lien vers son sommaire.
-  const urlsAffichees = [...new Set(urls.map(u => partieDuLivre(u) ? sommaireDuLivre(u) : PHILIPPE.test(u) ? PHILIPPE_SOMMAIRE : u))];
+  // Un programme relu page par page (Debout la France : 32 pages thème) : une seule ligne, celle du
+  // document déclaré dans programmes_sources sur le même site, avec son intitulé.
+  const hote = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+  const documentDe = (u: string) => sources.find(x => x.source_url === u)
+    ?? sources.find(x => !estVideo(x.source_url) && x.titre && hote(x.source_url) === hote(u));
+  const urlsAffichees = [...new Set(urls.map(u => partieDuLivre(u) ? sommaireDuLivre(u) : PHILIPPE.test(u) ? PHILIPPE_SOMMAIRE : estVideo(u) ? u : documentDe(u)?.source_url ?? u))];
+  // Dernière relecture du site officiel (programmes écrits relus chaque jour) : affichée si récente.
+  const relu = sources.filter(x => !estVideo(x.source_url) && urlsAffichees.includes(x.source_url)).map(x => x.traite_le).sort().pop();
+  const reluRecent = relu && Date.now() - new Date(relu).getTime() < 10 * 864e5 ? relu : null;
   const philippe = urls.some(u => PHILIPPE.test(u));
   const villepin = urls.some(u => VILLEPIN.test(u));
   const libelleSource = (u: string) => {
@@ -231,6 +239,7 @@ export default function ProgrammeCandidat({ proposals, sources = [], titre = "So
     if (u === VILLEPIN_SOMMAIRE) return "« Réussir à nouveau », programme officiel (texte repris chapitre par chapitre)";
     if (/\/programme\/livre\/$/.test(u)) return "L'Avenir en commun, livre-programme (texte officiel, chapitre par chapitre)";
     if (u === PHILIPPE_SOMMAIRE) return "Programme officiel (edouardphilippe.fr, thème par thème)";
+    if (s?.titre) return s.titre;
     return "Programme officiel (site du mouvement)";
   };
 
@@ -307,6 +316,11 @@ export default function ProgrammeCandidat({ proposals, sources = [], titre = "So
         Toutes {nomCandidat ? `les idées de ${nomCandidat}` : "ses idées"}, par {villepin ? "partie, chapitre puis thème" : parPlan ? "plan puis par thème" : "thème"} — issues {urls.some(estVideo) && !urls.every(estVideo) ? "du programme officiel et de ses présentations" : urls.every(estVideo) ? "de sa présentation officielle" : "du programme officiel"}.
         Touchez « Comprendre » sous une proposition pour savoir ce qu&apos;elle change.
       </p>{" "}
+      {reluRecent && (
+        <p className="mt-1 text-[11px] font-bold text-muted-foreground">
+          {toutes.length.toLocaleString("fr-FR")} proposition{toutes.length > 1 ? "s" : ""} · relu sur le site officiel le {new Date(reluRecent).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+        </p>
+      )}{" "}
       {toutes.length > 25 && (
         <div className="mt-4">
           <label className="flex items-center gap-2.5 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm focus-within:border-blue-400">

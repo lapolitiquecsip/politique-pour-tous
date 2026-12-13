@@ -378,7 +378,17 @@ function CandidateModal({ candidate, onClose, voisins = null, onOuvrir }: { cand
             </section>
           )}{" "}
 
-          <ProgrammeCandidat proposals={proposals ?? []} sources={sourcesProgramme} />{" "}
+          {proposals === null ? (
+            <section className="mt-8" aria-busy="true">
+              <h3 className="text-2xl font-staatliches uppercase text-foreground">Son programme</h3>{" "}
+              <p className="mt-1 text-sm text-muted-foreground">Chargement du programme…</p>{" "}
+              <div className="mt-4 space-y-3">
+                {[0, 1, 2, 3].map(i => <div key={i} className="h-[60px] animate-pulse rounded-2xl border border-border bg-muted/60" />)}
+              </div>
+            </section>
+          ) : (
+            <ProgrammeCandidat proposals={proposals} sources={sourcesProgramme} />
+          )}{" "}
 
           {proposals !== null && proposals.length === 0 && !candidate.program && (
             <section className="mt-8 rounded-2xl border border-dashed border-border bg-muted/50 p-5">

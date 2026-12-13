@@ -1475,20 +1475,19 @@ export const api = {
   getCandidateProposals: async (candidateId: string) => {
     // Lu par tranches : Supabase s'arrête à 1 000 lignes par requête, et J.-L. Mélenchon en a
     // plus de 1 800 depuis « L'Avenir en commun » (1 069 mesures, novembre 2026).
-    const out: any[] = [];
-    for (let de = 0; de < 20000; de += 1000) {
-      const { data, error } = await supabase
-        .from('candidate_proposals')
-        .select('theme, subsection, text, source_url, explanation')
-        .eq('candidate_id', candidateId)
-        .order('sort_order', { ascending: true })
-        .order('id', { ascending: true })
-        .range(de, de + 999);
-      if (error || !data) break;
-      out.push(...data);
-      if (data.length < 1000) break;
-    }
-    return out;
+    // Tranches lues EN PARALLÈLE (13/12/2026) : lues l'une après l'autre, les 3 000 lignes de
+    // J.-L. Mélenchon (2,6 Mo) faisaient attendre la fiche plusieurs secondes sur téléphone.
+    const tranche = (de: number) => supabase
+      .from('candidate_proposals')
+      .select('theme, subsection, text, source_url, explanation')
+      .eq('candidate_id', candidateId)
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true })
+      .range(de, de + 999);
+    const { count } = await supabase.from('candidate_proposals').select('id', { count: 'exact', head: true }).eq('candidate_id', candidateId);
+    const n = Math.min(count ?? 1000, 20000);
+    const lots = await Promise.all(Array.from({ length: Math.max(1, Math.ceil(n / 1000)) }, (_, i) => tranche(i * 1000)));
+    return lots.flatMap(r => r.error || !r.data ? [] : r.data);
   },
 
   /** Sanctions du Conseil constitutionnel (juge électoral) rattachées à une fiche. */

@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
     }
     if (b.action === "creer") {
       const f = b.fiche ?? {};
-      const slug = String(f.slug ?? "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const slug = String(f.slug || f.nom || "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       if (!slug || !f.nom) return json({ erreur: "il faut au moins un identifiant et un nom" }, 400);
       const champs = ficheValide({ statut: "projet", ...f });
       const { data, error } = await db.from("comptes").insert({ ...champs, slug }).select().single();

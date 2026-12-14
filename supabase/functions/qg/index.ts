@@ -311,7 +311,10 @@ async function passage(s: SupabaseClient) {
       const { data: pris } = await s.from("qg_messages").update({ envoye_le: new Date().toISOString() }).eq("id", m.id).is("envoye_le", null).select("id").maybeSingle();
       if (!pris) continue;
       for (const im of (Array.isArray(m.images) ? m.images : []) as { url?: string; legende?: string }[]) {
-        if (estUrl(im.url)) await envoyer({ type: "image", image: { link: im.url, ...(im.legende ? { caption: coupe(im.legende, 1000) } : {}) } });
+        if (!estUrl(im.url)) continue;
+        // 14/12 : une vidéo (reel du jour de « Chinois chaque jour ») part en vidéo lisible dans WhatsApp (16 Mo au plus).
+        const media = /\.mp4(\?|$)/i.test(im.url!) ? "video" : "image";
+        await envoyer({ type: media, [media]: { link: im.url, ...(im.legende ? { caption: coupe(im.legende, 1000) } : {}) } });
       }
       // Un long compte rendu part en plusieurs messages, coupés entre deux lignes (WhatsApp : 4 096 signes au plus).
       const morceaux: string[] = [];

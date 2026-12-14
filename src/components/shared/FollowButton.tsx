@@ -1,8 +1,8 @@
 "use client";
 
+import { useEssaiPremium, PastillePremium } from "@/components/premium/useEssaiPremium";
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Bell, BellRing, Loader2, Lock } from "lucide-react";
+import { Bell, BellRing, Loader2 } from "lucide-react";
 import { usePremium } from "@/lib/hooks/usePremium";
 import { api } from "@/lib/api";
 
@@ -16,6 +16,7 @@ export default function FollowButton({
   label: string; // ex. « cet eurodéputé », « ce sénateur », « ce député »
 }) {
   const { userId, isPremium } = usePremium();
+  const { ouvrir } = useEssaiPremium();
   const [following, setFollowing] = useState(false);
   const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -29,12 +30,13 @@ export default function FollowButton({
 
   if (!id) return null;
 
-  // Non-premium : invite à passer premium.
+  // Non-premium : le bénéfice concret (une alerte à chaque vote), et l'essai s'ouvre sur place (14/12/2026).
   if (!isPremium) {
     return (
-      <Link href="/premium" className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-5 py-3 text-[11px] font-black uppercase tracking-widest text-amber-800 dark:text-amber-400 transition hover:bg-amber-400/20">
-        <Lock size={14} /> Suivre ({label}) · Premium
-      </Link>
+      <button type="button" onClick={() => ouvrir(`suivre_${kind}`)}
+        className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-[13px] font-bold text-amber-900 transition hover:bg-amber-400/20 dark:text-amber-300">
+        <Bell size={15} /> Être alerté à chacun de ses votes <PastillePremium />
+      </button>
     );
   }
 

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, CalendarClock, Crown, MapPin, ScrollText, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarClock, Crown, MapPin, ScrollText, Sparkles, Vote, type LucideIcon } from "lucide-react";
+import VotreDepute from "@/components/deputies/VotreDepute";
 import { MarkerHighlight } from "@/components/ui/marker-highlight";
 import Link from "next/link";
 import { useTheme } from "@/components/providers";
@@ -17,8 +18,10 @@ import { lienPaiementStripe } from "@/lib/utils";
 // action utile. Les anciennes cartes (« Qui vote quoi ? », « L'argent public ? »…)
 // posaient des questions sans dire où elles menaient, en 11 px sur mobile.
 const ACTIONS: { href: string; Icone: LucideIcon; titre: string; texte: string; ton: string }[] = [
-  { href: "/deputes", Icone: Users, titre: "Trouver mon député", texte: "Ses votes, sa présence et ses propositions",
-    ton: "from-blue-500 to-indigo-600" },
+  // 14/12/2026 : « Trouver mon député » est devenu le champ code postal juste au-dessus (VotreDepute) ;
+  // sa case revient à la présidentielle, la rubrique la plus lue après l'accueil (14 % des vues).
+  { href: "/presidentielles-2027", Icone: Vote, titre: "Présidentielle 2027", texte: "Les candidats et leurs propositions, thème par thème",
+    ton: "from-violet-500 to-fuchsia-600" },
   { href: "/lois", Icone: ScrollText, titre: "Comprendre une loi", texte: "Résumé, parcours et votes de chaque texte",
     ton: "from-rose-500 to-red-600" },
   // Troisième case : l'essai gratuit du Premium pour un visiteur (22/11/2026), remplacée
@@ -135,6 +138,11 @@ export default function HomeHero() {
         >
           Les votes de vos élus, les lois et le travail du Parlement, expliqués simplement à partir des sources officielles.
         </motion.p>{" "}
+
+        {/* Le moment « c'est MON élu » dès le premier écran : un code postal, et le député apparaît. */}
+        <div className="mb-6 w-full max-w-xl md:mb-8">
+          <VotreDepute source="accueil" />
+        </div>
 
         {/* Par où commencer : quatre actions explicites, faciles à toucher. */}
         <nav aria-label="Par où commencer" className="w-full">

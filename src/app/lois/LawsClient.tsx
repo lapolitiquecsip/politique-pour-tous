@@ -111,8 +111,16 @@ function LawsContent({ initialItems }: { initialItems?: LegislativeListItem[] })
     hydratedFromUrl.current = true;
     // Lu directement dans l'adresse : useSearchParams obligeait à rendre toute la liste dans
     // le navigateur seulement (rien dans le HTML construit).
-    const id = new URLSearchParams(window.location.search).get("dossier");
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("dossier");
     if (id) void openDossier(id);
+    // 14/12/2026 : ?theme=<catégorie> (lien « Que dit la loi aujourd'hui ? » des fiches candidats) :
+    // la liste arrive filtrée sur ce thème, et on y descend.
+    const theme = params.get("theme");
+    if (!id && theme && LEGISLATIVE_CATEGORIES.some(c => c.value === theme)) {
+      setCategory(theme as LegislativeCategory);
+      setTimeout(() => document.getElementById("lois-filtre-theme")?.scrollIntoView({ behavior: "smooth", block: "start" }), 500);
+    }
   }, [openDossier]);
 
   const closeDossier = () => { setDetail(null); setDetailLoading(false); setOpenedItem(null); inscrireAdresse("/lois/"); };
@@ -158,7 +166,7 @@ function LawsContent({ initialItems }: { initialItems?: LegislativeListItem[] })
         {tab !== "enjeux" && (
         <div className="flex flex-col gap-3 md:flex-row">
           <label className="flex flex-1 items-center gap-3 rounded-xl border border-border bg-card px-4 text-muted-foreground focus-within:border-slate-400"><Search size={18} />{" "}<input value={search} onChange={event => setSearch(event.target.value)} className="w-full bg-transparent py-4 outline-none text-foreground placeholder:text-slate-400" placeholder="Rechercher un texte officiel" /></label>{" "}
-          <select value={category || ""} onChange={event => setCategory((event.target.value || null) as LegislativeCategory | null)} className="rounded-xl border border-border bg-card px-4 py-4 font-bold text-foreground outline-none"><option value="">Toutes les catégories</option>{LEGISLATIVE_CATEGORIES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
+          <select id="lois-filtre-theme" value={category || ""} onChange={event => setCategory((event.target.value || null) as LegislativeCategory | null)} className="rounded-xl border border-border bg-card px-4 py-4 font-bold text-foreground outline-none"><option value="">Toutes les catégories</option>{LEGISLATIVE_CATEGORIES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
         </div>
         )}{" "}
 

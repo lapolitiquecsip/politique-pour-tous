@@ -8,10 +8,17 @@ import { X, Vote, LayoutDashboard, Sparkles, HandCoins, Landmark, ArrowRight, Ch
 import { usePremium } from "@/lib/hooks/usePremium";
 import { mesurerAction } from "@/lib/mesure";
 import { BoutonFournisseur, useFournisseurs } from "@/components/auth/ConnexionSociale";
+import { useEssaiPremium } from "@/components/premium/useEssaiPremium";
 
 /**
  * Invitation à créer un compte gratuit (03/12/2026, demande d'Hippolyte) : une fenêtre centrée, dans
  * l'esprit des fenêtres Premium et Pro, qui s'ouvre 4 secondes après l'arrivée sur une page.
+ *
+ * 14/12/2026 — refonte conversion : la fenêtre à 4 s couvrait tout l'écran du téléphone AVANT que le
+ * visiteur ait vu le moindre contenu (vue 141 fois en 14 jours, 5 clics, 56 % des arrivées sur
+ * l'accueil repartaient sans 2e page). Désormais : une BARRE discrète en bas d'écran, seulement après
+ * un signe d'intérêt (3e page de la visite, ou 60 s sur le site), qui propose l'essai Premium
+ * (7 jours offerts) et, en second, le compte gratuit. La grande fenêtre ne s'ouvre que si on la demande.
  *
  * Historique : fenêtre modale à 20 s, puis encart non bloquant à 45 s (elle coupait la lecture d'un
  * visiteur venu d'Instagram) ; Hippolyte a redemandé une vraie fenêtre, tôt, le 03/12.
@@ -29,11 +36,14 @@ import { BoutonFournisseur, useFournisseurs } from "@/components/auth/ConnexionS
  * à tout compte, l'essai Premium est de 7 jours sans prélèvement (CGV). Suivre ses élus et enregistrer
  * des lois sont réservés au Premium (FollowButton, SaveLawButton) : ne pas les promettre ici.
  */
-const DELAI_MS = 4_000;
+const DELAI_MS = 2_500;          // après la 3e page, le temps de la lire un peu
+const PAGES_MINI = 3;
+const SECONDES_MINI = 60;         // ou une minute sur le site (cumulée sur la visite)
+const CLE_DEBUT = "lpcs.debut-visite";
 const CLE_REFUS = "lpcs.invitation-fermee";
 const CLE_PAGES = "lpcs.pages-vues";
 const CLE_MOTEUR = "lpcs.arrivee-moteur";
-const SILENCE_JOURS = 7;
+const SILENCE_JOURS = 3;
 const PAGES_EXCLUES = /^\/(login|auth|premium|success|cancel|admin|retour|desabonnement|mentions-legales|cgu|cgv|confidentialite|dashboard|parrainage)/;
 const MOTEURS = /(^|\.)(google|bing|duckduckgo|qwant|ecosia|yahoo|yandex|startpage|lilo|search\.brave)\./i;
 // Repris de la page des offres (PARRAINAGE dans app/premium/page.tsx).
@@ -54,6 +64,8 @@ export default function InvitationCompte() {
   const chemin = usePathname() || "/";
   const { userId, loading } = usePremium();
   const [ouvert, setOuvert] = useState(false);
+  const [barre, setBarre] = useState(false);
+  const { ouvrir: ouvrirEssai, fenetre: fenetreEssai } = useEssaiPremium();
   const fenetre = useRef<HTMLDivElement>(null);
   const sociaux = useFournisseurs();
 
@@ -62,6 +74,7 @@ export default function InvitationCompte() {
     try {
       const n = Number(sessionStorage.getItem(CLE_PAGES) || 0) + 1;
       sessionStorage.setItem(CLE_PAGES, String(n));
+      if (!sessionStorage.getItem(CLE_DEBUT)) sessionStorage.setItem(CLE_DEBUT, String(Date.now()));
       if (n === 1 && document.referrer) {
         if (MOTEURS.test(new URL(document.referrer).hostname)) sessionStorage.setItem(CLE_MOTEUR, "1");
       }
@@ -69,24 +82,29 @@ export default function InvitationCompte() {
   }, [chemin]);
 
   useEffect(() => {
-    if (loading || userId || PAGES_EXCLUES.test(chemin)) { setOuvert(false); return; }
+    if (loading || userId || PAGES_EXCLUES.test(chemin)) { setOuvert(false); setBarre(false); return; }
     try {
       const refus = Number(localStorage.getItem(CLE_REFUS) || 0);
       if (refus && Date.now() - refus < SILENCE_JOURS * 864e5) return;
-      if (sessionStorage.getItem(CLE_MOTEUR) && Number(sessionStorage.getItem(CLE_PAGES) || 0) < 2) return;
     } catch { /* stockage indisponible : on montre quand même */ }
+    let pages = 1, debut = Date.now();
+    try {
+      pages = Number(sessionStorage.getItem(CLE_PAGES) || 1);
+      debut = Number(sessionStorage.getItem(CLE_DEBUT) || Date.now());
+    } catch { /* rien */ }
     let t: ReturnType<typeof setTimeout>;
     const montrer = () => {
-      // Une autre fenêtre est ouverte (fiche de loi, offre Premium…) : on repasse dans 10 secondes.
+      // Une fenêtre est ouverte (fiche de loi, offre Premium…) : on repasse dans 10 secondes.
       if (document.querySelector('[aria-modal="true"]')) { t = setTimeout(montrer, 10_000); return; }
-      setOuvert(true); mesurerAction("invitation_compte_vue");
+      setBarre(true); mesurerAction("barre_invitation_vue");
     };
-    t = setTimeout(montrer, DELAI_MS);
+    const attente = pages >= PAGES_MINI ? DELAI_MS : Math.max(DELAI_MS, SECONDES_MINI * 1000 - (Date.now() - debut));
+    t = setTimeout(montrer, attente);
     return () => clearTimeout(t);
   }, [chemin, userId, loading]);
 
   const fermer = () => {
-    setOuvert(false);
+    setOuvert(false); setBarre(false);
     try { localStorage.setItem(CLE_REFUS, String(Date.now())); } catch { /* rien */ }
   };
 
@@ -119,7 +137,39 @@ export default function InvitationCompte() {
   const suite = encodeURIComponent(chemin);
 
   return (
+    <>
+    {fenetreEssai}
     <AnimatePresence>
+      {barre && !ouvert && (
+        <motion.aside key="barre" aria-label="Essai Premium"
+          className="fixed inset-x-0 bottom-0 z-[140] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-md sm:px-0"
+          initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 120, opacity: 0 }}
+          transition={{ type: "spring", stiffness: 260, damping: 26 }}>
+          <div className="relative overflow-hidden rounded-2xl bg-[#0a0f1f] p-3.5 text-white shadow-[0_18px_50px_-12px_rgba(0,0,0,0.6)] ring-1 ring-amber-300/30">
+            <div aria-hidden className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-amber-400/25 blur-2xl" />
+            <button type="button" onClick={fermer} aria-label="Fermer"
+              className="absolute right-1.5 top-1.5 z-10 flex h-8 w-8 items-center justify-center rounded-full text-white/40 transition hover:text-white/80">
+              <X size={15} strokeWidth={2.5} />
+            </button>
+            <p className="relative pr-7 text-[14px] font-bold leading-snug">
+              Vous aimez creuser les sujets ?
+              <span className="mt-0.5 block text-[12.5px] font-medium leading-snug text-slate-300">
+                L&apos;analyse détaillée de chaque loi et les alertes sur vos élus : <strong className="text-amber-300">7 jours offerts</strong>, sans engagement.
+              </span>
+            </p>
+            <div className="relative mt-3 flex items-center gap-2">
+              <button type="button" onClick={() => { mesurerAction("barre_essai_clic"); setBarre(false); ouvrirEssai("barre"); }}
+                className="flex-1 rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 px-4 py-2.5 text-[14px] font-black text-slate-950 shadow-[0_8px_24px_-8px_rgba(251,191,36,0.7)] transition active:scale-[0.98]">
+                Essayer 7 jours gratuits
+              </button>
+              <button type="button" onClick={() => { mesurerAction("barre_compte_clic"); setOuvert(true); }}
+                className="rounded-xl px-3 py-2.5 text-[12.5px] font-semibold text-slate-300 underline decoration-white/25 underline-offset-4 transition hover:text-white">
+                Compte gratuit
+              </button>
+            </div>
+          </div>
+        </motion.aside>
+      )}
       {ouvert && (
         <motion.div key="invitation" role="dialog" aria-modal="true" aria-labelledby="invitation-titre" aria-describedby="invitation-texte"
           className="fixed inset-0 z-[150] flex items-end justify-center bg-slate-950/70 backdrop-blur-md sm:items-center sm:p-4"
@@ -222,5 +272,6 @@ export default function InvitationCompte() {
         </motion.div>
       )}
     </AnimatePresence>
+    </>
   );
 }

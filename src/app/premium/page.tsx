@@ -419,7 +419,7 @@ function PageOffre() {
           </motion.h1>{" "}
           <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }}
             className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-white/75 md:text-xl">
-            Chaque loi analysée, vos élus et votre territoire suivis, et des alertes sur ce qui vous concerne. Sans le bruit.
+            Chaque loi expliquée mesure par mesure, une alerte à chaque vote de vos élus, votre commune et ses budgets décryptés. Sans le bruit.
           </motion.p>{" "}
           {/* Les deux formules d'un coup d'œil, chacune mène à sa colonne du comparatif. */}
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }}
@@ -438,13 +438,22 @@ function PageOffre() {
               <span className="mt-1 block text-[13px] font-bold text-white/85">{fmtPrice(PLANS.pro.monthly)} <span className="font-medium text-white/50">/ mois</span></span>
             </button>
           </motion.div>{" "}
-          <motion.button initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}
-            type="button" onClick={() => aller("tableau")}
-            className="mx-auto mt-4 flex min-h-[52px] w-full max-w-md items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 px-6 text-[15px] font-black text-slate-950 shadow-[0_10px_40px_rgba(251,191,36,0.35)] transition hover:brightness-110">
-            Comparer les formules <ArrowRight size={18} />
-          </motion.button>{" "}
+          {/* 14/12/2026 : l'action principale est l'essai, pas la lecture d'un tableau (19 arrivées sur 34
+              repartaient du premier écran). Le comparatif reste à un geste, en lien secondaire. */}
+          {SALES_OPEN && !estPremium ? (
+            <motion.button initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}
+              type="button" onClick={() => { void mesurerAction("offres_hero_essai"); choisir("elite"); }}
+              className="mx-auto mt-4 flex min-h-[56px] w-full max-w-md flex-col items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 px-6 py-2 text-slate-950 shadow-[0_10px_40px_rgba(251,191,36,0.35)] transition hover:brightness-110">
+              <span className="flex items-center gap-2 text-[16px] font-black">Essayer Premium 7 jours gratuits <ArrowRight size={18} /></span>
+              <span className="text-[11.5px] font-bold text-slate-900/70">puis {fmtPrice(PLANS.elite.monthly)} / mois, soit {(PLANS.elite.monthly / 30).toFixed(2).replace(".", ",")} € par jour</span>
+            </motion.button>
+          ) : null}{" "}
+          <button type="button" onClick={() => aller("tableau")}
+            className="mx-auto mt-3 flex items-center justify-center gap-1.5 text-[13.5px] font-bold text-white/80 underline decoration-white/30 underline-offset-4 transition hover:text-white">
+            Comparer Premium et Pro <ArrowRight size={14} />
+          </button>{" "}
           <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] font-bold text-white/55">
-            <ShieldCheck size={14} /> Premium : 7 jours gratuits · sans engagement
+            <ShieldCheck size={14} /> Sans engagement · résiliable à tout moment · paiement sécurisé Stripe
           </p>{" "}
           <button type="button" onClick={() => aller("parrainage")}
             className="mx-auto mt-4 flex min-h-[40px] items-center gap-2 rounded-full border border-teal-300/40 bg-teal-400/10 px-4 text-[13px] font-bold text-teal-200 transition hover:bg-teal-400/20">

@@ -9,6 +9,8 @@ import { lawTypeMeta } from "@/components/lois/LawCard";
 import MentionIA from "@/components/shared/MentionIA";
 import { extrait } from "@/lib/seo-donnees";
 import ResumeLoi, { resumeEnTexte } from "@/components/lois/ResumeLoi";
+import VotreDepute from "@/components/deputies/VotreDepute";
+import AnalyseApprofondie from "@/components/lois/AnalyseApprofondie";
 
 /**
  * Une page par texte de loi, construite avec le site : titre, résumé, ce qui change,
@@ -213,6 +215,16 @@ export default async function PageTexte({ params }: { params: Promise<{ id: stri
               <MentionIA source={{ libelle: "documents officiels du Parlement", url: sources[0] ?? null }} className="mt-3" />
             </section>
           )}{" "}
+
+          {/* Parcours (14/12/2026) : du texte à SON député, puis à l'analyse détaillée (Premium). */}
+          <div className="mt-8">
+            <VotreDepute dossierId={id} source="loi_page" />
+          </div>{" "}
+
+          <section className="mt-8">
+            <h2 className="mb-3 font-staatliches text-2xl uppercase tracking-wide text-foreground dark:text-white">L&apos;analyse détaillée</h2>{" "}
+            <AnalyseApprofondie dossierId={id} sujet={titre} />
+          </section>{" "}
 
           <Link href={`/lois/?dossier=${id}`}
             className="mt-8 flex items-center justify-between gap-3 rounded-2xl bg-foreground px-5 py-4 text-background transition hover:opacity-90">

@@ -5,14 +5,37 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronDown, HelpCircle, ExternalLink, Globe2, GraduationCap, ShieldCheck, HeartPulse, Wheat, Leaf, Flag,
   TrendingUp, Landmark, FileText, Coins, Building2, Home, FlaskConical, Briefcase, PlayCircle, TrainFront, Palette, Scale, Mountain,
-  Baby, Cpu, Factory, Palmtree, ThermometerSun, Search, X,
+  Baby, Cpu, Factory, Palmtree, ThermometerSun, Search, X, ArrowRight,
 } from "lucide-react";
+import Link from "next/link";
+import { mesurerAction } from "@/lib/mesure";
 import MentionIA from "@/components/shared/MentionIA";
 
 export type Proposition = { theme: string | null; subsection: string | null; text: string; source_url: string | null; explanation: string | null };
 export type SourceProgramme = { source_url: string; titre: string | null; traite_le: string };
 
 // Icône + couleur d'un thème de programme (différenciation visuelle).
+/**
+ * Pont « Que dit la loi aujourd'hui ? » (14/12/2026) : un thème de programme → la catégorie de
+ * lois correspondante (/lois/?theme=…). Le visiteur passe de la promesse aux textes réellement votés.
+ */
+export function categorieLoiDuTheme(name: string): { value: string; label: string } | null {
+  const h = (name || "").toLowerCase();
+  const c = (value: string, label: string) => ({ value, label });
+  if (/sécurité sociale|sécu\b|sécu intégrale/.test(h)) return c("social_labour", "Social & travail");
+  if (/sécur|secur|justice|judiciaire|victime|police|délinq|delinq|crimin|prison|pénal|penal|violence|migrat|automobilistes|motard|sécurité routière/.test(h)) return c("justice_security", "Justice & sécurité");
+  if (/défense|defense|armée|armee|militaire|europ|internation|diplomat|affaires étrangères|afrique|étrangère|etrangere|francophon|français de l.étranger/.test(h)) return c("defence_international", "Défense & international");
+  if (/santé|sante|hôpital|hopital|médec|medec|\bsoins|pandémie|pandemie|dépendance|dependance|fin de vie|handicap|autonomie/.test(h)) return c("health", "Santé");
+  if (/éduc|educ|école|ecole|enseignement|formation|qualifier|\bculture|\bsport|recherche|universit|jeunesse|médias|medias|patrimoine/.test(h)) return c("education_culture", "Éducation & culture");
+  if (/retraite|travail|emploi|social|protection sociale|famille|pouvoir d.achat|salaire|vie chère|revenu|égalité|egalite|femmes|enfan|pauvret|n.oublie personne|droits/.test(h)) return c("social_labour", "Social & travail");
+  if (/écolog|ecolog|énerg|energ|environ|climat|agricult|rural|(?<!outre-)\bmers?\b|océan|ocean|maritim|sécheresse|inondation|déchet|dechet|assainissement|\beaux?\b|vivant|agroaliment|littoral|forêt|foret|animal|animaux|élevage|elevage|biodivers|fossile|pollu|nucléaire|nucleaire|chasse|pêche|peche/.test(h)) return c("environment_agriculture", "Environnement & agriculture");
+  if (/fiscal|impôt|impot|économ|econom|budget|finances|dette|dépenses publiques|investissement|entreprise|industri|productif|produire|concurrence|numérique|numerique|intelligence artificielle|tourisme|commerce/.test(h)) return c("economy_finance", "Économie & finances");
+  if (/logement|\bloger|territ|collectivit|transport|outre-mer|ultramarin|antilles|mayotte|réunion|guyane|martinique|guadeloupe|calédonie|caledonie|polynésie|ville|village|campagne|urbanis/.test(h)) return c("territories_housing", "Territoires & logement");
+  if (/immigr|asile|frontière|frontiere/.test(h)) return c("justice_security", "Justice & sécurité");
+  if (/institution|démocr|democr|constitution|civique|référendum|referendum|république|republique|citoyen|élection|election|laïcité|laicite|état\b|etat\b/.test(h)) return c("institutions", "Institutions");
+  return null;
+}
+
 export function themeStyle(name: string): { Icon: any; c: string; bg: string; dot: string } {
   const h = (name || "").toLowerCase();
   // Thèmes d'É. Philippe (edouardphilippe.fr) que les règles suivantes ne reconnaissaient pas.
@@ -304,6 +327,21 @@ export default function ProgrammeCandidat({ proposals, sources = [], titre = "So
                   ];
                 })}
               </ol>
+              {(() => {
+                const cat = categorieLoiDuTheme(theme);
+                if (!cat) return null;
+                return (
+                  <Link href={`/lois/?theme=${cat.value}`} onClick={() => void mesurerAction("pont_candidat_lois")}
+                    className="mx-3 mb-3 flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-left transition hover:bg-blue-100 dark:border-blue-500/25 dark:bg-blue-500/10 dark:hover:bg-blue-500/15">
+                    <span className="text-xl" aria-hidden>📖</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-black leading-snug text-blue-950 dark:text-blue-100">Que dit la loi aujourd&apos;hui ?</span>
+                      <span className="block text-[12.5px] font-semibold text-blue-800/80 dark:text-blue-200/80">Les textes votés sur « {cat.label} », et qui a voté quoi</span>
+                    </span>
+                    <ArrowRight size={16} className="shrink-0 text-blue-700 dark:text-blue-300" />
+                  </Link>
+                );
+              })()}
             </motion.div>
           )}
         </AnimatePresence>{" "}

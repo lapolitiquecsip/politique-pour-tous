@@ -15,6 +15,7 @@ import { parseInitiators, loadPeopleIndex, personHref, normalizeName, type Initi
 import { categoryLabel, type LegislativeDossierDetail } from "@/lib/legislative";
 import { lockScroll, unlockScroll } from "@/lib/scroll-lock";
 import AnalyseApprofondie from "@/components/lois/AnalyseApprofondie";
+import VotreDepute from "@/components/deputies/VotreDepute";
 import ApplicationLoi from "@/components/lois/ApplicationLoi";
 import ResumeLoi from "@/components/lois/ResumeLoi";
 
@@ -613,6 +614,8 @@ export default function DossierModal({
             {detail.promulgation && <ApplicationLoi jorfId={detail.promulgation.jorf_id} titre={detail.dossier.title} />}{" "}
 
             <section className="mt-8"><h3 className="text-2xl font-staatliches uppercase text-foreground">Résumé</h3>{" "}{detail.summary?.summary ? <ResumeLoi texte={detail.summary.summary} className="mt-3" /> : <p className="mt-3 text-[16px] leading-7 text-slate-700 dark:text-slate-200">Analyse indisponible.</p>}</section>{" "}
+            {/* Parcours (14/12/2026) : juste après le résumé, le lien avec SON député (code postal → son vote). */}
+            <div className="mt-6"><VotreDepute key={`d-${detail.dossier.id}`} dossierId={detail.dossier.id} source="loi_fiche" /></div>{" "}
             {/* Lecture progressive : le résumé d'abord, puis l'accès direct à chaque détail. */}
             <nav aria-label="Dans cette fiche" className="mt-6 flex flex-wrap gap-2">
               {[["fiche-analyse", "Analyse détaillée"], ["fiche-navette", "Parcours"], ["fiche-amendements", "Amendements"], ["fiche-scrutins", "Votes"], ["fiche-sources", "Sources"]].map(([id, libelle]) => (

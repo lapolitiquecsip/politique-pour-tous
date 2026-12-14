@@ -7,6 +7,7 @@ import {
   Landmark, MessageSquareWarning, Library, FileText, ExternalLink, BookOpen, Scale, type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { useEssaiPremium } from "@/components/premium/useEssaiPremium";
 import { usePremium } from "@/lib/hooks/usePremium";
 import MentionIA from "@/components/shared/MentionIA";
 
@@ -70,7 +71,7 @@ export default function AnalyseApprofondie({ dossierId, scrutinId, sujet, repli 
   // d'un autre texte ne s'affiche jamais sur celui qu'on regarde.
   const [resolu, setResolu] = useState<{ cle: string; dossier: string | null } | null>(null);
   const [lu, setLu] = useState<{ cle: string; data: Analyse | null } | null>(null);
-  const [vu, setVu] = useState<{ cle: string; apercu: { mesures: number; chiffres: number; cadre: boolean } | null } | null>(null);
+  const [vu, setVu] = useState<{ cle: string; apercu: Apercu | null } | null>(null);
 
   useEffect(() => {
     if (dossierId || !scrutinId) return;
@@ -115,8 +116,14 @@ export default function AnalyseApprofondie({ dossierId, scrutinId, sujet, repli 
 
 /* ─────────────────────────── Compte classique : le cadenas ─────────────────────────── */
 
-function Verrou({ apercu, sujet }: { apercu: { mesures: number; chiffres: number; cadre: boolean } | null; sujet?: string }) {
+type Apercu = { mesures: number; chiffres: number; cadre: boolean; titres?: string[] };
+
+function Verrou({ apercu, sujet }: { apercu: Apercu | null; sujet?: string }) {
   const n = apercu?.mesures || 0;
+  // 14/12/2026 : le bouton ouvre l'essai (7 jours offerts) sur place, au lieu d'envoyer vers /premium ;
+  // et quand l'aperçu donne les titres des mesures, le vrai sommaire s'affiche en clair.
+  const { ouvrir, fenetre } = useEssaiPremium();
+  const titres = (apercu?.titres || []).filter(Boolean);
   const benefices = [
     n ? `${n} mesures expliquées une par une : avant / après, article par article` : "Chaque mesure expliquée : ce qui existait avant, ce qui change après",
     apercu?.chiffres ? `${apercu.chiffres} chiffres clés, le calendrier d'application et les sanctions` : "Les chiffres clés, le calendrier d'application et les sanctions",
@@ -155,6 +162,19 @@ function Verrou({ apercu, sujet }: { apercu: { mesures: number; chiffres: number
         <p className="mt-2 max-w-sm text-[14px] leading-relaxed text-slate-300">
           L&apos;analyse détaillée totale de cette loi est réservée aux membres Premium : après l&apos;avoir lue, vous savez tout de ce texte.
         </p>{" "}
+        {titres.length > 0 && (
+          <ol className="mt-5 w-full max-w-md space-y-1.5 text-left">
+            <li className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300/90">Au sommaire de l&apos;analyse</li>
+            {titres.map((t, i) => (
+              <li key={i} className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[13px] font-semibold text-white">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[10px] font-black text-slate-950">{i + 1}</span>
+                <span className="min-w-0 flex-1">{t}</span>
+                <Lock size={13} className="mt-0.5 shrink-0 text-amber-300/80" />
+              </li>
+            ))}
+            {n > titres.length && <li className="pl-8 text-[12px] text-slate-400">… et {n - titres.length} autre{n - titres.length > 1 ? "s" : ""} mesure{n - titres.length > 1 ? "s" : ""}</li>}
+          </ol>
+        )}
         <ul className="mt-5 grid gap-2 text-left">
           {benefices.map(b => (
             <li key={b} className="flex items-start gap-2.5 text-[13px] text-slate-200">
@@ -163,11 +183,13 @@ function Verrou({ apercu, sujet }: { apercu: { mesures: number; chiffres: number
             </li>
           ))}
         </ul>{" "}
-        <Link href="/premium"
+        {fenetre}
+        <button type="button" onClick={() => ouvrir("analyse_loi")}
           className="sword-shine group mt-7 inline-flex items-center gap-3 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 px-7 py-3.5 font-staatliches text-xl uppercase leading-none tracking-wide text-slate-950 shadow-[0_10px_36px_rgba(251,191,36,0.4)] transition hover:brightness-105 active:scale-[0.98]">
-          Débloquer l&apos;analyse{" "}
+          Lire l&apos;analyse · 7 jours offerts{" "}
           <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
-        </Link>
+        </button>
+        <p className="mt-2.5 text-[11.5px] text-slate-400">Sans engagement · résiliable à tout moment</p>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import VotreDepute from "@/components/deputies/VotreDepute";
 import DiscoveryClient from "./DiscoveryClient";
 import HemicycleChart from "@/components/lois/HemicycleChart";
 import ChamberLegislation from "@/components/lois/ChamberLegislation";
@@ -73,6 +74,8 @@ export default async function DeputesPage() {
       ]} extra={<PartisMenu />} />{" "}
       <section id="membres" className="scroll-mt-32">
         <MemberFinderIntro role="député" roleShort="député" accent="text-emerald-700 dark:text-emerald-400" />
+        {/* 14/12/2026 : le plus court chemin vers SON député, avant la liste des 577. */}
+        <div className="mx-auto mb-6 w-full max-w-xl px-4"><VotreDepute source="page_deputes" titre="Votre député en un code postal" /></div>
         <Suspense fallback={<div className="h-64 flex items-center justify-center">Chargement...</div>}>
           <DiscoveryClient initialDeputies={mappedDeputies} single="deputies" />
         </Suspense>

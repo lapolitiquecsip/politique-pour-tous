@@ -108,7 +108,9 @@ const num = (v: unknown): number | null => {
 const MAX_APPELS_PAYANTS = 115;
 let appelsPayants = 0;
 let depensePayante = 0;
-const payantActif = () => !!process.env.TREG_TOKEN;
+// 14/12/2026 : Treg EN PAUSE (demande d Hippolyte). Remettre false pour relancer.
+const TREG_EN_PAUSE = true;
+const payantActif = () => !TREG_EN_PAUSE && !!process.env.TREG_TOKEN;
 // Appels réservés aux abonnés (un par compte payant), fixés au début du relevé.
 let reserveProfils = 0;
 const resteProfils = () => { reserveProfils = Math.max(0, reserveProfils - 1); };

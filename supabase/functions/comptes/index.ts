@@ -1,0 +1,142 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
+
+/**
+ * Usine à comptes (15/12/2026) : la grille « Comptes » de DAEDALUS (étape 5) et la fiche d'un compte (étape 6).
+ *   GET                                              → { maj, comptes: [{ fiche, du_jour, contenus, stats, reco, alertes, chiffres }] }
+ *   POST { action: "etape", id, etape, url? }        → fait avancer un contenu (ex. « publie » quand Hippolyte a posté, + lien)
+ *   POST { action: "fiche", slug, champs }           → modifie la fiche d'un compte
+ *   POST { action: "creer", fiche }                  → crée un compte (statut « projet » par défaut)
+ * Tables comptes + contenus (migration 2026121502). Les chiffres viennent de analyste_compte, la reco de analyste_notes.
+ * ACCÈS : équipe connectée à DAEDALUS (jeton Firebase vérifié) ou clé service. Déploiement : --no-verify-jwt.
+ */
+const EQUIPE: Record<string, string> = { "hippolytebelyaev74@gmail.com": "Hippolyte", "gabrielkenabruno@gmail.com": "Gabriel" };
+const PROJET = "daedalus-interne";
+const CLES = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, x-qui", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+
+const ETAPES = ["idee", "script", "rendu", "controle", "pret", "envoye", "publie", "mesure", "analyse", "echec", "abandonne"];
+const TEXTE = ["nom", "emoji", "couleur", "niche", "public_cible", "ligne_editoriale", "notes"];
+const JSONS = ["formats", "direction_artistique", "voix", "creneaux", "reseaux", "fabrication"];
+const STATUTS = ["actif", "pause", "projet", "arrete"];
+const PUBLICATION = ["manuel", "validation", "auto"];
+const jourParis = (d = new Date()) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+
+function ficheValide(champs: Record<string, unknown>) {
+  const o: Record<string, unknown> = {};
+  for (const k of TEXTE) if (k in champs) { const v = champs[k] == null ? null : String(champs[k]).trim().slice(0, 4000); o[k] = v || null; }
+  for (const k of JSONS) if (k in champs) {
+    let v: unknown = champs[k];
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch { throw new Error(`« ${k} » : JSON invalide`); } }
+    if (v == null || typeof v !== "object") throw new Error(`« ${k} » : objet ou liste attendu`);
+    o[k] = v;
+  }
+  if ("statut" in champs) { if (!STATUTS.includes(String(champs.statut))) throw new Error("statut inconnu"); o.statut = champs.statut; }
+  if ("publication" in champs) { if (!PUBLICATION.includes(String(champs.publication))) throw new Error("mode de publication inconnu"); o.publication = champs.publication; }
+  if ("budget_usd_mois" in champs) { const n = champs.budget_usd_mois; o.budget_usd_mois = n === "" || n == null ? null : Number(n); if (o.budget_usd_mois != null && !Number.isFinite(o.budget_usd_mois)) throw new Error("budget : nombre attendu"); }
+  if ("ordre" in champs) o.ordre = Math.round(Number(champs.ordre) || 100);
+  if ("verificateurs" in champs) o.verificateurs = (Array.isArray(champs.verificateurs) ? champs.verificateurs : String(champs.verificateurs ?? "").split(","))
+    .map((x) => String(x).trim()).filter(Boolean);
+  // Jamais de secret dans une fiche : les jetons restent dans les .env / secrets.
+  if (/(sk-|eyJhbGci|EAA[A-Za-z0-9]{20}|api[_-]?key|token\s*[:=])/i.test(JSON.stringify(o))) throw new Error("une fiche ne contient jamais de clé ni de jeton");
+  return o;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const cleService = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const jeton = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  let qui = "";
+  if (jeton && jeton === cleService) qui = req.headers.get("x-qui") ?? "IA";
+  else {
+    try {
+      const { payload } = await jwtVerify(jeton, CLES, { issuer: `https://securetoken.google.com/${PROJET}`, audience: PROJET });
+      const email = String(payload.email ?? "").toLowerCase();
+      if (!payload.email_verified || !EQUIPE[email]) return json({ erreur: "réservé à l'équipe" }, 403);
+      qui = EQUIPE[email];
+    } catch { return json({ erreur: "connexion DAEDALUS requise" }, 401); }
+  }
+  const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", cleService, { auth: { persistSession: false } });
+
+  try {
+    if (req.method === "GET") {
+      const ilya = (j: number) => new Date(Date.now() - j * 864e5).toISOString();
+      const [cp, ct, st, no] = await Promise.all([
+        db.from("comptes").select("*").order("ordre"),
+        db.from("contenus").select("id,compte,numero,jour,creneau,format,titre,sujet,etape,historique,plateformes,fichiers,legende,duree_s,publications,publie_le,mesures,echec,note,maj_le")
+          .or(`jour.gte.${jourParis(new Date(Date.now() - 21 * 864e5))},jour.is.null`).order("jour", { ascending: false }).order("numero", { ascending: false, nullsFirst: false }).limit(600),
+        db.from("analyste_compte").select("projet,plateforme,pseudo,releve_le,abonnes,likes,videos").gte("releve_le", ilya(9)).order("releve_le"),
+        db.from("analyste_notes").select("id,projet,sorte,titre,verdict,recommandations,cree_le").gte("cree_le", ilya(14)).order("cree_le", { ascending: false }).limit(200),
+      ]);
+      for (const r of [cp, ct, st, no]) if (r.error) throw r.error;
+      const auj = jourParis();
+      const comptes = (cp.data ?? []).map((f: any) => {
+        const contenus = (ct.data ?? []).filter((c: any) => c.compte === f.slug);
+        const du_jour = contenus.find((c: any) => c.jour === auj && c.etape !== "abandonne") ?? null;
+        // Chiffres : dernier relevé par plateforme, et l'écart sur 7 jours.
+        const stats = Object.values((st.data ?? []).filter((s: any) => s.projet === f.slug).reduce((acc: any, s: any) => {
+          const a = acc[s.plateforme] ??= { plateforme: s.plateforme, pseudo: s.pseudo, premier7: null, dernier: null };
+          if (!a.premier7 && Date.parse(s.releve_le) >= Date.now() - 7.5 * 864e5) a.premier7 = s;
+          a.dernier = s; return acc;
+        }, {})).map((a: any) => ({
+          plateforme: a.plateforme, pseudo: a.pseudo, abonnes: a.dernier?.abonnes ?? null, likes: a.dernier?.likes ?? null, videos: a.dernier?.videos ?? null,
+          abonnes_7j: a.premier7 && a.dernier && a.premier7 !== a.dernier ? (a.dernier.abonnes ?? 0) - (a.premier7.abonnes ?? 0) : null, releve_le: a.dernier?.releve_le,
+        }));
+        const note = (no.data ?? []).find((n: any) => n.projet === f.slug && Array.isArray(n.recommandations) && n.recommandations.length);
+        const reco = note ? { titre: note.titre, verdict: note.verdict, le: note.cree_le, quoi: note.recommandations[0]?.quoi, action: note.recommandations[0]?.action, preuve: note.recommandations[0]?.preuve } : null;
+        const alertes: string[] = [];
+        for (const c of contenus) if (c.etape === "echec" && c.jour >= jourParis(new Date(Date.now() - 3 * 864e5))) alertes.push(`Échec ${c.jour} : ${(c.echec ?? "").slice(0, 160)}`);
+        const hier = jourParis(new Date(Date.now() - 864e5));
+        for (const c of contenus) if (c.etape === "envoye" && c.jour && c.jour <= hier && c.jour >= jourParis(new Date(Date.now() - 7 * 864e5)))
+          alertes.push(`${c.numero ? `Jour ${String(c.numero).padStart(2, "0")}` : c.jour} envoyé mais pas marqué « publié »`);
+        if (f.statut === "actif" && !du_jour && f.slug !== "lpcs") alertes.push("Rien de prévu aujourd'hui");
+        const sept = jourParis(new Date(Date.now() - 7 * 864e5));
+        const chiffres = {
+          publies_7j: contenus.filter((c: any) => ["publie", "mesure", "analyse"].includes(c.etape) && (c.publie_le ? jourParis(new Date(c.publie_le)) : c.jour) >= sept).length,
+          a_venir: contenus.filter((c: any) => c.jour && c.jour > auj && !["abandonne", "echec"].includes(c.etape)).length,
+          en_cours: contenus.filter((c: any) => ["idee", "script", "rendu", "controle", "pret", "envoye"].includes(c.etape) && (!c.jour || c.jour <= auj)).length,
+        };
+        return { fiche: f, du_jour, contenus: contenus.slice(0, 40), stats, reco, alertes, chiffres };
+      });
+      return json({ maj: new Date().toISOString(), qui, comptes });
+    }
+
+    const b = await req.json().catch(() => ({}));
+    if (b.action === "etape") {
+      if (!ETAPES.includes(String(b.etape))) return json({ erreur: "étape inconnue" }, 400);
+      const { data: c, error: e1 } = await db.from("contenus").select("id,plateformes,publications").eq("id", b.id).single();
+      if (e1 || !c) return json({ erreur: "contenu introuvable" }, 404);
+      const maj: Record<string, unknown> = { etape: b.etape };
+      if (b.url) {
+        const url = String(b.url).trim();
+        if (!/^https:\/\/(www\.|vm\.|m\.)?(tiktok|instagram|youtube|linkedin)\.com\//i.test(url)) return json({ erreur: "lien de publication non reconnu" }, 400);
+        const plat = /tiktok/i.test(url) ? "tiktok" : /instagram/i.test(url) ? "instagram" : /youtube/i.test(url) ? "youtube" : "linkedin";
+        maj.publications = { ...(c.publications ?? {}), [plat]: { url, le: new Date().toISOString(), par: qui } };
+      }
+      if (b.etape === "publie") maj.publie_le = new Date().toISOString();
+      const { data, error } = await db.from("contenus").update(maj).eq("id", b.id).select().single();
+      if (error) throw error;
+      return json(data);
+    }
+    if (b.action === "fiche") {
+      const champs = ficheValide(b.champs ?? {});
+      if (!Object.keys(champs).length) return json({ erreur: "rien à modifier" }, 400);
+      const { data, error } = await db.from("comptes").update(champs).eq("slug", String(b.slug)).select().single();
+      if (error) throw error;
+      return json(data);
+    }
+    if (b.action === "creer") {
+      const f = b.fiche ?? {};
+      const slug = String(f.slug ?? "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      if (!slug || !f.nom) return json({ erreur: "il faut au moins un identifiant et un nom" }, 400);
+      const champs = ficheValide({ statut: "projet", ...f });
+      const { data, error } = await db.from("comptes").insert({ ...champs, slug }).select().single();
+      if (error) return json({ erreur: error.code === "23505" ? "ce compte existe déjà" : error.message }, 400);
+      return json(data);
+    }
+    return json({ erreur: "action inconnue" }, 400);
+  } catch (e) {
+    return json({ erreur: (e as Error).message ?? String(e) }, 400);
+  }
+});

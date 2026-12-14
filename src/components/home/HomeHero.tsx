@@ -22,7 +22,8 @@ const ACTIONS: { href: string; Icone: LucideIcon; titre: string; texte: string; 
   // sa case revient à la présidentielle, la rubrique la plus lue après l'accueil (14 % des vues).
   { href: "/presidentielles-2027", Icone: Vote, titre: "Présidentielle 2027", texte: "Les candidats et leurs propositions, thème par thème",
     ton: "from-violet-500 to-fuchsia-600" },
-  { href: "/lois", Icone: ScrollText, titre: "Comprendre une loi", texte: "Résumé, parcours et votes de chaque texte",
+  // 14/12/2026 : vers les lois votées à l'Assemblée (issue + vote de chaque parti), plus lisible que /lois.
+  { href: "/deputes/#adoptes", Icone: ScrollText, titre: "Comprendre une loi", texte: "Les dernières lois votées à l'Assemblée, expliquées",
     ton: "from-rose-500 to-red-600" },
   // Troisième case : l'essai gratuit du Premium pour un visiteur (22/11/2026), remplacée
   // par « Aujourd'hui au Parlement » chez un abonné, à qui il n'y a rien à vendre.

@@ -71,10 +71,19 @@ function LawsContent({ initialItems }: { initialItems?: LegislativeListItem[] })
     rafraichirEnSilence.current = false;
     if (!silencieux) setLoading(true);
     setError(null);
+    // 14/12/2026 : un échec passager de la base (pendant l'écriture d'un cron) affichait
+    // « momentanément indisponibles » ; on réessaie deux fois avant de l'afficher.
+    const lire = () => tab === "promulgated"
+      ? api.getPromulgatedLaws({ category, search, limit: 40 })
+      : api.getLegislativeDossiers({ category, search, chamber: chamber || undefined, status: stage || undefined, limit: 40 });
     try {
-      const rows = tab === "promulgated"
-        ? await api.getPromulgatedLaws({ category, search, limit: 40 })
-        : await api.getLegislativeDossiers({ category, search, chamber: chamber || undefined, status: stage || undefined, limit: 40 });
+      let rows;
+      try { rows = await lire(); }
+      catch {
+        await new Promise(r => setTimeout(r, 1500));
+        try { rows = await lire(); }
+        catch { await new Promise(r => setTimeout(r, 4000)); rows = await lire(); }
+      }
       setItems(rows); setHasMore(rows.length === 40);
     } catch (cause) {
       console.error(cause);

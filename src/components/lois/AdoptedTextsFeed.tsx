@@ -104,6 +104,14 @@ export default function AdoptedTextsFeed() {
     return () => { active = false; };
   }, []);
 
+  // Arrivée par /deputes/#adoptes (case « Comprendre une loi » de l'accueil, 14/12/2026) : la liste
+  // des députés au-dessus se construit après coup et décale la page ; on se recale une fois les lois là.
+  useEffect(() => {
+    if (!items?.length || window.location.hash !== "#adoptes") return;
+    const t = setTimeout(() => document.getElementById("adoptes")?.scrollIntoView({ block: "start" }), 600);
+    return () => clearTimeout(t);
+  }, [items]);
+
   if (!items) return <div className="flex justify-center py-16"><Loader2 className="animate-spin text-blue-700 dark:text-blue-400" /></div>;
   if (items.length === 0) return null;
 

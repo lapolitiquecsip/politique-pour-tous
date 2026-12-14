@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { vignetteWikimedia } from "@/lib/wikimedia";
+import { vignetteWikimedia, cadragePortrait } from "@/lib/wikimedia";
 import { Search, Loader2, X, CalendarDays, ExternalLink, Briefcase, GraduationCap, Users, ShieldCheck, Landmark, ArrowRight, Vote, ChevronDown, Globe2, HeartPulse, Wheat, Leaf, Flag, TrendingUp, HelpCircle, FileText, Play, Bell, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
 import LegalStatusModal from "@/components/deputies/LegalStatusModal";
@@ -200,7 +200,7 @@ function CandidateAvatar({ c, className, taille = 48, prioritaire = false }: { c
     );
   }
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={vignetteWikimedia(c.photo_url, taille)!} alt={c.full_name} onError={() => setFailed(true)} loading={prioritaire ? "eager" : "lazy"} decoding="async" className={`object-cover object-center ${className}`} />;
+  return <img src={vignetteWikimedia(c.photo_url, taille)!} alt={c.full_name} onError={() => setFailed(true)} loading={prioritaire ? "eager" : "lazy"} decoding="async" style={{ objectPosition: cadragePortrait(c.photo_url) }} className={`object-cover object-center ${className}`} />;
 }
 
 function formatDate(value?: string | null) {

@@ -66,12 +66,13 @@ const frDate = (d?: string | null) => {
 };
 const isAdopted = (r?: string | null) => !!r && !/n['’]a pas adopt/i.test(r);
 
-function cleanTitle(v: any): string {
+export function cleanTitle(v: any): string {
   let t = (v.title || v.objet || "").trim();
   t = t.replace(/^l['’]ensemble (de la|du|des|de l['’])\s*/i, "")
        .replace(/^(proposition|projet) de loi(\s+organique)?\s*/i, "")
-       .replace(/\s*\((première|deuxième|nouvelle) lecture\)\s*$/i, "")
-       .replace(/^(relati(f|ve)s? (à|au|aux)|visant à|portant|autorisant|pour|tendant à)\s*/i, "");
+       .replace(/\s*\((première|deuxième|troisième|nouvelle|lecture définitive)[^)]*\)\s*\.?\s*$/i, "")
+       .replace(/\.\s*$/, "")
+       .replace(/^(relati(f|ve)s? (aux|au|à l['’]|à la|à)|visant à|portant|autorisant|pour|tendant à)\s*/i, "");
   return (t.charAt(0).toUpperCase() + t.slice(1)) || (v.title || "Scrutin");
 }
 

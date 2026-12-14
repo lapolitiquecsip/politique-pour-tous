@@ -19,6 +19,8 @@ import MentionIA from "@/components/shared/MentionIA";
 import ProgrammeCandidat, { type SourceProgramme } from "@/components/presidentielles/ProgrammeCandidat";
 import { mediaBanni } from "@/lib/medias-bannis";
 import { ouvrirEssaiPremium } from "@/lib/essai-premium";
+import CampAssemblee from "@/components/presidentielles/CampAssemblee";
+import { PontAssemblee, OffreCampagne } from "@/components/presidentielles/PontsPresidentielle";
 
 type Candidate = {
   id: string;
@@ -406,6 +408,9 @@ function CandidateModal({ candidate, onClose, voisins = null, onOuvrir }: { cand
             </section>
           )}
           </div>{" "}
+
+          {/* Des promesses aux actes (14/12/2026) : ce que vote le groupe de son parti à l'Assemblée. */}
+          <CampAssemblee parti={candidate.party} nomCandidat={candidate.full_name} />{" "}
 
           {/* ACTUALITÉ — débats de primaire éventuels, puis le fil presse et vidéos. */}
           <div id="fiche-actu" className="mt-8">
@@ -950,9 +955,11 @@ function CandidatesContent() {
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {filtered.map(c => {
+            {filtered.map((c, i) => {
               const s = sideOf(c);
-              return (
+              // Après la 6e carte (14/12/2026) : le pont vers l'Assemblée, dans le fil de la liste.
+              const pont = i === 5 && !search && filtered.length > 8 ? <PontAssemblee key="pont-assemblee" /> : null;
+              return [(
                 // Cartes immobiles : le flottement perpétuel (une animation JavaScript
                 // infinie par carte, des dizaines à la fois) alourdissait toute la page.
                 // Reste un léger soulèvement au survol, en CSS, qui ne coûte rien au repos.
@@ -988,10 +995,11 @@ function CandidatesContent() {
                     <span className={`inline-flex items-center gap-1 rounded-full bg-gradient-to-r ${s.from} ${s.to} px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-white shadow-md transition-transform group-hover:translate-x-0.5 md:mt-3`}>Voir la fiche →</span>
                   </div>{" "}
                 </button>
-              );
+              ), pont];
             })}
           </div>
         )}
+        {!loading && <OffreCampagne />}
       </div>
       </>
       )}

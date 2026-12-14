@@ -14,9 +14,11 @@ name: Journal officiel du jour (DILA)
 # Voir scripts/update-jorf.ts
 
 on:
-  schedule:
-    - cron: '45 1 * * *'    # 03h45 Paris — après la livraison du petit matin
-    - cron: '30 22 * * *'   # 00h30 Paris — après la livraison du soir
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # lanceur: '45 1 * * *'    # 03h45 Paris — après la livraison du petit matin
+  # lanceur: '30 22 * * *'   # 00h30 Paris — après la livraison du soir
   workflow_dispatch:
     inputs:
       days:

@@ -6,8 +6,10 @@ name: Update Ukraine Aid (Kiel)
 # Voir scripts/update-ukraine-aid.py
 
 on:
-  schedule:
-    - cron: '0 6 * * 1'   # tous les lundis à 06:00 UTC (l'Institut publie ~mensuellement)
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # lanceur: '0 6 * * 1'   # tous les lundis à 06:00 UTC (l'Institut publie ~mensuellement)
   workflow_dispatch:
 
 permissions:

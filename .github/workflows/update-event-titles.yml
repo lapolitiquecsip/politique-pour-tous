@@ -17,10 +17,12 @@ name: Agenda — titres courts
 # Voir scripts/update-event-titles.ts
 
 on:
-  schedule:
-    - cron: '20 5 * * *'     # 07h20 Paris — après l'ingestion nocturne
-    - cron: '20 11 * * *'    # 13h20 Paris — les ajouts de la matinée
-    - cron: '20 16 * * *'    # 18h20 Paris — l'agenda du lendemain
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # lanceur: '20 5 * * *'     # 07h20 Paris — après l'ingestion nocturne
+  # lanceur: '20 11 * * *'    # 13h20 Paris — les ajouts de la matinée
+  # lanceur: '20 16 * * *'    # 18h20 Paris — l'agenda du lendemain
   workflow_dispatch:
     inputs:
       days:

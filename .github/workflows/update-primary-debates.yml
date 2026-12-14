@@ -9,9 +9,11 @@ name: Débats des primaires
 # Voir scripts/update-primary-debates.ts
 
 on:
-  schedule:
-    - cron: '0 7 * * *'     # 09h00 Paris
-    - cron: '0 21 * * *'    # 23h00 Paris — après les débats en soirée
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # lanceur: '0 7 * * *'     # 09h00 Paris
+  # lanceur: '0 21 * * *'    # 23h00 Paris — après les débats en soirée
   workflow_dispatch:
 
 concurrency:

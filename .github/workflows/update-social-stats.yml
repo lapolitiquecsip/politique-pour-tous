@@ -7,10 +7,12 @@ name: Veille réseaux sociaux des candidats
 # Voir scripts/update-social-stats.ts
 
 on:
-  schedule:
-    # 04:40 UTC ≈ 06:40 Paris. Une heure fixe est importante : les tendances comparent
-    # des relevés espacés d'exactement 24 h.
-    - cron: '40 4 * * *'
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # 04:40 UTC ≈ 06:40 Paris. Une heure fixe est importante : les tendances comparent
+  # des relevés espacés d'exactement 24 h.
+  # lanceur: '40 4 * * *'
   # Un changement du relevé ou de ses comptes se vérifie tout de suite, sans attendre le lendemain.
   push:
     branches: [main]

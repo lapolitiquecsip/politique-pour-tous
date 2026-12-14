@@ -14,8 +14,10 @@ name: Fiches pratiques service-public (DILA)
 # Voir scripts/update-fiches-pratiques.ts
 
 on:
-  schedule:
-    - cron: '20 3 * * *'   # 05h20 Paris
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # lanceur: '20 3 * * *'   # 05h20 Paris
   workflow_dispatch:
 
 concurrency:

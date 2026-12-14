@@ -7,16 +7,18 @@ name: Suivi des commissions parlementaires
 # Voir scripts/update-commissions.ts
 
 on:
-  schedule:
-    # QUATRE passages par jour, groupés APRÈS 07h00 UTC : c'est l'heure où le quota
-    # gratuit Gemini (500 requêtes par modèle et par jour) se remet à zéro. Les anciens
-    # créneaux, calés sur les heures creuses DeepSeek (04h40, 18h, 22h), tombaient sur
-    # un quota déjà vidé par les autres tâches : des réunions restaient des semaines
-    # sans analyse (« Analyse en cours de génération »).
-    - cron: '30 7 * * *'    # 09h30 Paris
-    - cron: '0 10 * * *'    # 12h00 Paris
-    - cron: '0 13 * * *'    # 15h00 Paris
-    - cron: '0 16 * * *'    # 18h00 Paris
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # QUATRE passages par jour, groupés APRÈS 07h00 UTC : c'est l'heure où le quota
+  # gratuit Gemini (500 requêtes par modèle et par jour) se remet à zéro. Les anciens
+  # créneaux, calés sur les heures creuses DeepSeek (04h40, 18h, 22h), tombaient sur
+  # un quota déjà vidé par les autres tâches : des réunions restaient des semaines
+  # sans analyse (« Analyse en cours de génération »).
+  # lanceur: '30 7 * * *'    # 09h30 Paris
+  # lanceur: '0 10 * * *'    # 12h00 Paris
+  # lanceur: '0 13 * * *'    # 15h00 Paris
+  # lanceur: '0 16 * * *'    # 18h00 Paris
   workflow_dispatch:
     inputs:
       weeks:

@@ -5,9 +5,11 @@ name: Update Borrowing Rates
 # Voir scripts/update-borrowing-rates.js
 
 on:
-  schedule:
-    # Tous les jours à 06:10 UTC (matin en Europe ; intègre la clôture US de la veille).
-    - cron: '10 6 * * *'
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # Tous les jours à 06:10 UTC (matin en Europe ; intègre la clôture US de la veille).
+  # lanceur: '10 6 * * *'
   workflow_dispatch: # déclenchement manuel depuis l'UI GitHub
 
 jobs:

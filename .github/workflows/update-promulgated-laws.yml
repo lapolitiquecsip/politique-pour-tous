@@ -1,9 +1,11 @@
 name: Update Promulgated Laws
 
 on:
-  schedule:
-    # Run everyday at 04:00 AM UTC
-    - cron: '0 4 * * *'
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # Run everyday at 04:00 AM UTC
+  # lanceur: '0 4 * * *'
   workflow_dispatch: # Allows manual trigger from GitHub UI
 
 jobs:

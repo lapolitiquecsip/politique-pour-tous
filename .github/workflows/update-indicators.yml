@@ -9,9 +9,11 @@ name: Indicateurs officiels (INSEE)
 # Voir scripts/update-indicators.ts
 
 on:
-  schedule:
-    - cron: '15 7 * * *'    # 09h15 Paris — l'INSEE publie en général à 8h45
-    - cron: '15 15 * * *'   # 17h15 Paris — filet de sécurité
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # lanceur: '15 7 * * *'    # 09h15 Paris — l'INSEE publie en général à 8h45
+  # lanceur: '15 15 * * *'   # 17h15 Paris — filet de sécurité
   workflow_dispatch:
 
 concurrency:

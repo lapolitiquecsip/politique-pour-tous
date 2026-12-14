@@ -16,9 +16,11 @@ name: Renouvellement du Sénat (série 2)
 # n'écrit rien tant qu'elle n'a pas bougé.
 
 on:
-  schedule:
-    - cron: '20 4 * * *'          # 06h20 Paris — marche courante
-    # (passages toutes les 2 h retirés après la prise de fonctions du 1er octobre 2026)
+  # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
+  # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
+  # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
+  # lanceur: '20 4 * * *'          # 06h20 Paris — marche courante
+  # (passages toutes les 2 h retirés après la prise de fonctions du 1er octobre 2026)
   workflow_dispatch:
     inputs:
       dry_run:

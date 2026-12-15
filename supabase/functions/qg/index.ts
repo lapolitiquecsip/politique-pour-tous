@@ -259,8 +259,13 @@ const jourParis = () => new Date().toLocaleDateString("en-CA", { timeZone: "Euro
 async function passage(s: SupabaseClient) {
   // 1. Les demandes en attente, les urgentes d'abord ; cinq au plus par minute.
   // Demandes expirées encore « à valider » : closes (elles ne feraient plus rien), notées dans l'activité.
+  // « À modifier » aussi, et une demande sans date d'expiration se ferme au bout de 7 jours :
+  // le 15/12/2026, des choix de portrait du 25/11 et une relecture expirée le 10/12 (restée
+  // « à modifier ») gonflaient encore la liste des décisions en attente.
   const { data: expirees } = await s.from("qg_demandes").update({ statut: "annulee", resultat: { expiree: true } })
-    .eq("statut", "a_valider").lt("expire_le", new Date().toISOString()).select("id, titre, societe, equipe, agent");
+    .in("statut", ["a_valider", "a_modifier"])
+    .or(`expire_le.lt.${new Date().toISOString()},and(expire_le.is.null,cree_le.lt.${new Date(Date.now() - 7 * 864e5).toISOString()})`)
+    .select("id, titre, societe, equipe, agent");
   for (const d of expirees ?? []) await activite(s, { societe: d.societe, equipe: d.equipe, agent: d.agent, genre: "info", demande: d.id, message: `Expirée sans décision : ${d.titre}` });
   const { data: attente } = await s.from("qg_demandes").select("*")
     .eq("statut", "a_valider").is("whatsapp_envoye_le", null)

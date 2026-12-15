@@ -15,7 +15,7 @@ on:
   # créneaux, calés sur les heures creuses DeepSeek (04h40, 18h, 22h), tombaient sur
   # un quota déjà vidé par les autres tâches : des réunions restaient des semaines
   # sans analyse (« Analyse en cours de génération »).
-  # lanceur: '30 7 * * *'    # 09h30 Paris
+  # lanceur: '30 8 * * *'    # 09h30 Paris (8 h UTC : le quota Gemini gratuit repart à minuit Pacifique = 8 h UTC l'hiver)
   # lanceur: '0 10 * * *'    # 12h00 Paris
   # lanceur: '0 13 * * *'    # 15h00 Paris
   # lanceur: '0 16 * * *'    # 18h00 Paris

@@ -137,7 +137,8 @@ export default function HomeHero() {
           transition={{ duration: 0.8, delay: 0.3 }}
           className="mb-6 max-w-xl text-center text-base leading-relaxed text-slate-700 dark:text-slate-300 max-[359px]:mb-4 max-[359px]:text-[15px] md:mb-8 md:text-lg"
         >
-          Les votes de vos élus, les lois et le travail du Parlement, expliqués simplement à partir des sources officielles.
+          {/* 15/12/2026 (audit conversion) : la promesse dit ce que le visiteur peut SUIVRE, pas seulement lire. */}
+          Suivez vos élus, les nouvelles lois et la présidentielle 2027, expliqués simplement à partir des sources officielles.
         </motion.p>{" "}
 
         {/* Le moment « c'est MON élu » dès le premier écran : un code postal, et le député apparaît. */}
@@ -145,6 +146,24 @@ export default function HomeHero() {
           <VotreDepute source="accueil" />
         </div>
 
+        {/* 15/12/2026 (audit conversion) : un objectif principal au premier écran, le brief gratuit du samedi.
+            Le code postal tapé plus haut est repris par /mon-brief (même mémoire du navigateur). */}
+        {tierAffiche === "free" ? (
+          <div className="mb-6 -mt-2 flex w-full max-w-xl md:mb-8 flex-col items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-center dark:border-blue-900/60 dark:bg-blue-950/30">
+            <p className="text-[15px] font-bold leading-snug text-foreground dark:text-white">
+              Chaque samedi, l&apos;essentiel de la semaine politique qui vous concerne, dans votre boîte mail.
+            </p>
+            <Link href="/mon-brief/" onClick={() => void mesurerAction("brief_cta:accueil_hero")}
+              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-[15px] font-bold text-white shadow-md transition hover:shadow-lg active:scale-[0.98]">
+              Recevoir mon brief gratuit <ArrowRight size={17} />
+            </Link>
+            <p className="text-[12px] leading-snug text-muted-foreground">Gratuit · sans carte bancaire · désinscription en un clic</p>
+          </div>
+        ) : (
+          <p className="mb-6 -mt-2 text-center text-[13px] leading-snug text-muted-foreground md:text-sm">
+            Vos alertes et vos décryptages vous attendent dans <Link href="/premium" className="font-semibold text-foreground underline decoration-amber-500 decoration-2 underline-offset-4 dark:text-white">votre espace</Link>.
+          </p>
+        )}
         {/* Par où commencer : quatre actions explicites, faciles à toucher. */}
         <nav aria-label="Par où commencer" className="w-full">
           <p className="mb-2.5 text-center text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Par où commencer ?</p>{" "}
@@ -178,14 +197,6 @@ export default function HomeHero() {
           </ul>
         </nav>{" "}
 
-        {/* Ce qui est gratuit, dès le premier écran : la couronne flottante n'expliquait rien. */}
-        <p className="mt-4 text-center text-[13px] leading-snug text-muted-foreground md:text-sm">
-          L&apos;essentiel est gratuit, sans inscription.{" "}
-          <Link href="/premium" className="font-semibold text-foreground underline decoration-amber-500 decoration-2 underline-offset-4 hover:text-amber-700 dark:text-white dark:hover:text-amber-300">
-            Premium
-          </Link>{" "}
-          ajoute les décryptages détaillés et les alertes.
-        </p>
       </div>
     </div>
   );

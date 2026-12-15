@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Loader2, MapPin, Mail, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { INTEREST_DOMAINS } from "@/lib/data/interestDomains";
+import { demanderBienvenue } from "@/lib/bienvenue";
 import { mesurerAction } from "@/lib/mesure";
 
 /**
@@ -75,12 +76,15 @@ export default function MonBriefPage() {
         try {
           const r = await appliquer(id, attente);
           localStorage.removeItem(CLE_BRIEF);
-          void mesurerAction("brief_active");
+          void mesurerAction("brief_active"); void demanderBienvenue(true);
           setFini({ ...r, depute: attente.depute });
         } catch { setErreur("L'enregistrement n'a pas abouti. Réessayez."); setEtape(3); }
         setCharge(false);
         return;
       }
+      // Arrivée depuis une fiche de loi (« ?sujet=sante ») : le sujet est déjà coché.
+      const sujet = new URLSearchParams(window.location.search).get("sujet");
+      if (sujet && INTEREST_DOMAINS.some(d => d.code === sujet)) setSujets(s => (s.includes(sujet) ? s : [...s, sujet]));
       try { const s = localStorage.getItem(CLE_CP); if (s && /^\d{5}$/.test(s)) void chercher(s); } catch { /* rien */ }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -115,7 +119,7 @@ export default function MonBriefPage() {
     setErreur("");
     if (userId) {
       setCharge(true); setEtape(4);
-      try { const r = await appliquer(userId, choix); void mesurerAction("brief_active"); setFini({ ...r, depute }); }
+      try { const r = await appliquer(userId, choix); void mesurerAction("brief_active"); void demanderBienvenue(true); setFini({ ...r, depute }); }
       catch { setErreur("L'enregistrement n'a pas abouti. Réessayez."); setEtape(3); }
       setCharge(false);
       return;

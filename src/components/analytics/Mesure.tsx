@@ -7,6 +7,7 @@ import { usePremium } from "@/lib/hooks/usePremium";
 import {
   mesurerVue, mesurerAction, capterParrainage, capterVia, accepterParrainage, rattacherParrainSiBesoin, definirNiveau,
 } from "@/lib/mesure";
+import { demanderBienvenue } from "@/lib/bienvenue";
 
 /**
  * Posé une fois dans le gabarit : compte les pages vues, repère les actions qui
@@ -33,6 +34,8 @@ export default function Mesure() {
     capterVia();
     mesurerVue(chemin);
     if (chemin.startsWith("/success")) mesurerAction("paiement_reussi", chemin);
+    // À chaque page (et non au seul chargement) : quitter /mon-brief sans le finir doit aussi la déclencher.
+    void demanderBienvenue();
   }, [chemin]);
 
   useEffect(() => {
@@ -45,7 +48,7 @@ export default function Mesure() {
     void rattacherParrainSiBesoin();
     verserAccord();
     const { data } = supabase.auth.onAuthStateChange((evenement) => {
-      if (evenement === "SIGNED_IN") { void rattacherParrainSiBesoin(); verserAccord(); }
+      if (evenement === "SIGNED_IN") { void rattacherParrainSiBesoin(); verserAccord(); void demanderBienvenue(); }
     });
 
     // Les clics qui disent l'intérêt pour les offres, repérés à un seul endroit.

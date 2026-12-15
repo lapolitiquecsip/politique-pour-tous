@@ -86,3 +86,26 @@ export function OffreCampagne() {
     </section>
   );
 }
+
+/**
+ * « Ne manquez rien de la présidentielle » (15/12/2026) : l'entrée gratuite, après la 12e carte.
+ * Promesse vraie : le brief du samedi donne le dernier sondage et l'essentiel de la semaine
+ * (recap-hebdo, version « gratuit »). Caché aux abonnés.
+ */
+export function BriefPresidentielle() {
+  const { isPremium } = usePremium();
+  if (isPremium) return null;
+  return (
+    <div className="col-span-full my-2 flex flex-col gap-4 rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-5 shadow-sm dark:border-indigo-500/25 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 md:flex-row md:items-center md:p-6">
+      <div className="flex-1">
+        <p className="text-[11px] font-black uppercase tracking-[0.2em] text-indigo-600 dark:text-indigo-300">Gratuit · chaque samedi</p>
+        <h2 className="mt-1 text-[22px] font-black leading-tight text-foreground md:text-[26px]">Ne manquez rien de la présidentielle 2027</h2>
+        <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">Le dernier sondage, l&apos;essentiel de la semaine politique et les votes de votre député : un e-mail le samedi matin.</p>
+      </div>
+      <Link href="/mon-brief/" onClick={() => void mesurerAction("brief_cta:presidentielle")}
+        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-3.5 text-[15px] font-bold text-white shadow-md transition active:scale-[0.98]">
+        Recevoir mon brief <ArrowRight size={17} />
+      </Link>
+    </div>
+  );
+}

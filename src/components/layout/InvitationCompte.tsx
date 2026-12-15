@@ -33,8 +33,9 @@ import { useEssaiPremium } from "@/components/premium/useEssaiPremium";
  *
  * Les quatre atouts sont VRAIS pour un compte gratuit (vérifié dans le code le 03/12) : le vote
  * citoyen sur une loi demande seulement d'être connecté (DetailedLawDossier), le parrainage est ouvert
- * à tout compte, l'essai Premium est de 7 jours sans prélèvement (CGV). Suivre ses élus et enregistrer
- * des lois sont réservés au Premium (FollowButton, SaveLawButton) : ne pas les promettre ici.
+ * à tout compte, l'essai Premium est de 7 jours sans prélèvement (CGV). Depuis le 15/12 : le brief
+ * gratuit du samedi (/mon-brief, recap-hebdo version « gratuit ») et UN élu suivi. Les alertes à chaque
+ * vote, plusieurs élus et l'enregistrement des lois restent Premium : ne pas les promettre ici.
  */
 const DELAI_MS = 2_500;          // après la 3e page, le temps de la lire un peu
 const PAGES_MINI = 3;
@@ -44,7 +45,7 @@ const CLE_REFUS = "lpcs.invitation-fermee";
 const CLE_PAGES = "lpcs.pages-vues";
 const CLE_MOTEUR = "lpcs.arrivee-moteur";
 const SILENCE_JOURS = 3;
-const PAGES_EXCLUES = /^\/(login|auth|premium|success|cancel|admin|retour|desabonnement|mentions-legales|cgu|cgv|confidentialite|dashboard|parrainage)/;
+const PAGES_EXCLUES = /^\/(login|auth|premium|success|cancel|admin|retour|desabonnement|mentions-legales|cgu|cgv|confidentialite|dashboard|parrainage|mon-brief)/;
 const MOTEURS = /(^|\.)(google|bing|duckduckgo|qwant|ecosia|yahoo|yandex|startpage|lilo|search\.brave)\./i;
 // Repris de la page des offres (PARRAINAGE dans app/premium/page.tsx).
 const PARRAINAGE = { taux: 0.2, dureeMois: 12 };
@@ -52,7 +53,7 @@ const PARRAINAGE = { taux: 0.2, dureeMois: 12 };
 const ATOUTS: { Icone: LucideIcon; titre: string; texte: string; teinte: string }[] = [
   { Icone: Vote, titre: "Votre position sur chaque loi", texte: "Pour, contre ou abstention : votez sur les textes examinés au Parlement.",
     teinte: "from-sky-400/25 to-indigo-500/15 text-sky-200 ring-sky-300/25" },
-  { Icone: LayoutDashboard, titre: "Votre espace citoyen", texte: "Vos votes gardés au même endroit, sur ordinateur comme sur téléphone.",
+  { Icone: LayoutDashboard, titre: "Votre brief du samedi", texte: "L'essentiel de la semaine, les votes de votre député, votre territoire : un e-mail, gratuit.",
     teinte: "from-indigo-400/25 to-fuchsia-500/15 text-indigo-200 ring-indigo-300/25" },
   { Icone: Sparkles, titre: "7 jours de Premium à l'essai", texte: "Analyse détaillée des lois, élus suivis, alertes : rien n'est prélevé pendant l'essai.",
     teinte: "from-amber-300/25 to-yellow-500/10 text-amber-200 ring-amber-300/25" },
@@ -214,7 +215,7 @@ export default function InvitationCompte() {
                   Votre espace <span className="bg-gradient-to-b from-sky-100 via-sky-300 to-indigo-400 bg-clip-text text-transparent">citoyen.</span>
                 </h2>
                 <p id="invitation-texte" className="mx-auto mt-2.5 max-w-md text-[13.5px] leading-relaxed text-slate-300 sm:mt-3 sm:text-[14px]">
-                  Créez votre compte pour donner votre avis sur les lois, garder vos votes et aller plus loin quand vous le voulez.
+                  Votre brief politique chaque samedi, votre avis sur les lois, et Premium à l'essai quand vous le voulez.
                 </p>
               </div>
 
@@ -238,7 +239,7 @@ export default function InvitationCompte() {
               <div className="mt-5 border-t border-white/[0.08] pt-4 sm:mt-6 sm:pt-5">
                {/* Un seul fournisseur : à côté du bouton principal ; deux (Google et Apple) : sur une ligne en dessous. */}
                <div className={`flex flex-col items-stretch gap-2.5 ${sociaux.length === 1 ? "sm:flex-row-reverse" : ""}`}>
-                <Link href={`/login/?inscription=1&suite=${suite}`} onClick={() => { mesurerAction("invitation_compte_clic"); fermer(); }}
+                <Link href="/mon-brief/" onClick={() => { mesurerAction("invitation_compte_clic"); fermer(); }}
                   className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-6 py-3.5 font-staatliches text-[1.35rem] uppercase leading-none tracking-wide text-white shadow-[0_12px_32px_-10px_rgba(56,189,248,0.7)] outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0f1f] whitespace-nowrap sm:flex-[1.35] sm:px-5 sm:text-[1.25rem]">
                   {/* reflet qui traverse le bouton de temps en temps */}
                   <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 w-16 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent"

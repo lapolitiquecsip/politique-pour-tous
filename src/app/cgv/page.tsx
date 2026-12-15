@@ -53,6 +53,13 @@ export default function CGV() {
               <p><strong>Essai gratuit du Premium :</strong> l&apos;abonnement Premium commence par 7 jours d&apos;essai gratuit, une seule fois
                 par abonné. Une carte bancaire est demandée à la souscription, mais rien n&apos;est prélevé pendant l&apos;essai ; le premier paiement a
                 lieu à la fin des 7 jours, sauf résiliation avant cette date, auquel cas aucune somme n&apos;est due.</p>{" "}
+              <p><strong>Essai gratuit du Pro (offre promotionnelle) :</strong> par un lien d&apos;invitation dédié et jusqu&apos;au 31 mars 2027,
+                l&apos;offre Pro peut être essayée 14 jours gratuitement, une seule fois par adresse e-mail, <strong>sans carte bancaire</strong>.
+                À la fin des 14 jours, faute de moyen de paiement enregistré, l&apos;essai prend fin de lui-même et l&apos;accès Pro est retiré :
+                aucune somme n&apos;est jamais prélevée. L&apos;abonné qui souhaite continuer souscrit l&apos;offre Pro aux conditions ci-dessus.</p>{" "}
+              <p><strong>Compte gratuit :</strong> la création d&apos;un compte est gratuite. Elle donne accès, à la demande expresse de
+                l&apos;utilisateur (case à cocher), à un brief politique hebdomadaire par e-mail, et au suivi d&apos;un élu ; la désinscription
+                du brief se fait en un clic depuis chaque e-mail.</p>{" "}
               <p>Hors essai gratuit, le paiement est prélevé à la souscription, puis à chaque échéance. Le contrat est confirmé par un e-mail récapitulant l&apos;offre,
                 son prix, ses conditions de renouvellement, de résiliation et de rétractation. Un reçu est envoyé par e-mail à chaque paiement ; une
                 facture vous est adressée sur simple demande.</p>

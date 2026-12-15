@@ -18,6 +18,10 @@ import { useRouter } from "next/navigation";
 import { codeParrain, mesurerAction } from "@/lib/mesure";
 import { BoutonFournisseur, useFournisseurs } from "@/components/auth/ConnexionSociale";
 
+function briefEnAttente(): { brief?: unknown } {
+  try { const b = JSON.parse(localStorage.getItem("lpcs.brief-en-attente") || "null"); return b ? { brief: b } : {}; } catch { return {}; }
+}
+
 export default function LoginPage() {
   // « ?inscription=1 » (invitation à créer un compte) : le formulaire s'ouvre en mode inscription.
   // Lu après le premier rendu : la page est pré-générée, sans connaître l'adresse.
@@ -112,7 +116,8 @@ export default function LoginPage() {
             emailRedirectTo: retour(),
             // Le code de parrainage voyage avec le compte : le lien de confirmation
             // s'ouvre souvent dans un autre navigateur, qui ne l'a pas mémorisé.
-            ...(codeParrain() ? { data: { parrain: codeParrain() } } : {}),
+            // Les choix de « Mon brief » aussi : ils s'appliquent même si le lien s'ouvre ailleurs.
+            data: { ...(codeParrain() ? { parrain: codeParrain() } : {}), ...briefEnAttente() },
           },
         });
         if (signUpError) throw signUpError;

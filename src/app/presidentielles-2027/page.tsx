@@ -20,7 +20,7 @@ import ProgrammeCandidat, { type SourceProgramme } from "@/components/presidenti
 import { mediaBanni } from "@/lib/medias-bannis";
 import { ouvrirEssaiPremium } from "@/lib/essai-premium";
 import CampAssemblee from "@/components/presidentielles/CampAssemblee";
-import { PontAssemblee, OffreCampagne } from "@/components/presidentielles/PontsPresidentielle";
+import { PontAssemblee, OffreCampagne, BriefPresidentielle } from "@/components/presidentielles/PontsPresidentielle";
 
 type Candidate = {
   id: string;
@@ -958,7 +958,8 @@ function CandidatesContent() {
             {filtered.map((c, i) => {
               const s = sideOf(c);
               // Après la 6e carte (14/12/2026) : le pont vers l'Assemblée, dans le fil de la liste.
-              const pont = i === 5 && !search && filtered.length > 8 ? <PontAssemblee key="pont-assemblee" /> : null;
+              const pont = i === 5 && !search && filtered.length > 8 ? <PontAssemblee key="pont-assemblee" />
+                : i === 11 && !search && filtered.length > 14 ? <BriefPresidentielle key="brief-presidentielle" /> : null;
               return [(
                 // Cartes immobiles : le flottement perpétuel (une animation JavaScript
                 // infinie par carte, des dizaines à la fois) alourdissait toute la page.

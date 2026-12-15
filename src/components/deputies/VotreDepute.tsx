@@ -191,6 +191,13 @@ export default function VotreDepute({ dossierId, titre, source }: { dossierId?: 
                   </div>
                 )}
                 {!isPremium && (
+                  <Link href="/mon-brief/" onClick={() => void mesurerAction(`brief_cta:${source}`)}
+                    className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-left text-[12.5px] font-bold text-indigo-950 transition hover:bg-indigo-100 dark:border-indigo-400/30 dark:bg-indigo-400/10 dark:text-indigo-100">
+                    <span>Ses votes chaque samedi dans votre brief</span>
+                    <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10.5px] font-black uppercase tracking-wide text-white">Gratuit</span>
+                  </Link>
+                )}
+                {!isPremium && (
                   <button type="button" onClick={() => ouvrir(`alerte_depute:${source}`)}
                     className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 text-left text-[12.5px] font-bold text-amber-950 transition hover:bg-amber-100 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
                     <span className="flex items-center gap-2"><Bell size={14} /> Être alerté à chacun de ses votes</span>

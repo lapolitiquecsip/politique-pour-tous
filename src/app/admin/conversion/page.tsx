@@ -65,7 +65,7 @@ export default function ConversionPage() {
       </header>{" "}
       {erreur && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{erreur}</p>}
       {!d && !erreur && <div className="flex min-h-[40vh] items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-slate-400" /></div>}
-      {total && (
+      {d && total && (
         <>
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="mb-4 text-lg font-black text-slate-900">L&apos;entonnoir</h2>{" "}
@@ -123,7 +123,7 @@ export default function ConversionPage() {
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {[["crees", "Comptes créés"], ["brief", "Brief activé"], ["bienvenue", "E-mail de bienvenue reçu"], ["payants", "Premium ou Pro (essai compris)"]].map(([c, t]) => (
                   <div key={c} className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-3xl font-black text-slate-900">{Number(d.comptes[c] || 0)}</p>
+                    <p className="text-3xl font-black text-slate-900">{Number(d.comptes?.[c] || 0)}</p>
                     <p className="text-xs font-semibold text-slate-500">{t}</p>
                   </div>
                 ))}

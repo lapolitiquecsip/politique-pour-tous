@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 const PERIODES: [number, string][] = [[7, "7 j"], [30, "30 j"], [90, "90 j"], [395, "Tout"]];
 
 type Ligne = Record<string, number | string>;
+type Entonnoir = { internes: number; total: Ligne; sources: Ligne[]; appareils: Ligne[]; comptes: Record<string, number> | null };
 const ETAPES: [string, string, string][] = [
   ["arrive", "Arrivés sur le site", "au moins une page vue"],
   ["interesse", "Ont commencé à personnaliser", "code postal tapé, clic « brief » ou « suivre »"],
@@ -33,7 +34,7 @@ const pct = (a: number, b: number) => (b > 0 ? `${((100 * a) / b).toLocaleString
 
 export default function ConversionPage() {
   const [jours, setJours] = useState(30);
-  const [d, setD] = useState<any | null>(null);
+  const [d, setD] = useState<Entonnoir | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
   const charger = useCallback(async () => {
@@ -103,7 +104,7 @@ export default function ConversionPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(d[cle] as Ligne[]).map(l => (
+                  {(d[cle as "sources" | "appareils"]).map(l => (
                     <tr key={String(l[col])} className="border-b border-slate-100">
                       <td className="py-2 pr-3 font-bold text-slate-900">{String(l[col])}</td>
                       {ETAPES.map(([c]) => <td key={c} className="px-2 py-2 text-right tabular-nums">{Number(l[c] || 0) || <span className="text-slate-300">0</span>}</td>)}

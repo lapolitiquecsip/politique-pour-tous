@@ -19,6 +19,7 @@ import MentionIA from "@/components/shared/MentionIA";
 import ProgrammeCandidat, { type SourceProgramme } from "@/components/presidentielles/ProgrammeCandidat";
 import { mediaBanni } from "@/lib/medias-bannis";
 import { ouvrirEssaiPremium } from "@/lib/essai-premium";
+import { mesurerAction } from "@/lib/mesure";
 import CampAssemblee from "@/components/presidentielles/CampAssemblee";
 import { PontAssemblee, OffreCampagne, BriefPresidentielle } from "@/components/presidentielles/PontsPresidentielle";
 
@@ -323,6 +324,13 @@ function CandidateModal({ candidate, onClose, voisins = null, onOuvrir }: { cand
                 <Bell size={15} className={following ? "fill-slate-900" : ""} />{" "}
                 {following ? "Suivi ✓" : isPremium ? "Suivre ce candidat" : "Suivre (Premium)"}
               </button>
+              {/* 15/12/2026 (audit conversion §6A) : l'alternative gratuite, la même pour tous les candidats. */}
+              {!isPremium && (
+                <Link href="/mon-brief/?via=candidat" onClick={() => void mesurerAction("brief_cta:candidat")}
+                  className="mt-2 block text-[12.5px] font-bold text-white/85 underline decoration-white/40 underline-offset-4 hover:text-white">
+                  Gratuit : la présidentielle chaque samedi dans votre brief
+                </Link>
+              )}
             </div>
           </div>
         </div>{" "}

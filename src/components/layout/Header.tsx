@@ -165,11 +165,12 @@ export default function Header() {
                 React, revenait à attendre que Supabase ait restauré la session :
                 un abonné lisait « Se connecter » une seconde à chaque page. */}
             <div className="auth-connecte items-center gap-3">
-                {/* Parrainage, ouvert à tous les membres. Bouton plein et placé AVANT le
+                {/* 15/12/2026 (audit conversion §13) : en contour, plus en bulle pleine ; il ne concurrence plus les offres.
+                    Parrainage, ouvert à tous les membres. Bouton plein et placé AVANT le
                     tableau de bord : en contour pâle et en bout de ligne, il passait
                     inaperçu, et une adresse e-mail un peu longue le poussait hors de l'écran. */}
                 <Link href="/parrainage" title="Parrainage : partagez le site et suivez vos invitations"
-                  className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-teal-400 to-emerald-600 px-2.5 text-white shadow-md shadow-teal-500/30 ring-2 ring-white/60 transition hover:brightness-110 dark:ring-white/10 2xl:px-3.5">
+                  className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-teal-300/70 px-2.5 text-teal-700 transition hover:bg-teal-50 dark:border-teal-700/60 dark:text-teal-300 dark:hover:bg-teal-950/40 2xl:px-3.5">
                   <Gift size={17} strokeWidth={2.4} />{" "}
                   <span className="hidden text-[11px] font-black uppercase tracking-wider 2xl:inline">Parrainer</span>
                 </Link>{" "}
@@ -214,11 +215,7 @@ export default function Header() {
 
           {/* Mobile : loupe + menu */}
           <div className="xl:hidden flex items-center gap-3">
-            {/* Le parrainage à portée de pouce, sans ouvrir le menu (membres connectés). */}
-            <Link href="/parrainage" aria-label="Parrainage"
-              className="auth-connecte h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-emerald-600 text-white shadow-md shadow-teal-500/30">
-              <Gift size={18} strokeWidth={2.4} />
-            </Link>{" "}
+            {/* 15/12/2026 (audit conversion §13) : le raccourci parrainage quitte la barre mobile ; il reste dans le menu. */}
             {/* Zones tactiles de 44 px : l'icône seule (22 px) se manquait au doigt. */}
             <button className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground active:bg-muted" onClick={() => setSearchOpen(true)} aria-label="Rechercher">
               <Search size={22} />

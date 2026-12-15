@@ -947,6 +947,7 @@ function CandidatesContent() {
         {!loading && (
           <p className="mb-3 text-[13px] font-bold text-muted-foreground">
             {filtered.length} candidat{filtered.length > 1 ? "s" : ""}{side !== "Tous" ? ` · ${SIDES[side]?.label}` : ""}{search ? ` · « ${search} »` : ""}
+            <span className="font-medium"> · classés par popularité (moyenne des sondages, puis présence dans la presse)</span>
             {(side !== "Tous" || search) && (
               <button type="button" onClick={() => { setSide("Tous"); setSearch(""); }} className="ml-2 font-black text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">Tout afficher</button>
             )}

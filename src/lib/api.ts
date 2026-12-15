@@ -1969,14 +1969,29 @@ export const api = {
     };
   },
 
+  // 15/12/2026 : classés par popularité, têtes d'affiche en premier. D'abord la moyenne au
+  // 1er tour des sondages des 60 derniers jours (au moins 5 sondages, pour qu'un nom testé
+  // une ou deux fois ne passe pas devant), puis le nombre d'articles de la veille presse
+  // sur 30 jours, puis l'ordre alphabétique. Calcul en base : RPC popularite_candidats.
   getCandidates: async () => {
-    const { data, error } = await supabase
-      .from('presidential_candidates')
-      .select('*')
-      .eq('status', 'declared')
-      .order('full_name');
+    const [{ data, error }, { data: pop }] = await Promise.all([
+      supabase.from('presidential_candidates').select('*').eq('status', 'declared').order('full_name'),
+      supabase.rpc('popularite_candidats'),
+    ]);
     if (error) { console.error(error); return []; }
-    return data || [];
+    const score = new Map<string, { sondage: number | null; presse: number }>();
+    for (const p of (pop || []) as { slug: string; sondage: number | null; nb_sondages: number; presse: number }[])
+      score.set(p.slug, { sondage: p.nb_sondages >= 5 ? Number(p.sondage) : null, presse: p.presse || 0 });
+    const vide = { sondage: null, presse: 0 };
+    return (data || []).sort((a: any, b: any) => {
+      const x = score.get(a.slug) ?? vide, y = score.get(b.slug) ?? vide;
+      if (x.sondage !== null || y.sondage !== null) {
+        if (x.sondage === null) return 1;
+        if (y.sondage === null) return -1;
+        if (y.sondage !== x.sondage) return y.sondage - x.sondage;
+      }
+      return y.presse - x.presse;   // à égalité, l'ordre alphabétique de la requête est gardé
+    });
   },
 
   // Députés d'un département (par nom de département) — pour le fil conducteur local ↔ élus.

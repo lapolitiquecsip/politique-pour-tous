@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import CourbeMulti, { type Serie } from "./CourbeMulti";
 import { EnTete, Methode, CsvPro } from "./VerrouPro";
 import { telechargerCsv } from "@/lib/csv";
+import { cadragePortrait } from "@/lib/wikimedia";
 import {
   parSondage, serie, moyenne, couleur, idDe, marge, pct, periode, dateCourte, t, vignette, court, silenceSondages,
   type Sondage, type SondageAgrege,
@@ -24,7 +25,7 @@ function Evolution({ v }: { v: number | null }) {
 function Portrait({ photo, nom, couleur: col, taille = 36 }: { photo?: string | null; nom: string; couleur: string; taille?: number }) {
   return photo
     // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={vignette(photo, taille * 2)!} alt="" loading="lazy" style={{ width: taille, height: taille, boxShadow: `0 0 0 2px ${col}` }} className="shrink-0 rounded-full object-cover object-top" />
+    ? <img src={vignette(photo, taille * 2)!} alt="" loading="lazy" style={{ width: taille, height: taille, boxShadow: `0 0 0 2px ${col}`, objectPosition: cadragePortrait(photo) }} className="shrink-0 rounded-full object-cover object-top" />
     : <span style={{ width: taille, height: taille, background: col }} className="flex shrink-0 items-center justify-center rounded-full text-xs font-black text-white">{nom.split(" ").pop()?.charAt(0)}</span>;
 }
 

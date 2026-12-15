@@ -63,3 +63,22 @@ function md5(texte: string): string {
   }
   return [a0, b0, c0, d0].map(v => Array.from({ length: 4 }, (_, k) => ((v >>> (k * 8)) & 255).toString(16).padStart(2, "0")).join("")).join("");
 }
+
+/**
+ * Cadrage de quelques portraits très serrés (le visage remplit la photo) : centrée dans un rond
+ * ou une carte, la photo perd le haut de la tête (14/12/2026, demande d'Hippolyte : Retailleau,
+ * Le Pen). Clé = nom du fichier Commons : si la photo change, le cadrage ne s'applique plus.
+ * Valeur = `object-position` CSS (10 % = on remonte vers le haut, sans couper le menton).
+ */
+const CADRAGES: Record<string, string> = {
+  "Bruno_Retailleau_-_Ministre_de_l'Intérieur_français_(cropped).jpg": "50% 10%",
+  "Marine_Le_Pen_2025_(cropped).jpg": "50% 10%",
+};
+
+export function cadragePortrait(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  let u = url;
+  try { u = decodeURIComponent(url); } catch { /* adresse non décodable : telle quelle */ }
+  const nom = u.split(/[?#]/)[0].split("/").pop()?.replace(/^\d+px-/, "").replace(/ /g, "_");
+  return nom ? CADRAGES[nom] : undefined;
+}

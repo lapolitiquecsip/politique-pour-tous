@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import { telechargerCsv, type Cellule } from "@/lib/csv";
 import { usePremium } from "@/lib/hooks/usePremium";
 import { EnTete, ZonePro } from "./dynamiques/VerrouPro";
-import { vignetteWikimedia } from "@/lib/wikimedia";
+import { vignetteWikimedia, cadragePortrait } from "@/lib/wikimedia";
 import {
   computeMetrics, sumMetric, compact, signed, bilanPublications, tauxEngagement, courbeConstante, courbeDatee,
   interactions, PLATFORM_META, SOURCES,
@@ -409,7 +409,7 @@ export default function CandidateSocialTracker({ candidates }: { candidates: Can
                     <div key={r.candidate.id} className="flex flex-col items-center text-center">
                       {r.candidate.photo_url
                         // eslint-disable-next-line @next/next/no-img-element
-                        ? <img src={vignetteWikimedia(r.candidate.photo_url, 120)!} alt="" className={`rounded-full object-cover ring-4 ${place === 1 ? "h-20 w-20 ring-amber-400" : "h-14 w-14 ring-slate-300 dark:ring-slate-600"}`} />
+                        ? <img src={vignetteWikimedia(r.candidate.photo_url, 120)!} alt="" style={{ objectPosition: cadragePortrait(r.candidate.photo_url) }} className={`rounded-full object-cover ring-4 ${place === 1 ? "h-20 w-20 ring-amber-400" : "h-14 w-14 ring-slate-300 dark:ring-slate-600"}`} />
                         : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-muted font-black">{r.candidate.full_name.charAt(0)}</span>}{" "}
                       <span className="mt-2 line-clamp-1 text-[13px] font-black text-foreground">{r.candidate.full_name.split(" ").slice(-1)[0]}</span>{" "}
                       <span className="text-[13px] font-black tabular-nums text-emerald-700 dark:text-emerald-400"><Masked isPro={isPro}>{signed(r.gain)}</Masked></span>{" "}
@@ -508,7 +508,7 @@ export default function CandidateSocialTracker({ candidates }: { candidates: Can
                       )}
                     </span>{" "}
                     {r.candidate.photo_url
-                      ? <img src={vignetteWikimedia(r.candidate.photo_url, 44)!} loading="lazy" decoding="async" alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+                      ? <img src={vignetteWikimedia(r.candidate.photo_url, 44)!} style={{ objectPosition: cadragePortrait(r.candidate.photo_url) }} loading="lazy" decoding="async" alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
                       : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-black text-muted-foreground dark:bg-slate-500/10">{r.candidate.full_name.charAt(0)}</span>}{" "}
                     <span className="min-w-0 flex-1 basis-40">
                       <span className="block truncate text-sm font-black text-foreground">{r.candidate.full_name}</span>{" "}

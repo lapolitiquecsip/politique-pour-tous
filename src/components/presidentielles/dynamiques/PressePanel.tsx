@@ -7,6 +7,7 @@ import CourbeMulti, { type Serie } from "./CourbeMulti";
 import { EnTete, ZonePro, Methode, CsvPro } from "./VerrouPro";
 import { telechargerCsv } from "@/lib/csv";
 import { couleur, court, vignette, evolution } from "@/lib/dynamiques";
+import { cadragePortrait } from "@/lib/wikimedia";
 
 type Candidat = { slug: string; full_name: string; photo_url: string | null; party: string | null };
 type Donnees = Awaited<ReturnType<typeof api.getVeillePresse>>;
@@ -110,7 +111,7 @@ export default function PressePanel({ candidats }: { candidats: Candidat[] }) {
               <div className="mt-2 flex items-center gap-3">
                 {parSlug.get(premier.slug)?.photo_url && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={vignette(parSlug.get(premier.slug)!.photo_url, 120)!} alt="" className="h-11 w-11 rounded-full object-cover object-top" style={{ boxShadow: `0 0 0 2px ${couleur(premier.slug)}` }} />
+                  <img src={vignette(parSlug.get(premier.slug)!.photo_url, 120)!} alt="" className="h-11 w-11 rounded-full object-cover object-top" style={{ boxShadow: `0 0 0 2px ${couleur(premier.slug)}`, objectPosition: cadragePortrait(parSlug.get(premier.slug)!.photo_url) }} />
                 )}{" "}
                 <p className="font-staatliches text-3xl uppercase leading-none text-foreground">{court(nom(premier.slug))}</p>
               </div>{" "}

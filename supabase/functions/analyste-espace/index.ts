@@ -21,11 +21,33 @@ const aLAge = (serie: any[], age: number) => {
   for (const p of serie ?? []) if (p.vues != null && Math.abs(p.age_h - age) <= Math.max(0.6, age * 0.35) && (!m || Math.abs(p.age_h - age) < Math.abs(m.age_h - age))) m = p;
   return m ? Number(m.vues) : null;
 };
+/** Abonnés gagnés sur exactement N jours : le relevé de départ doit dater de N jours (marge : 1/7 de la durée, 6 h à 48 h).
+ *  Pas de relevé assez ancien = null (jamais un écart sur une durée plus courte présenté comme « 7 j »). Règle du 16/12/2026. */
+const gainSur = (pts: any[], jours: number): number | null => {
+  const ok = pts.filter((p: any) => p.abonnes != null);
+  const der = ok[ok.length - 1];
+  if (!der) return null;
+  const t = Date.now() - jours * 864e5, marge = Math.min(48, Math.max(6, jours * 24 / 7)) * 3600e3;
+  const p = [...ok].reverse().find((x: any) => Date.parse(x.releve_le) <= t);
+  return p && t - Date.parse(p.releve_le) <= marge ? Number(der.abonnes) - Number(p.abonnes) : null;
+};
+/** Écart depuis le tout premier relevé, avec sa date : ce qu'on affiche honnêtement tant qu'il n'y a pas N jours d'historique. */
+const gainDepuisDebut = (pts: any[]) => {
+  const ok = pts.filter((p: any) => p.abonnes != null);
+  return ok.length >= 2 ? { gain: Number(ok[ok.length - 1].abonnes) - Number(ok[0].abonnes), depuis: ok[0].releve_le } : null;
+};
+/** Concurrents (un relevé par jour) : gain sur 7 jours seulement si un relevé date de J-7 ou J-8. */
+const gain7jJours = (r: any[]): number | null => {
+  if (r.length < 2) return null;
+  const j7 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), j8 = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+  const p = [...r].reverse().find((x: any) => String(x.jour) <= j7);
+  return p && String(p.jour) >= j8 ? Number(r[r.length - 1].abonnes) - Number(p.abonnes) : null;
+};
 /** Abonnés gagnés entre deux instants, lus sur les relevés (même règle que analyste.ts : null si trop espacés). */
 const abonnesEntre = (points: any[], debut: number, fin: number, marge = 12 * 3600e3): number | null => {
   const ok = points.filter(p => p.abonnes != null);
   const a = [...ok].reverse().find(p => Date.parse(p.releve_le) <= debut && debut - Date.parse(p.releve_le) <= marge)
-    ?? ok.find(p => Date.parse(p.releve_le) > debut && Date.parse(p.releve_le) - debut <= marge / 2 && Date.parse(p.releve_le) < fin);
+    ?? ok.find(p => Date.parse(p.releve_le) > debut && Date.parse(p.releve_le) - debut <= Math.min(marge / 2, 3 * 3600e3) && Date.parse(p.releve_le) < fin);
   if (a && Date.parse(a.releve_le) > debut) debut = Date.parse(a.releve_le);
   const b = [...ok].reverse().find(p => Date.parse(p.releve_le) <= fin);
   if (!a || !b || debut - Date.parse(a.releve_le) > marge || fin - Date.parse(b.releve_le) > marge || Date.parse(b.releve_le) <= Date.parse(a.releve_le)) return null;
@@ -65,10 +87,10 @@ Deno.serve(async (req) => {
     const ps = (points ?? []).filter((p: any) => p.plateforme === plat);
     if (!ps.length) continue;
     const der: any = ps[ps.length - 1];
-    const gagne = (jours: number) => { const t = Date.now() - jours * 864e5; const p: any = [...ps].reverse().find((x: any) => Date.parse(x.releve_le) <= t); return p && der.abonnes != null && p.abonnes != null ? der.abonnes - p.abonnes : null; };
+    const gagne = (jours: number) => gainSur(ps as any[], jours);
     const parJour = new Map<string, number>();
     for (const p of ps as any[]) if (p.abonnes != null) parJour.set(String(p.releve_le).slice(0, 10), p.abonnes);
-    compte[plat] = { abonnes: der.abonnes, likes: der.likes, videos: der.videos, releve_le: der.releve_le, gagnes_24h: gagne(1), gagnes_7j: gagne(7), gagnes_30j: gagne(30), courbe: [...parJour].map(([jour, abonnes]) => ({ jour, abonnes })) };
+    compte[plat] = { abonnes: der.abonnes, likes: der.likes, videos: der.videos, releve_le: der.releve_le, gagnes_24h: gagne(1), gagnes_7j: gagne(7), gagnes_30j: gagne(30), gagnes_depuis: gagne(7) == null ? gainDepuisDebut(ps as any[]) : null, courbe: [...parJour].map(([jour, abonnes]) => ({ jour, abonnes })) };
   }
 
   // Nos posts, chacun avec son verdict (analyse complète si elle existe, sinon la note de départ).
@@ -141,7 +163,7 @@ Deno.serve(async (req) => {
     const top = ps.filter((x: any) => x.dernier?.vues != null).sort((a: any, b: any) => b.dernier.vues - a.dernier.vues)[0];
     return {
       plateforme: c.plateforme, pseudo: c.pseudo, nom: c.nom, url: c.url, abonnes: c.abonnes, modele: /^\s*mod[eè]le/i.test(String(c.notes ?? "")),
-      gagnes_7j: r.length >= 2 ? Number(r[r.length - 1].abonnes) - Number(r[0].abonnes) : null,
+      gagnes_7j: gain7jJours(r),
       posts_7j: ps.length, vues_mediane_7j: mediane(ps.map((x: any) => x.dernier?.vues ?? null)),
       meilleur: top ? { url: top.url, vues: top.dernier.vues, titre: String(top.legende ?? "").split("\n")[0].slice(0, 100) } : null,
     };

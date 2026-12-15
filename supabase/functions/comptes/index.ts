@@ -43,6 +43,29 @@ function ficheValide(champs: Record<string, unknown>) {
   return o;
 }
 
+/** Abonnés gagnés sur exactement N jours : le relevé de départ doit dater de N jours (marge : 1/7 de la durée, 6 h à 48 h).
+ *  Pas de relevé assez ancien = null (jamais un écart sur une durée plus courte présenté comme « 7 j »). Règle du 16/12/2026. */
+const gainSur = (pts: any[], jours: number): number | null => {
+  const ok = pts.filter((p: any) => p.abonnes != null);
+  const der = ok[ok.length - 1];
+  if (!der) return null;
+  const t = Date.now() - jours * 864e5, marge = Math.min(48, Math.max(6, jours * 24 / 7)) * 3600e3;
+  const p = [...ok].reverse().find((x: any) => Date.parse(x.releve_le) <= t);
+  return p && t - Date.parse(p.releve_le) <= marge ? Number(der.abonnes) - Number(p.abonnes) : null;
+};
+/** Écart depuis le tout premier relevé, avec sa date : ce qu'on affiche honnêtement tant qu'il n'y a pas N jours d'historique. */
+const gainDepuisDebut = (pts: any[]) => {
+  const ok = pts.filter((p: any) => p.abonnes != null);
+  return ok.length >= 2 ? { gain: Number(ok[ok.length - 1].abonnes) - Number(ok[0].abonnes), depuis: ok[0].releve_le } : null;
+};
+/** Concurrents (un relevé par jour) : gain sur 7 jours seulement si un relevé date de J-7 ou J-8. */
+const gain7jJours = (r: any[]): number | null => {
+  if (r.length < 2) return null;
+  const j7 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), j8 = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+  const p = [...r].reverse().find((x: any) => String(x.jour) <= j7);
+  return p && String(p.jour) >= j8 ? Number(r[r.length - 1].abonnes) - Number(p.abonnes) : null;
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const cleService = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -76,12 +99,11 @@ Deno.serve(async (req) => {
         const du_jour = contenus.find((c: any) => c.jour === auj && c.etape !== "abandonne") ?? null;
         // Chiffres : dernier relevé par plateforme, et l'écart sur 7 jours.
         const stats = Object.values((st.data ?? []).filter((s: any) => s.projet === f.slug).reduce((acc: any, s: any) => {
-          const a = acc[s.plateforme] ??= { plateforme: s.plateforme, pseudo: s.pseudo, premier7: null, dernier: null };
-          if (!a.premier7 && Date.parse(s.releve_le) >= Date.now() - 7.5 * 864e5) a.premier7 = s;
-          a.dernier = s; return acc;
+          const a = acc[s.plateforme] ??= { plateforme: s.plateforme, pseudo: s.pseudo, points: [], dernier: null };
+          a.points.push(s); a.dernier = s; return acc;
         }, {})).map((a: any) => ({
           plateforme: a.plateforme, pseudo: a.pseudo, abonnes: a.dernier?.abonnes ?? null, likes: a.dernier?.likes ?? null, videos: a.dernier?.videos ?? null,
-          abonnes_7j: a.premier7 && a.dernier && a.premier7 !== a.dernier ? (a.dernier.abonnes ?? 0) - (a.premier7.abonnes ?? 0) : null, releve_le: a.dernier?.releve_le,
+          abonnes_7j: gainSur(a.points, 7), abonnes_depuis: gainSur(a.points, 7) == null ? gainDepuisDebut(a.points) : null, releve_le: a.dernier?.releve_le,
         }));
         const note = (no.data ?? []).find((n: any) => n.projet === f.slug && Array.isArray(n.recommandations) && n.recommandations.length);
         const reco = note ? { titre: note.titre, verdict: note.verdict, le: note.cree_le, quoi: note.recommandations[0]?.quoi, action: note.recommandations[0]?.action, preuve: note.recommandations[0]?.preuve } : null;

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { refusSiHorsEquipe } from "../_shared/equipe.ts";
 
 /**
  * Santé du système dans DAEDALUS (15/12/2026) : tout ce qui tourne, où que ce soit, en vert ou en rouge.
@@ -12,7 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
  * Déploiement : supabase functions deploy sante --no-verify-jwt
  */
 const env = (k: string) => Deno.env.get(k) ?? "";
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "content-type" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type" };
 const H = 3600e3;
 const NOMS: Record<string, string> = {
   serveur: "Serveur (VPS)", pgcron: "Supabase (pg_cron)", github: "GitHub Actions", cycle: "Agents de cycle",
@@ -21,6 +22,8 @@ const NOMS: Record<string, string> = {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const refus = await refusSiHorsEquipe(req, CORS);
+  if (refus) return refus;
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
   const s = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
   const { data, error } = await s.from("qg_agents")

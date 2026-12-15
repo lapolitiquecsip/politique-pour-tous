@@ -17,7 +17,7 @@ import { confirmerCommande } from "../_shared/confirmation.ts";
  *   - un lien de connexion envoyé à l'adresse, si le visiteur n'est pas connecté.
  * Un seul essai par adresse et par code.
  *
- * POST { code: "pro14", email: string, userId?: string } → { ok, connecte, email_masque } | { erreur }
+ * POST { code: "pro14", email: string } (+ jeton de session si connecté) → { ok, connecte, email_masque } | { erreur }
  * Déploiement : supabase functions deploy essai-pro --no-verify-jwt --use-api
  */
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") as string, {
@@ -59,13 +59,22 @@ async function trouverPrixPro(): Promise<{ id: string; montant: number }> {
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
-    const { code, userId, email: brut } = await req.json().catch(() => ({}));
+    const { code, email: brut } = await req.json().catch(() => ({}));
     const essai = ESSAIS[String(code ?? "")];
     if (!essai) return json({ erreur: "code d'essai inconnu" }, 400);
     if (new Date() > new Date(`${essai.jusqu}T23:59:59+01:00`)) return json({ erreur: "cette offre d'essai est terminée" }, 410);
-    const email = String(brut ?? "").trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return json({ erreur: "adresse e-mail invalide" }, 400);
     const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+    // Sécurité (15/12/2026) : le compte vient du jeton de session VÉRIFIÉ, jamais d'un identifiant envoyé dans la
+    // requête (sinon n'importe qui passait n'importe quel compte en Pro). Connecté : l'essai suit l'adresse du compte.
+    const jetonSession = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: session } = jetonSession ? await supabase.auth.getUser(jetonSession) : { data: { user: null } };
+    const utilisateur = session?.user ?? null;
+    const email = String(utilisateur?.email ?? brut ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return json({ erreur: "adresse e-mail invalide" }, 400);
+    if (utilisateur) {
+      const { data: profil } = await supabase.from("profiles").select("subscription_tier").eq("id", utilisateur.id).maybeSingle();
+      if (profil?.subscription_tier === "pro") return json({ erreur: "deja_pro" }, 409);
+    }
 
     // 1) Le client Stripe de cette adresse (créé s'il n'existe pas), et un seul essai par adresse.
     const clients = await stripe.customers.list({ email, limit: 10 });
@@ -88,7 +97,7 @@ serve(async (req) => {
     });
 
     // 3) Le compte et l'accès Pro (comme après un paiement : le webhook ne voit pas ce parcours).
-    const reference = typeof userId === "string" && /^[0-9a-f-]{36}$/i.test(userId) ? userId : null;
+    const reference = utilisateur?.id ?? null;
     const compte = reference ? { id: reference } : await compteDeLAcheteur(supabase, email, sub.id);
     const { error } = await supabase.from("profiles")
       .update({ is_premium: true, subscription_tier: "pro", niveau_offert: false, stripe_customer_id: client.id })

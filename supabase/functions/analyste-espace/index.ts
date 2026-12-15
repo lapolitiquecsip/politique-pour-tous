@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { refusSiHorsEquipe } from "../_shared/equipe.ts";
 
 /**
  * L'Analyste dans DAEDALUS (14/12/2026, demande d'Hippolyte : « je ne dois pas voir plein de données : seulement le
@@ -12,7 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
  * Déploiement : supabase functions deploy analyste-espace --no-verify-jwt
  */
 const env = (k: string) => Deno.env.get(k) ?? "";
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "content-type" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type" };
 const PLATEFORME_TIKTOK: Record<string, string> = { lpcs: "tiktok", chinois: "tiktok_chinois" };
 
 const aLAge = (serie: any[], age: number) => {
@@ -24,6 +25,8 @@ const mediane = (v: (number | null)[]) => { const t = v.filter((x): x is number 
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const refus = await refusSiHorsEquipe(req, CORS);
+  if (refus) return refus;
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
   const projet = new URL(req.url).searchParams.get("projet") ?? "lpcs";
   if (!PLATEFORME_TIKTOK[projet]) return json({ erreur: "projet inconnu" }, 400);

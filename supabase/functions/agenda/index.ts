@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { refusSiHorsEquipe } from "../_shared/equipe.ts";
 
 /**
  * Agenda marketing de LPCS, en lecture (09/12/2026) — pour la page « Marketing » de l'app interne DAEDALUS
@@ -16,7 +17,7 @@ const objet = (v: unknown): Record<string, unknown> => {
   if (typeof v === "string") { try { const o = JSON.parse(v); return o && typeof o === "object" ? o : { note: v }; } catch { return { note: v }; } }
   return {};
 };
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "content-type" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type" };
 
 /** Un de nos posts, tel que DAEDALUS l'affiche : où, quand, combien, et le retour d'Iris. */
 function post(x: any) {
@@ -36,6 +37,8 @@ function post(x: any) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  const refus = await refusSiHorsEquipe(req, CORS);
+  if (refus) return refus;
   const s = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
   const debut = new Date(Date.now() - 7 * 864e5).toISOString();
   const [{ data: strat }, { data: lignes }, { data: jetons }, { data: nos }, { data: tt }] = await Promise.all([

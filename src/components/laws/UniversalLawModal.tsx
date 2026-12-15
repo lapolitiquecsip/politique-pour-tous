@@ -350,7 +350,10 @@ export default function UniversalLawModal({ law, isOpen, onClose, onNext, onPrev
                                   <div className="prose dark:prose-invert prose-invert max-w-none">
                                     <div className="text-amber-50/90 leading-relaxed text-lg whitespace-pre-wrap font-medium">
                                       {(() => {
-                                        let formatted = law.content.replace(
+                                        // Sécurité : le texte vient de la base (sources + IA) ; on l'échappe avant
+                                        // d'y ajouter nos propres balises, sinon un texte piégé exécuterait du code.
+                                        const sur = String(law.content).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+                                        let formatted = sur.replace(
                                           /(\d+(?:[.,]\d+)?%?|\d+\s?€)/g, 
                                           '<span class="bg-amber-400/30 text-amber-200 px-1 rounded font-black border-b-2 border-amber-400/50">$1</span>'
                                         );

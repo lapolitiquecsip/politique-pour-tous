@@ -88,6 +88,10 @@ export default function RootLayout({
       */}
       {/* Dans <head> : un <script> enfant direct de <html> est du HTML invalide (erreur d'hydratation). */}
       <head>
+        {/* Sécurité (15/12/2026) : GitHub Pages n'envoie aucun en-tête de sécurité ; cette politique minimale
+            interdit plugins et détournement de <base>, et force le HTTPS des ressources, sans gêner Stripe, YouTube, cartes. */}
+        <meta httpEquiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; upgrade-insecure-requests" />
+        <meta name="referrer" content="strict-origin-when-cross-origin" />
         {/* Connexion à la base ouverte pendant le chargement du JavaScript (DNS + TLS, ~0,5 s
             sur mobile) : les premières requêtes de la page partent sur une liaison prête. */}
         {process.env.NEXT_PUBLIC_SUPABASE_URL && <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" />}

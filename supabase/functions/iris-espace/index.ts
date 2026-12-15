@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { refusSiHorsEquipe } from "../_shared/equipe.ts";
 
 /**
  * Iris dans l'app interne DAEDALUS (09/12/2026, demande d'Hippolyte : « Iris doit être branchée sur cet espace de
@@ -10,7 +11,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
  * Rien de secret (pas de jeton, pas de transcription intégrale). Déploiement : supabase functions deploy iris-espace --no-verify-jwt
  */
 const env = (k: string) => Deno.env.get(k) ?? "";
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "content-type" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type" };
 const sansGras = (t: unknown) => String(t ?? "").replace(/\*/g, "");
 
 /* ── EN DIRECT (09/12 : « c'est pas en temps réel ! ») ──
@@ -107,6 +108,8 @@ async function enDirect(s: any, abonnesMatin: any) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  const refus = await refusSiHorsEquipe(req, CORS);
+  if (refus) return refus;
   const s = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
   const depuis7 = new Date(Date.now() - 7 * 864e5).toISOString();
   const [bilans, strat, sel, pep, hyp, fmt, rap] = await Promise.all([

@@ -27,7 +27,7 @@ const lireOauth = (): { suite: string; nom: string; fournisseur: string } | null
   if (typeof window === "undefined") return null;
   try {
     const o = JSON.parse(sessionStorage.getItem(CLE_OAUTH) || "null");
-    return o && Date.now() - Number(o.depuis) < 15 * 60e3 ? { suite: /^\/(?!\/)/.test(o.suite) ? o.suite : "/", fournisseur: o.fournisseur === "apple" ? "apple" : "google", nom: o.fournisseur === "apple" ? "Apple" : "Google" } : null;
+    return o && Date.now() - Number(o.depuis) < 15 * 60e3 ? { suite: /^\/(?![\/\\])/.test(o.suite) ? o.suite : "/", fournisseur: o.fournisseur === "apple" ? "apple" : "google", nom: o.fournisseur === "apple" ? "Apple" : "Google" } : null;
   } catch { return null; }
 };
 

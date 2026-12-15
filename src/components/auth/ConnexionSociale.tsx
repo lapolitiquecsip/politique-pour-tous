@@ -49,7 +49,7 @@ export function useFournisseurs(): Fournisseur[] {
 /** Part chez le fournisseur ; `suite` = la page interne où revenir ensuite. Renvoie un message d'erreur, ou null. */
 export async function continuerAvec(fournisseur: Fournisseur, suite: string, source: string): Promise<string | null> {
   mesurerAction(`${fournisseur}_${source}`);
-  try { sessionStorage.setItem(CLE_OAUTH, JSON.stringify({ suite: /^\/(?!\/)/.test(suite) ? suite : "/", fournisseur, depuis: Date.now() })); } catch { /* rien */ }
+  try { sessionStorage.setItem(CLE_OAUTH, JSON.stringify({ suite: /^\/(?![\/\\])/.test(suite) ? suite : "/", fournisseur, depuis: Date.now() })); } catch { /* rien */ }
   const { error } = await supabase.auth.signInWithOAuth({
     provider: fournisseur,
     options: {

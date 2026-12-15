@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { refusSiHorsEquipe } from "../_shared/equipe.ts";
 
 /**
  * La carte des agents pour l'app interne DAEDALUS (14/12/2026, demande d'Hippolyte : « un schéma très ergonomique qui
@@ -13,7 +14,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
  * Déploiement : supabase functions deploy carte-agents --no-verify-jwt
  */
 const env = (k: string) => Deno.env.get(k) ?? "";
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "content-type" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type" };
 
 const SENIORS = ["co-ceo", "codex:leon", "claude:mecanicien", "gemini:vigie", "claude:redacteur", "codex:iris", "claude:rose"];
 
@@ -31,6 +32,8 @@ function responsable(a: any): string {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  const refus = await refusSiHorsEquipe(req, CORS);
+  if (refus) return refus;
   const s = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
   const [{ data: etat }, { data: registre }] = await Promise.all([
     s.from("qg_etat").select("valeur, maj_le").eq("cle", "carte_agents").maybeSingle(),

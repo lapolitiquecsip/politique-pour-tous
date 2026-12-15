@@ -419,7 +419,8 @@ function PageOffre() {
           </motion.h1>{" "}
           <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }}
             className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-white/75 md:text-xl">
-            Chaque loi expliquée mesure par mesure, une alerte à chaque vote de vos élus, votre commune et ses budgets décryptés. Sans le bruit.
+            {/* 15/12/2026 (audit conversion §8) : la promesse dit ce que l'on REÇOIT, pas la liste de ce qu'il y a. */}
+            Ne cherchez plus l&apos;actualité politique : recevez celle qui vous concerne. Vos élus, vos sujets, votre territoire, expliqués.
           </motion.p>{" "}
           {/* Les deux formules d'un coup d'œil, chacune mène à sa colonne du comparatif. */}
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }}
@@ -454,11 +455,44 @@ function PageOffre() {
           </button>{" "}
           <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] font-bold text-white/55">
             <ShieldCheck size={14} /> Sans engagement · résiliable à tout moment · paiement sécurisé Stripe
-          </p>{" "}
-          <button type="button" onClick={() => aller("parrainage")}
-            className="mx-auto mt-4 flex min-h-[40px] items-center gap-2 rounded-full border border-teal-300/40 bg-teal-400/10 px-4 text-[13px] font-bold text-teal-200 transition hover:bg-teal-400/20">
-            <Gift size={15} /> Parrainez : votre abonnement peut devenir gratuit
-          </button>
+          </p>
+        </div>
+      </section>{" "}
+
+      {/* ══════ CE QUE PREMIUM CHANGE : trois bénéfices, chacun avec sa démonstration (audit §8) ══════ */}
+      <section className="px-4 pt-10 md:pt-16">
+        <div className="mx-auto max-w-5xl">
+          <h2 className="text-center font-staatliches text-3xl uppercase tracking-tight text-foreground md:text-5xl">Ce que Premium change</h2>{" "}
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {([
+              { Icone: BellRing, titre: "Ne manquez aucun vote important", texte: "Une alerte par e-mail dès qu'un texte, un vote ou une décision touche vos sujets ou vos élus. Le jour même, pas le samedi.", demo: "Voir un exemple d'alertes", ouvrir: () => { void mesurerAction("offres_demo_alertes"); setNotifOpen(true); } },
+              { Icone: FileText, titre: "Comprenez chaque nouvelle loi", texte: "L'analyse détaillée de chaque texte : ce qui change, pour qui, à partir de quand, et qui a voté quoi.", demo: "Voir une analyse de loi", ouvrir: () => { void mesurerAction("offres_demo_loi"); setLawOpen(true); } },
+              { Icone: Target, titre: "Une veille qui vous ressemble", texte: "Autant d'élus suivis que vous voulez (le compte gratuit en suit un), vos sujets, votre commune et ses budgets.", demo: "Comparer avec le gratuit", ouvrir: () => aller("tableau") },
+            ] as const).map(({ Icone, titre, texte, demo, ouvrir }) => (
+              <div key={titre} className="flex flex-col rounded-3xl border border-border bg-card p-5 shadow-sm">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400 text-slate-950"><Icone size={21} /></span>{" "}
+                <h3 className="mt-3 text-[17px] font-black leading-snug text-foreground">{titre}</h3>{" "}
+                <p className="mt-1.5 flex-1 text-[14px] leading-relaxed text-muted-foreground">{texte}</p>{" "}
+                <button type="button" onClick={ouvrir} className="mt-3 inline-flex items-center gap-1 self-start text-[13.5px] font-black text-amber-800 underline-offset-2 hover:underline dark:text-amber-300">{demo} <ArrowRight size={14} /></button>
+              </div>
+            ))}
+          </div>{" "}
+
+          {/* L'essai, dit simplement : ce qui se passe et quand (audit §8, position 6). */}
+          <div className="mx-auto mt-8 max-w-3xl rounded-3xl border border-amber-300/70 bg-amber-50/70 p-5 dark:border-amber-500/30 dark:bg-amber-950/20 md:p-6">
+            <h3 className="text-[17px] font-black text-foreground">Comment se passe l&apos;essai</h3>{" "}
+            <ol className="mt-3 grid gap-3 text-[14px] leading-snug text-slate-700 dark:text-slate-300 md:grid-cols-3">
+              <li><strong className="block text-foreground">Aujourd&apos;hui : 0 €</strong>Vous indiquez une carte, rien n&apos;est prélevé pendant 7 jours.</li>
+              <li><strong className="block text-foreground">Pendant 7 jours</strong>Tout Premium : alertes, analyses, élus illimités.</li>
+              <li><strong className="block text-foreground">Ensuite : {fmtPrice(PLANS.elite.monthly)} / mois</strong>Sauf si vous résiliez avant, en un clic depuis votre compte. Sans engagement.</li>
+            </ol>
+            {SALES_OPEN && !estPremium && (
+              <button type="button" onClick={() => { void mesurerAction("offres_essai_explique"); choisir("elite"); }}
+                className="mt-4 inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 px-5 text-[15px] font-black text-slate-950 shadow-md transition hover:brightness-110">
+                Commencer mes 7 jours gratuits <ArrowRight size={17} />
+              </button>
+            )}
+          </div>
         </div>
       </section>{" "}
 
@@ -574,6 +608,39 @@ function PageOffre() {
         </div>
       </section>{" "}
 
+      {/* ══════ QUESTIONS ══════ */}
+      <section className="px-4 pt-14 md:pt-20">
+        <div className="mx-auto max-w-2xl">
+          <h2 className="text-center font-staatliches text-3xl uppercase tracking-tight text-foreground md:text-5xl">Vos questions</h2>{" "}
+          <div className="mt-5 divide-y divide-border rounded-3xl border border-border bg-card">
+            {FAQ.map((f, i) => {
+              const ouvert = question === i;
+              return (
+                <div key={f.q}>
+                  <button type="button" onClick={() => setQuestion(ouvert ? null : i)} aria-expanded={ouvert}
+                    className="flex min-h-[56px] w-full items-center justify-between gap-3 px-5 py-3 text-left">
+                    <span className="text-[15px] font-bold text-foreground">{f.q}</span>{" "}
+                    <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition-transform ${ouvert ? "rotate-180" : ""}`} />
+                  </button>{" "}
+                  <AnimatePresence initial={false}>
+                    {ouvert && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                        <p className="px-5 pb-4 text-[14px] leading-relaxed text-muted-foreground">{f.r}</p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>{" "}
+          <button type="button" onClick={() => aller("tableau")}
+            className="mx-auto mt-6 flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-5 text-[14px] font-black text-amber-800 underline-offset-2 hover:underline dark:text-amber-300">
+            Revoir le comparatif <ArrowRight size={16} className="-rotate-90" />
+          </button>
+        </div>
+      </section>{" "}
+
+      {/* 15/12/2026 (audit §13) : le parrainage passe après les questions ; il ne concurrence plus l'essai. */}
       {/* ══════ PARRAINAGE : l'abonnement qui se rembourse ══════ */}
       {/* Le calcul se fait sous les yeux du lecteur : cinq filleuls Premium couvrent exactement un
           Premium (5 × 3,99 € × 20 %). Un curseur, pas un formulaire : aucun effort à fournir. */}
@@ -630,38 +697,6 @@ function PageOffre() {
               Même avec un compte gratuit. Versé sur votre compte bancaire après {PARRAINAGE.validationJours} jours (délai de rétractation), dès {PARRAINAGE.seuil} € cumulés.
             </p>
           </div>
-        </div>
-      </section>{" "}
-
-      {/* ══════ QUESTIONS ══════ */}
-      <section className="px-4 pt-14 md:pt-20">
-        <div className="mx-auto max-w-2xl">
-          <h2 className="text-center font-staatliches text-3xl uppercase tracking-tight text-foreground md:text-5xl">Vos questions</h2>{" "}
-          <div className="mt-5 divide-y divide-border rounded-3xl border border-border bg-card">
-            {FAQ.map((f, i) => {
-              const ouvert = question === i;
-              return (
-                <div key={f.q}>
-                  <button type="button" onClick={() => setQuestion(ouvert ? null : i)} aria-expanded={ouvert}
-                    className="flex min-h-[56px] w-full items-center justify-between gap-3 px-5 py-3 text-left">
-                    <span className="text-[15px] font-bold text-foreground">{f.q}</span>{" "}
-                    <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition-transform ${ouvert ? "rotate-180" : ""}`} />
-                  </button>{" "}
-                  <AnimatePresence initial={false}>
-                    {ouvert && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                        <p className="px-5 pb-4 text-[14px] leading-relaxed text-muted-foreground">{f.r}</p>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-          </div>{" "}
-          <button type="button" onClick={() => aller("tableau")}
-            className="mx-auto mt-6 flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-5 text-[14px] font-black text-amber-800 underline-offset-2 hover:underline dark:text-amber-300">
-            Revoir le comparatif <ArrowRight size={16} className="-rotate-90" />
-          </button>
         </div>
       </section>{" "}
 

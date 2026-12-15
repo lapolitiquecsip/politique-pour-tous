@@ -21,6 +21,23 @@ const aLAge = (serie: any[], age: number) => {
   for (const p of serie ?? []) if (p.vues != null && Math.abs(p.age_h - age) <= Math.max(0.6, age * 0.35) && (!m || Math.abs(p.age_h - age) < Math.abs(m.age_h - age))) m = p;
   return m ? Number(m.vues) : null;
 };
+/** Abonnés gagnés entre deux instants, lus sur les relevés (même règle que analyste.ts : null si trop espacés). */
+const abonnesEntre = (points: any[], debut: number, fin: number, marge = 12 * 3600e3): number | null => {
+  const ok = points.filter(p => p.abonnes != null);
+  const a = [...ok].reverse().find(p => Date.parse(p.releve_le) <= debut && debut - Date.parse(p.releve_le) <= marge)
+    ?? ok.find(p => Date.parse(p.releve_le) > debut && Date.parse(p.releve_le) - debut <= marge / 2 && Date.parse(p.releve_le) < fin);
+  if (a && Date.parse(a.releve_le) > debut) debut = Date.parse(a.releve_le);
+  const b = [...ok].reverse().find(p => Date.parse(p.releve_le) <= fin);
+  if (!a || !b || debut - Date.parse(a.releve_le) > marge || fin - Date.parse(b.releve_le) > marge || Date.parse(b.releve_le) <= Date.parse(a.releve_le)) return null;
+  return Number(b.abonnes) - Number(a.abonnes);
+};
+/** Lundi 0 h (heure de Paris) de la semaine d'un instant. */
+const lundiParis = (t: number) => {
+  const d = new Date(new Date(t).toLocaleString("en-US", { timeZone: "Europe/Paris" }));
+  const decalage = d.getTime() - t;
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); d.setHours(0, 0, 0, 0);
+  return d.getTime() - decalage;
+};
 const mediane = (v: (number | null)[]) => { const t = v.filter((x): x is number => x != null).sort((a, b) => a - b); const n = t.length; return n ? (n % 2 ? t[(n - 1) / 2] : (t[n / 2 - 1] + t[n / 2]) / 2) : null; };
 
 Deno.serve(async (req) => {
@@ -32,13 +49,14 @@ Deno.serve(async (req) => {
   if (!PLATEFORME_TIKTOK[projet]) return json({ erreur: "projet inconnu" }, 400);
   const s = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 
-  const [{ data: jeton }, { data: lus }, { data: points }, { data: posts }, { data: notes }, { data: comps }] = await Promise.all([
+  const [{ data: jeton }, { data: lus }, { data: points }, { data: posts }, { data: notes }, { data: comps }, { data: plan }] = await Promise.all([
     s.from("jetons_reseaux").select("compte, maj_le").eq("plateforme", PLATEFORME_TIKTOK[projet]).maybeSingle(),
     s.from("qg_etat").select("cle, valeur").like("cle", `analyste_lu_${projet}_%`),
-    s.from("analyste_compte").select("plateforme, releve_le, abonnes, likes, videos").eq("projet", projet).gte("releve_le", new Date(Date.now() - 35 * 864e5).toISOString()).order("releve_le"),
-    s.from("iris_nos_posts").select("plateforme, post_id, url, publie_le, format, legende, miniature, dernier, serie").eq("projet", projet).gte("publie_le", new Date(Date.now() - 45 * 864e5).toISOString()).order("publie_le", { ascending: false }),
+    s.from("analyste_compte").select("plateforme, releve_le, abonnes, likes, videos").eq("projet", projet).gte("releve_le", new Date(Date.now() - 60 * 864e5).toISOString()).order("releve_le"),
+    s.from("iris_nos_posts").select("plateforme, post_id, url, publie_le, format, legende, miniature, dernier, serie").eq("projet", projet).gte("publie_le", new Date(Date.now() - 60 * 864e5).toISOString()).order("publie_le", { ascending: false }),
     s.from("analyste_notes").select("sorte, cible, titre, resume, verdict, recommandations, details, cree_le").eq("projet", projet).order("cree_le", { ascending: false }).limit(60),
-    s.from("iris_comptes").select("plateforme, pseudo, nom, url, abonnes").eq("projet", projet).eq("categorie", "concurrent").eq("statut", "analyste").order("abonnes", { ascending: false, nullsFirst: false }),
+    s.from("iris_comptes").select("id, plateforme, pseudo, nom, url, abonnes, notes").eq("projet", projet).eq("categorie", "concurrent").eq("statut", "analyste").order("abonnes", { ascending: false, nullsFirst: false }),
+    s.from("qg_etat").select("valeur").eq("cle", `agenda_iris_${projet}`).maybeSingle(),
   ]);
 
   // Le compte : dernier relevé et abonnés gagnés, par réseau.
@@ -59,10 +77,20 @@ Deno.serve(async (req) => {
   const lignes = (posts ?? []) as any[];
   const normale24 = (plat: string) => mediane(lignes.filter(p => p.plateforme === plat).map(p => aLAge(p.serie, 24)));
   const n24: Record<string, number | null> = { tiktok: normale24("tiktok"), instagram: normale24("instagram") };
-  const nosPosts = lignes.slice(0, 24).map(p => {
+  // Abonnés gagnés après chaque post : de sa publication au post suivant du même réseau (24 h au plus).
+  const apres = new Map<string, number | null>();
+  for (const plat of ["tiktok", "instagram"]) {
+    const ps = lignes.filter(p => p.plateforme === plat).sort((a, b) => String(a.publie_le).localeCompare(String(b.publie_le)));
+    const pts = (points ?? []).filter((x: any) => x.plateforme === plat);
+    ps.forEach((p, i) => { const t = Date.parse(p.publie_le), suivant = ps[i + 1] ? Date.parse(ps[i + 1].publie_le) : Infinity; apres.set(`${plat}:${p.post_id}`, abonnesEntre(pts, t, Math.min(suivant, t + 24 * 3600e3, Date.now()))); });
+  }
+  const nosPosts = lignes.slice(0, 40).map(p => {
     const note = parCible.get(p.post_id);
     const v24 = aLAge(p.serie, 24);
+    const d = p.dernier ?? {};
     return {
+      likes: d.likes ?? null, commentaires: d.commentaires ?? null, partages: d.partages ?? null, enregistrements: d.enregistrements ?? null,
+      abonnes_gagnes_apres: apres.get(`${p.plateforme}:${p.post_id}`) ?? null,
       plateforme: p.plateforme, url: p.url, publie_le: p.publie_le, format: p.format, miniature: p.miniature,
       titre: String(p.legende ?? "").split("\n")[0].slice(0, 110), vues: p.dernier?.vues ?? null, age_h: Math.round(Number(p.dernier?.age_h ?? 0)),
       x_normale_24h: v24 && n24[p.plateforme] ? Math.round((v24 / n24[p.plateforme]!) * 10) / 10 : null,
@@ -85,15 +113,50 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Les semaines (lundi → dimanche, heure de Paris), réseau par réseau : posts, vues, abonnés gagnés. 8 semaines.
+  const semaines: Record<string, any[]> = {};
+  const lundi0 = lundiParis(Date.now());
+  for (const plat of ["tiktok", "instagram"]) {
+    const ps = lignes.filter(p => p.plateforme === plat), pts = (points ?? []).filter((x: any) => x.plateforme === plat);
+    if (!ps.length && !pts.length) continue;
+    semaines[plat] = Array.from({ length: 8 }, (_, i) => {
+      const debut = lundiParis(lundi0 - i * 7 * 864e5 + 12 * 3600e3), fin = i === 0 ? Date.now() : lundiParis(lundi0 - (i - 1) * 7 * 864e5 + 12 * 3600e3);
+      const dans = ps.filter(p => Date.parse(p.publie_le) >= debut && Date.parse(p.publie_le) < fin);
+      return {
+        du: new Date(debut + 12 * 3600e3).toISOString().slice(0, 10), en_cours: i === 0, posts: dans.length,
+        vues: dans.reduce((t, p) => t + Number(p.dernier?.vues ?? 0), 0), vues_mediane: mediane(dans.map(p => p.dernier?.vues ?? null)),
+        abonnes_gagnes: abonnesEntre(pts, debut, fin, 36 * 3600e3),
+      };
+    }).filter(w => w.posts || w.abonnes_gagnes != null);
+  }
+  // Les concurrents, en chiffres : abonnés, gagnés sur 7 jours, posts et vues de la semaine.
+  const ids = (comps ?? []).map((c: any) => c.id);
+  const [{ data: rel }, { data: pubs }] = ids.length ? await Promise.all([
+    s.from("iris_releves_comptes").select("compte, jour, abonnes").in("compte", ids).gte("jour", new Date(Date.now() - 9 * 864e5).toISOString().slice(0, 10)).order("jour"),
+    s.from("iris_publications").select("compte, url, publie_le, legende, dernier").in("compte", ids).gte("publie_le", new Date(Date.now() - 7 * 864e5).toISOString()),
+  ]) : [{ data: [] as any[] }, { data: [] as any[] }];
+  const concStats = (comps ?? []).map((c: any) => {
+    const r = (rel ?? []).filter((x: any) => x.compte === c.id && x.abonnes != null);
+    const ps = (pubs ?? []).filter((x: any) => x.compte === c.id);
+    const top = ps.filter((x: any) => x.dernier?.vues != null).sort((a: any, b: any) => b.dernier.vues - a.dernier.vues)[0];
+    return {
+      plateforme: c.plateforme, pseudo: c.pseudo, nom: c.nom, url: c.url, abonnes: c.abonnes, modele: /^\s*mod[eè]le/i.test(String(c.notes ?? "")),
+      gagnes_7j: r.length >= 2 ? Number(r[r.length - 1].abonnes) - Number(r[0].abonnes) : null,
+      posts_7j: ps.length, vues_mediane_7j: mediane(ps.map((x: any) => x.dernier?.vues ?? null)),
+      meilleur: top ? { url: top.url, vues: top.dernier.vues, titre: String(top.legende ?? "").split("\n")[0].slice(0, 100) } : null,
+    };
+  });
   const lu = Object.fromEntries((lus ?? []).map((x: any) => [String(x.cle).replace(`analyste_lu_${projet}_`, ""), x.valeur]));
   return json({
     projet, genere_le: new Date().toISOString(),
     connexion: {
-      tiktok: { connecte: !!jeton, compte: jeton?.compte ?? null, officiel: projet === "chinois", appli_prete: projet !== "chinois" || (!!env("TIKTOK_CLIENT_KEY") && !!env("TIKTOK_CLIENT_SECRET")), dernier_releve: lu.tiktok ?? null },
+      // 15/12 : plus d'appli développeur TikTok, les deux comptes sont lus sur leur page publique.
+      tiktok: { connecte: true, compte: jeton?.compte ?? null, officiel: !!jeton, appli_prete: true, dernier_releve: lu.tiktok ?? null },
       instagram: projet === "lpcs" ? { dernier_releve: lu.instagram ?? null } : null,
     },
     compte, a_faire: aFaire.slice(0, 10), strategie,
-    concurrents: { lecture: lectureConcurrents, suivis: comps ?? [] },
+    concurrents: { lecture: lectureConcurrents, suivis: (comps ?? []).map(({ id: _id, notes: _n, ...c }: any) => c), stats: concStats },
+    stats: { semaines }, agenda: plan?.valeur ?? null,
     posts: nosPosts,
     notes: toutes.filter(n => n.sorte !== "demarrage").slice(0, 20),
   });

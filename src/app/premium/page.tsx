@@ -326,6 +326,7 @@ const FAQ: { q: string; r: string }[] = [
   { q: "Puis-je résilier à tout moment ?", r: "Oui, les deux formules sont sans engagement. La résiliation prend effet à la fin de la période payée, sans frais, et un e-mail la confirme." },
   { q: "Le paiement est-il sécurisé ?", r: "Le paiement passe par Stripe : nous ne voyons jamais votre numéro de carte." },
   { q: "Comment fonctionne le parrainage ?", r: `Chaque compte, même gratuit, a son lien de parrainage. Quand une personne s'abonne après l'avoir suivi, vous recevez ${Math.round(PARRAINAGE.taux * 100)} % de chacun de ses paiements pendant ${PARRAINAGE.dureeMois} mois, versés sur votre compte bancaire après ${PARRAINAGE.validationJours} jours (délai de rétractation), dès ${PARRAINAGE.seuil} € cumulés.` },
+  { q: "Qui fait le site ?", r: "Hippolyte, étudiant à Sciences Po Aix, qui a créé La politique, c'est simple pour rendre lisibles les sources officielles. Le site n'est rattaché à aucun parti. Son histoire et sa méthode sont sur la page « Notre mission » (lien en bas de page)." },
   { q: "D'où viennent les informations ?", r: "Des sources officielles : Assemblée nationale, Sénat, Journal officiel, Parlement européen, DGFiP, INSEE. Les textes rédigés par intelligence artificielle sont vérifiés contre ces sources, et chaque information renvoie à son origine." },
 ];
 

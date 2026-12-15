@@ -40,6 +40,7 @@ export default function Footer() {
           <div>
             <h4 className="text-xs font-black uppercase tracking-[0.3em] text-white/60 mb-6 font-staatliches">Légal</h4>{" "}
             <ul className="space-y-4">
+              <li><Link href="/notre-mission" className="text-slate-300 hover:text-white hover:translate-x-1 transition-all inline-block font-medium">Notre mission</Link></li>{" "}
               <li><Link href="/mentions-legales" className="text-slate-300 hover:text-white hover:translate-x-1 transition-all inline-block font-medium">Mentions Légales</Link></li>{" "}
               <li><Link href="/cgu" className="text-slate-300 hover:text-white hover:translate-x-1 transition-all inline-block font-medium">CGU</Link></li>{" "}
               <li><Link href="/cgv" className="text-slate-300 hover:text-white hover:translate-x-1 transition-all inline-block font-medium">CGV</Link></li>{" "}

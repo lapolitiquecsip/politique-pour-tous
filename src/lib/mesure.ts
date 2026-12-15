@@ -114,6 +114,15 @@ export function codeParrain(): string | null {
 let niveauConnu = "anonyme";
 export function definirNiveau(niveau: string) { niveauConnu = niveau; }
 
+/**
+ * Navigateur INTERNE (15/12/2026, audit conversion) : un administrateur ou un accès offert s'y est connecté
+ * au moins une fois. Toutes ses visites, même déconnectées, partent avec le niveau « interne » et sortent
+ * des chiffres commerciaux (entonnoir de conversion). Retenu dans le navigateur, sans date limite.
+ */
+const CLE_INTERNE = "lpcs.interne";
+export function marquerInterne() { try { window.localStorage.setItem(CLE_INTERNE, "1"); } catch { /* rien */ } }
+function estInterne() { try { return window.localStorage.getItem(CLE_INTERNE) === "1"; } catch { return false; } }
+
 async function envoyer(kind: "vue" | "action", name: string | null, path: string) {
   if (typeof window === "undefined" || estRobot()) return;
   if (/^(localhost|127\.)/.test(window.location.hostname)) return;   // pas les essais en local
@@ -122,7 +131,7 @@ async function envoyer(kind: "vue" | "action", name: string | null, path: string
     const base = {
       p_kind: kind, p_name: name, p_path: path, p_referrer: kind === "vue" ? provenance() : "",
       p_visiteur: visiteur(), p_session: session(), p_device: appareil(),
-      p_ref: codeParrain() ?? "", p_niveau: niveauConnu,
+      p_ref: codeParrain() ?? "", p_niveau: estInterne() ? "interne" : niveauConnu,
     };
     const code = via(kind);
     const { error } = await supabase.rpc("enregistrer_evenement", code ? { ...base, p_via: code } : base);

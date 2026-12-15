@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, LogOut, BarChart3, Link2 } from "lucide-react";
+import { LayoutDashboard, Users, LogOut, BarChart3, Link2, Filter } from "lucide-react";
 import GardeAdministrateur from "@/components/admin/GardeAdministrateur";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -27,6 +27,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <nav className="flex-1 px-4 py-6 space-y-2">
           {[
             { href: "/admin/statistiques", Icone: BarChart3, titre: "Statistiques", sous: "Visites, pages, actions, parrainage", actif: "bg-emerald-600" },
+            { href: "/admin/conversion", Icone: Filter, titre: "Conversion", sous: "De la visite au paiement, par source", actif: "bg-blue-600" },
             { href: "/admin/membres", Icone: Users, titre: "Membres et abonnés", sous: "Tous les e-mails · Premium · Pro", actif: "bg-violet-600" },
             { href: "/admin/liens", Icone: Link2, titre: "Liens de suivi", sous: "LinkedIn · Instagram · TikTok", actif: "bg-sky-600" },
             { href: "/admin/dashboard", Icone: LayoutDashboard, titre: "Tableau technique", sous: "Mises à jour des données", actif: "bg-slate-700" },

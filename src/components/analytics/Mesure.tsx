@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { usePremium } from "@/lib/hooks/usePremium";
 import {
-  mesurerVue, mesurerAction, capterParrainage, capterVia, accepterParrainage, rattacherParrainSiBesoin, definirNiveau,
+  mesurerVue, mesurerAction, capterParrainage, capterVia, accepterParrainage, rattacherParrainSiBesoin, definirNiveau, marquerInterne,
 } from "@/lib/mesure";
 import { demanderBienvenue } from "@/lib/bienvenue";
 
@@ -22,6 +22,15 @@ export default function Mesure() {
   const [parrainage, setParrainage] = useState<string | null>(null);
 
   useEffect(() => { if (!loading) definirNiveau(userId ? (tier ?? "free") : "anonyme"); }, [tier, loading, userId]);
+
+  // Administrateur ou accès offert : ce navigateur sort des chiffres commerciaux (voir marquerInterne).
+  useEffect(() => {
+    if (!userId) return;
+    void Promise.all([
+      supabase.rpc("est_administrateur"),
+      supabase.from("profiles").select("niveau_offert").eq("id", userId).maybeSingle(),
+    ]).then(([a, p]) => { if (a.data === true || p.data?.niveau_offert) marquerInterne(); }).catch(() => {});
+  }, [userId]);
 
   // Une page vue à chaque changement d'adresse.
   useEffect(() => {

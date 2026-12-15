@@ -92,7 +92,7 @@ export default function PagePro() {
           </div>{" "}
           <div className="mt-5 grid grid-cols-3 gap-3 text-center">
             <div className="rounded-2xl bg-muted/60 p-3"><p className="text-xl font-black text-foreground">{Math.round(tempsMois)} h</p><p className="text-[11px] font-semibold text-muted-foreground">gagnées par mois</p></div>
-            <div className="rounded-2xl bg-muted/60 p-3"><p className="text-xl font-black text-foreground">{fmt(valeur)}</p><p className="text-[11px] font-semibold text-muted-foreground">valeur de ce temps</p></div>
+            <div className="rounded-2xl bg-muted/60 p-3"><p className="text-xl font-black text-foreground">{Math.round(valeur).toLocaleString("fr-FR")} €</p><p className="text-[11px] font-semibold text-muted-foreground">valeur de ce temps</p></div>
             <div className="rounded-2xl bg-fuchsia-50 p-3 dark:bg-fuchsia-950/30"><p className="text-xl font-black text-fuchsia-700 dark:text-fuchsia-300">{fmt(prix)}</p><p className="text-[11px] font-semibold text-muted-foreground">coût de Pro par mois</p></div>
           </div>
           <p className="mt-3 text-[12px] text-muted-foreground">Temps mensuel = heures par semaine × 52 / 12. Valeur = temps mensuel × coût horaire. Hors taxes et frais.</p>

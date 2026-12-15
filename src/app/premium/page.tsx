@@ -433,12 +433,13 @@ function PageOffre() {
               <span className="mt-1 block text-[13px] font-bold text-white/85">{fmtPrice(PLANS.elite.monthly)} <span className="font-medium text-white/50">/ mois</span></span>{" "}
               <span className="mt-0.5 block text-[11px] font-bold text-emerald-300">7 jours gratuits</span>
             </button>{" "}
-            <button type="button" onClick={() => aller("tableau")}
+            {/* 15/12/2026 (audit §8) : le Pro a sa propre page de vente. */}
+            <Link href="/pro" onClick={() => void mesurerAction("offres_vers_pro")}
               className="rounded-2xl border border-fuchsia-400/60 bg-fuchsia-500/10 px-3 py-3 text-left transition hover:bg-fuchsia-500/20">
               <span className="block text-[10px] font-black uppercase tracking-widest text-fuchsia-300">Professionnels</span>{" "}
               <span className="mt-0.5 block font-staatliches text-2xl uppercase leading-none">Pro</span>{" "}
               <span className="mt-1 block text-[13px] font-bold text-white/85">{fmtPrice(PLANS.pro.monthly)} <span className="font-medium text-white/50">/ mois</span></span>
-            </button>
+            </Link>
           </motion.div>{" "}
           {/* 14/12/2026 : l'action principale est l'essai, pas la lecture d'un tableau (19 arrivées sur 34
               repartaient du premier écran). Le comparatif reste à un geste, en lien secondaire. */}

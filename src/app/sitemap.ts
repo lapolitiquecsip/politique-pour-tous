@@ -16,7 +16,7 @@ const SITE = "https://lapolitiquecestsimple.fr";
 
 const RUBRIQUES = [
   "", "lois", "deputes", "senateurs", "eurodeputes", "executif", "executif/plf", "local", "presidentielles-2027",
-  "promesses", "calendrier", "vocabulaire", "comparateur-parlementaires", "faq", "premium", "notre-mission", "mon-brief",
+  "promesses", "calendrier", "vocabulaire", "comparateur-parlementaires", "faq", "premium", "notre-mission", "mon-brief", "pro",
   "mentions-legales", "cgu", "cgv", "confidentialite", "contact",
 ];
 

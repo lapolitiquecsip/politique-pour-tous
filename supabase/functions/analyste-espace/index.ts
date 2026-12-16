@@ -68,11 +68,14 @@ Deno.serve(async (req) => {
   if (refus) return refus;
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
   const projet = new URL(req.url).searchParams.get("projet") ?? "lpcs";
-  if (!PLATEFORME_TIKTOK[projet]) return json({ erreur: "projet inconnu" }, 400);
   const s = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  // 17/12 : tout compte de la table comptes (créé dans DAEDALUS) a son Analyste et ses Stats, pas seulement lpcs/chinois.
+  const { data: fiche } = await s.from("comptes").select("slug, reseaux").eq("slug", projet).maybeSingle();
+  if (!fiche && !PLATEFORME_TIKTOK[projet]) return json({ erreur: "projet inconnu" }, 400);
+  const platTikTok = PLATEFORME_TIKTOK[projet] ?? `tiktok_${projet}`;
 
   const [{ data: jeton }, { data: lus }, { data: points }, { data: posts }, { data: notes }, { data: comps }, { data: plan }] = await Promise.all([
-    s.from("jetons_reseaux").select("compte, maj_le").eq("plateforme", PLATEFORME_TIKTOK[projet]).maybeSingle(),
+    s.from("jetons_reseaux").select("compte, maj_le").eq("plateforme", platTikTok).maybeSingle(),
     s.from("qg_etat").select("cle, valeur").like("cle", `analyste_lu_${projet}_%`),
     s.from("analyste_compte").select("plateforme, releve_le, abonnes, likes, videos").eq("projet", projet).gte("releve_le", new Date(Date.now() - 60 * 864e5).toISOString()).order("releve_le"),
     s.from("iris_nos_posts").select("plateforme, post_id, url, publie_le, format, legende, miniature, dernier, serie").eq("projet", projet).gte("publie_le", new Date(Date.now() - 60 * 864e5).toISOString()).order("publie_le", { ascending: false }),
@@ -174,7 +177,7 @@ Deno.serve(async (req) => {
     connexion: {
       // 15/12 : plus d'appli développeur TikTok, les deux comptes sont lus sur leur page publique.
       tiktok: { connecte: true, compte: jeton?.compte ?? null, officiel: !!jeton, appli_prete: true, dernier_releve: lu.tiktok ?? null },
-      instagram: projet === "lpcs" ? { dernier_releve: lu.instagram ?? null } : null,
+      instagram: projet === "lpcs" || (fiche?.reseaux ?? []).some((r: any) => r?.plateforme === "instagram") ? { dernier_releve: lu.instagram ?? null } : null,
     },
     compte, a_faire: aFaire.slice(0, 10), strategie,
     concurrents: { lecture: lectureConcurrents, suivis: (comps ?? []).map(({ id: _id, notes: _n, ...c }: any) => c), stats: concStats },

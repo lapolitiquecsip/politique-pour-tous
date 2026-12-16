@@ -243,6 +243,13 @@ async function message(corps: string, ouverte = true): Promise<boolean> {
 
 /* ─────────────────────────────── État ─────────────────────────────── */
 
+/** Les comptes de DAEDALUS (slugs), du plus long au plus court pour qu'un slug n'en masque pas un autre. */
+async function slugsComptes(s: SupabaseClient): Promise<string[]> {
+  const { data } = await s.from("comptes").select("slug").neq("statut", "arrete");
+  const l = (data ?? []).map((x: any) => String(x.slug));
+  return (l.length ? l : ["lpcs", "chinois"]).sort((a, b) => b.length - a.length);
+}
+
 async function lireEtat(s: SupabaseClient, cle: string): Promise<any> {
   const { data } = await s.from("qg_etat").select("valeur").eq("cle", cle).maybeSingle();
   return data?.valeur ?? null;
@@ -601,9 +608,11 @@ async function recevoir(s: SupabaseClient, m: any) {
     const plat = legende.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     const dite = /^retention\b/.test(plat);
     if (dite || fenetre) {
-      const projet = /chinois/.test(plat) ? "chinois" : /lpcs|politique/.test(plat) ? "lpcs" : null;
+      // 17/12 : tous les comptes de DAEDALUS (le slug du compte dans la légende) ; « politique » = lpcs.
+      const slugs = await slugsComptes(s);
+      const projet = slugs.find((x) => plat.includes(x)) ?? (/politique/.test(plat) ? "lpcs" : null);
       if (!projet && (dite || !legende)) {
-        await texte("📉 Capture de rétention : pour quel compte ? Renvoie-la avec la légende « lpcs » ou « chinois ».");
+        await texte(`📉 Capture de rétention : pour quel compte ? Renvoie-la avec la légende ${slugs.map((x) => `« ${x} »`).join(", ")}.`);
         return;
       }
       if (projet) {
@@ -679,13 +688,13 @@ async function recevoir(s: SupabaseClient, m: any) {
     const avis = corps.replace(/^avis\s*[:\-–]?\s*/i, "").trim();
     if (!avis) { await texte("Écris ton avis après le mot « avis » (ex. « avis trop lent au début, super la carte »)."); return; }
     const plat = avis.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-    const cible = /^chinois\b/.test(plat) ? "chinois" : /^lpcs\b/.test(plat) ? "lpcs" : null;
+    const cible = (await slugsComptes(s)).find((x) => plat.startsWith(x) && !/[a-z0-9]/.test(plat[x.length] ?? "")) ?? null;
     const v = await lireEtat(s, cible ? `derniere_video_${cible}` : "derniere_video");
     if (!v?.projet) { await texte("Je ne trouve pas de vidéo récente à laquelle rattacher cet avis."); return; }
     const etat = (await lireEtat(s, "avis_videos")) ?? { liste: [] };
     const liste = [...(etat.liste ?? []), {
       id: crypto.randomUUID(), projet: v.projet, video: v.video, titre: v.titre, scenes: v.scenes ?? [],
-      texte: cible ? avis.replace(/^(chinois|lpcs)\s*[:\-–]?\s*/i, "") : avis, recu_le: new Date().toISOString(), traite: false,
+      texte: cible ? avis.slice(cible.length).replace(/^\s*[:\-–]?\s*/, "") : avis, recu_le: new Date().toISOString(), traite: false,
     }].slice(-60);
     await ecrireEtat(s, "avis_videos", { liste });
     await texte(`📝 Avis noté pour ${v.projet === "lpcs" ? "LPCS" : "Chinois"} · ${coupe(String(v.titre ?? v.video), 80)}. Je le rattache aux scènes avant la prochaine vidéo.`);

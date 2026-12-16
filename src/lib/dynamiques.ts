@@ -39,7 +39,7 @@ export const idDe = (r: Resultat) => r.slug ?? `nom:${r.nom}`;
  */
 const COULEURS: Record<string, string> = {
   "marine-le-pen": "#3451c7", "jordan-bardella": "#5b6fd6",
-  "jean-luc-melenchon": "#e5484d", "edouard-philippe": "#14a8b8", "gabriel-attal": "#f0a020",
+  "jean-luc-melenchon": "#e5484d", "edouard-philippe": "#e0762a", "gabriel-attal": "#f0a020",
   "bruno-retailleau": "#3ba3f5", "raphael-glucksmann": "#ec4899", "marine-tondelier": "#22b35e",
   "eric-zemmour": "#8b7f75", "fabien-roussel": "#b4232f", "nicolas-dupont-aignan": "#0e7490",
   "nathalie-arthaud": "#9f1239", "olivier-faure": "#f472b6", "segolene-royal": "#db2777",

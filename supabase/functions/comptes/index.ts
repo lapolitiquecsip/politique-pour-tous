@@ -119,7 +119,9 @@ Deno.serve(async (req) => {
           alertes.push("Aucun réseau renseigné : l'analyste ne peut pas suivre ce compte (ajoute-le dans « reseaux »)");
         const sept = jourParis(new Date(Date.now() - 7 * 864e5));
         const chiffres = {
-          publies_7j: contenus.filter((c: any) => ["publie", "mesure", "analyse"].includes(c.etape) && (c.publie_le ? jourParis(new Date(c.publie_le)) : c.jour) >= sept).length,
+          // Un post = une fois, même s'il a deux lignes (vidéo marquée « publié » + mesure « iris:… » créée pour chaque post lu).
+          publies_7j: new Set(contenus.filter((c: any) => ["publie", "mesure", "analyse"].includes(c.etape) && (c.publie_le ? jourParis(new Date(c.publie_le)) : c.jour) >= sept)
+            .map((c: any) => { const u = Object.values(c.publications ?? {}).map((x: any) => String(x?.post_id || (x?.url ?? "").match(/(\d{12,}|\/p\/[\w-]+|\/reel\/[\w-]+)/)?.[1] || "")).find(Boolean); return u || c.id; })).size,
           a_venir: contenus.filter((c: any) => c.jour && c.jour > auj && !["abandonne", "echec"].includes(c.etape)).length,
           en_cours: contenus.filter((c: any) => ["idee", "script", "rendu", "controle", "pret", "envoye"].includes(c.etape) && (!c.jour || c.jour <= auj)).length,
         };

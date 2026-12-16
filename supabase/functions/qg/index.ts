@@ -592,6 +592,37 @@ async function recevoir(s: SupabaseClient, m: any) {
   const legende: string = (m.image?.caption ?? m.document?.caption ?? "").trim();
   // « portrait <nom> » : une VRAIE photo d'un candidat (jamais retouchée par une IA), que Rose détoure
   // et passe en noir et blanc au prochain passage d'Iris (detourer.py --recus, sur GitHub).
+  // Captures de la rétention TikTok (16/12) : le dimanche, Hippolyte envoie la courbe de chaque vidéo de la semaine,
+  // légende « rétention lpcs » / « rétention chinois » (ou juste « lpcs » / « chinois » pendant la fenêtre ouverte
+  // par le rappel du dimanche). Rangées dans qg_etat retention_<projet> pour le bilan d'Iris de 20 h.
+  if (m.type === "image" || m.type === "document") {
+    const attente = await lireEtat(s, "retention_attente");
+    const fenetre = attente?.jusqu_a && Date.now() < Date.parse(attente.jusqu_a);
+    const plat = legende.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const dite = /^retention\b/.test(plat);
+    if (dite || fenetre) {
+      const projet = /chinois/.test(plat) ? "chinois" : /lpcs|politique/.test(plat) ? "lpcs" : null;
+      if (!projet && (dite || !legende)) {
+        await texte("📉 Capture de rétention : pour quel compte ? Renvoie-la avec la légende « lpcs » ou « chinois ».");
+        return;
+      }
+      if (projet) {
+        const url = await mediaRecu(s, m);
+        if (!url) { await texte("Je n'ai pas pu récupérer cette capture, renvoie-la stp."); return; }
+        const p = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Paris" }));
+        p.setDate(p.getDate() - ((p.getDay() + 6) % 7));
+        const lundi = p.toLocaleDateString("sv-SE");
+        const cle = `retention_${projet}`;
+        const avant = await lireEtat(s, cle);
+        const images = avant?.semaine === lundi ? (avant.images ?? []) : [];
+        const note = legende.replace(/^r[ée]tention\s*/iu, "").replace(/\b(lpcs|chinois)\b/iu, "").trim();
+        images.push({ url, note: note || null, recu_le: new Date().toISOString() });
+        await ecrireEtat(s, cle, { semaine: lundi, images });
+        await texte(`📉 Capture ${images.length} reçue pour ${projet === "lpcs" ? "LPCS" : "Chinois"}. Iris la lira dans son bilan de 20 h.${note ? "" : " (Tu peux préciser la vidéo en légende, ex. « chinois 多少钱 ».)"}`);
+        return;
+      }
+    }
+  }
   const portrait = /^portrait\s+(.+)/iu.exec(legende);
   if (portrait && (m.type === "image" || m.type === "document")) {
     const cherche = portrait[1].trim();

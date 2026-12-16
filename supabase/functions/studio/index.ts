@@ -4,7 +4,7 @@ import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
 /**
  * Studio DAEDALUS (16/12/2026, « go le studio dans DAEDALUS ») : voir les vidéos motion design et demander une correction ciblée.
  *   GET                                               → { videos: { lpcs: [...], chinois: [...] }, demandes: [...] }
- *   POST { action: "corriger", projet, source, demande } → ajoute une demande « a_faire » (qg_etat studio_demandes)
+ *   POST { action: "corriger", projet, source, demande } → ajoute une demande « a_faire » (table studio_demandes, 17/12)
  *   POST { action: "annuler", id }                    → retire une demande pas encore commencée
  * Le serveur (minuterie lpcs-studio-corrections, toutes les 3 min, ~/lpcs/systeme/studio.py) fait la correction :
  * rédacteur (Opus LPCS / Sonnet Chinois) sur la vidéo actuelle + la demande, mêmes vérificateurs que la nuit, voix
@@ -33,15 +33,6 @@ Deno.serve(async (req) => {
     } catch { return json({ erreur: "connexion DAEDALUS requise" }, 401); }
   }
   const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", cleService, { auth: { persistSession: false } });
-  const lireDemandes = async () => {
-    const { data } = await db.from("qg_etat").select("valeur").eq("cle", "studio_demandes").maybeSingle();
-    return ((data?.valeur as any)?.liste ?? []) as any[];
-  };
-  const ecrireDemandes = async (liste: any[]) => {
-    const { error } = await db.from("qg_etat").upsert({ cle: "studio_demandes", valeur: { liste: liste.slice(-200) }, maj_le: new Date().toISOString() });
-    if (error) throw new Error(error.message);
-  };
-
   try {
     if (req.method === "GET") {
       const videos: Record<string, unknown[]> = {};
@@ -56,7 +47,9 @@ Deno.serve(async (req) => {
           corrigeable: compte === "lpcs" || c.controle?.moteur === "v2",
         }));
       }
-      const demandes = (await lireDemandes()).slice(-40).reverse();
+      const { data: dem, error: e2 } = await db.from("studio_demandes").select("*").order("cree_le", { ascending: false }).limit(40);
+      if (e2) throw new Error(e2.message);
+      const demandes = dem ?? [];
       return json({ videos, demandes });
     }
     const corps = await req.json().catch(() => ({}));
@@ -67,21 +60,21 @@ Deno.serve(async (req) => {
       const { data: c } = await db.from("contenus").select("titre,jour,controle").eq("source", source).maybeSingle();
       if (!c) return json({ erreur: "vidéo introuvable" }, 404);
       if (projet === "chinois" && (c as any).controle?.moteur !== "v2") return json({ erreur: "vidéo faite par l'ancien moteur : le studio corrige les vidéos du nouveau moteur (à partir du 17/12)" }, 400);
-      const liste = await lireDemandes();
-      const ouvertes = liste.filter((d) => d.statut === "a_faire" || d.statut === "en_cours");
+      const { data: ouv, error: e3 } = await db.from("studio_demandes").select("source").in("statut", ["a_faire", "en_cours"]);
+      if (e3) throw new Error(e3.message);
+      const ouvertes = ouv ?? [];
       if (ouvertes.length >= 5) return json({ erreur: "5 corrections déjà en attente : attends qu'elles soient faites" }, 429);
       if (ouvertes.some((d) => d.source === source)) return json({ erreur: "une correction de cette vidéo est déjà en cours : attends la nouvelle version, puis demande la suite" }, 409);
-      const d = { id: crypto.randomUUID().slice(0, 8), projet, source, titre: c.titre ?? null, jour: c.jour ?? null, demande, statut: "a_faire", resultat: null, version: null, cree_le: new Date().toISOString(), par: qui };
-      await ecrireDemandes([...liste, d]);
+      const { data: d, error: e4 } = await db.from("studio_demandes").insert({ projet, source, titre: c.titre ?? null, jour: c.jour ?? null, demande, par: qui }).select().single();
+      if (e4) return e4.code === "23505" ? json({ erreur: "une correction de cette vidéo est déjà en cours : attends la nouvelle version, puis demande la suite" }, 409) : json({ erreur: e4.message }, 500);
       return json({ ok: true, demande: d });
     }
     if (corps.action === "annuler") {
-      const liste = await lireDemandes();
-      const d = liste.find((x) => x.id === corps.id);
-      if (!d) return json({ erreur: "demande introuvable" }, 404);
-      if (d.statut !== "a_faire") return json({ erreur: "trop tard : la correction a déjà commencé" }, 409);
-      d.statut = "annulee"; d.maj_le = new Date().toISOString();
-      await ecrireDemandes(liste);
+      // Mise à jour conditionnelle : si le serveur l'a prise entre-temps, rien n'est annulé (aucune course possible).
+      const { data: d, error: e5 } = await db.from("studio_demandes").update({ statut: "annulee", maj_le: new Date().toISOString() })
+        .eq("id", String(corps.id ?? "")).eq("statut", "a_faire").select("id");
+      if (e5) return json({ erreur: "demande introuvable" }, 404);
+      if (!d?.length) return json({ erreur: "trop tard : la correction a déjà commencé (ou demande introuvable)" }, 409);
       return json({ ok: true });
     }
     return json({ erreur: "action inconnue" }, 400);

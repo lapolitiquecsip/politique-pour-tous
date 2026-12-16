@@ -18,7 +18,7 @@ const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { sta
 
 const ETAPES = ["idee", "script", "rendu", "controle", "pret", "envoye", "publie", "mesure", "analyse", "echec", "abandonne"];
 const TEXTE = ["nom", "emoji", "couleur", "niche", "public_cible", "ligne_editoriale", "notes"];
-const JSONS = ["formats", "direction_artistique", "voix", "creneaux", "reseaux", "fabrication"];
+const JSONS = ["formats", "direction_artistique", "voix", "creneaux", "reseaux", "fabrication", "concurrents"];
 const STATUTS = ["actif", "pause", "projet", "arrete"];
 const PUBLICATION = ["manuel", "validation", "auto"];
 const jourParis = (d = new Date()) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -112,7 +112,11 @@ Deno.serve(async (req) => {
         const hier = jourParis(new Date(Date.now() - 864e5));
         for (const c of contenus) if (c.etape === "envoye" && c.jour && c.jour <= hier && c.jour >= jourParis(new Date(Date.now() - 7 * 864e5)))
           alertes.push(`${c.numero ? `Jour ${String(c.numero).padStart(2, "0")}` : c.jour} envoyé mais pas marqué « publié »`);
-        if (f.statut === "actif" && !du_jour && f.slug !== "lpcs") alertes.push("Rien de prévu aujourd'hui");
+        // La vidéo du jour arrive vers 9 h : avant 10 h (heure de Paris), « rien de prévu » serait une fausse alerte.
+        const heureParis = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }));
+        if (f.statut === "actif" && !du_jour && heureParis >= 10) alertes.push("Rien de prévu aujourd'hui");
+        if (f.statut !== "arrete" && !(Array.isArray(f.reseaux) && f.reseaux.some((r: any) => r?.pseudo || r?.url)))
+          alertes.push("Aucun réseau renseigné : l'analyste ne peut pas suivre ce compte (ajoute-le dans « reseaux »)");
         const sept = jourParis(new Date(Date.now() - 7 * 864e5));
         const chiffres = {
           publies_7j: contenus.filter((c: any) => ["publie", "mesure", "analyse"].includes(c.etape) && (c.publie_le ? jourParis(new Date(c.publie_le)) : c.jour) >= sept).length,

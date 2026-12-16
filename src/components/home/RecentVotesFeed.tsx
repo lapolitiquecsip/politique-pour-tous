@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, X, ExternalLink, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import AnalyseApprofondie from "@/components/lois/AnalyseApprofondie";
+import PartagerLoi from "@/components/lois/PartagerLoi";
 
 // Fil chronologique « Derniers votes décryptés » (façon Datan) : les votes solennels de
 // l'Assemblée, avec Adopté/Rejeté, catégorie et décryptage au clic. 100 % données réelles.
@@ -81,7 +82,8 @@ export default function RecentVotesFeed() {
                 <h3 className="mt-1 text-xl font-bold leading-snug">{cleanTitle(open)}</h3>{" "}
                 <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-black uppercase tracking-widest">
                   {isAdopted(open.resultat) ? "Adopté" : "Rejeté"} · {open.pour ?? 0} pour / {open.contre ?? 0} contre / {open.abstention ?? 0} abst.
-                </p>
+                </p>{" "}
+                <div className="mt-3"><PartagerLoi scrutinId={open.id} titre={cleanTitle(open)} clair /></div>
               </div>{" "}
               <div className="overflow-y-auto p-6 space-y-5">
                 {(() => {

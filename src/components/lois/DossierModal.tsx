@@ -15,6 +15,7 @@ import { parseInitiators, loadPeopleIndex, personHref, normalizeName, type Initi
 import { categoryLabel, type LegislativeDossierDetail } from "@/lib/legislative";
 import { lockScroll, unlockScroll } from "@/lib/scroll-lock";
 import AnalyseApprofondie from "@/components/lois/AnalyseApprofondie";
+import PartagerLoi from "@/components/lois/PartagerLoi";
 import VotreDepute from "@/components/deputies/VotreDepute";
 import ApplicationLoi from "@/components/lois/ApplicationLoi";
 import ResumeLoi from "@/components/lois/ResumeLoi";
@@ -580,6 +581,7 @@ export default function DossierModal({
           <article className="px-5 pb-12 pt-6 md:px-12 md:pt-16">
             <div className="mb-3 pr-12 text-xs font-black uppercase tracking-[0.2em] text-red-700 dark:text-red-400">{categoryLabel(detail.dossier.category)}</div>{" "}
             <h2 className={`${TITRE_LOI} pr-12`}>{detail.dossier.title}</h2>{" "}
+            <div className="mt-4"><PartagerLoi dossierId={detail.dossier.id} titre={detail.dossier.title} /></div>{" "}
             <div className="mt-5 space-y-2.5 text-sm font-bold">
               <InitiatorField authorName={detail.dossier.author_name} />{" "}
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-slate-700 dark:text-slate-200">

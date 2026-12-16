@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { groupLabel } from "@/lib/legislative-groups";
 import DragScroller from "@/components/ui/DragScroller";
 import AnalyseApprofondie from "@/components/lois/AnalyseApprofondie";
+import PartagerLoi from "@/components/lois/PartagerLoi";
 import RechercheLois from "@/components/lois/RechercheLois";
 
 // Surligne les chiffres (%, €, quantités, votes, dates) dans un texte d'analyse.
@@ -207,6 +208,7 @@ export default function AdoptedTextsFeed() {
                 <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-black uppercase tracking-widest">
                   {isAdopted(open.resultat) ? "Adopté" : "Rejeté"} · {open.pour ?? 0} pour / {open.contre ?? 0} contre / {open.abstention ?? 0} abst.
                 </p>{" "}
+                <div className="mt-3"><PartagerLoi scrutinId={open.id} titre={cleanTitle(open)} clair /></div>{" "}
                 {open.navette?.navette_label && (
                   <p className="mt-2 text-sm font-semibold text-white/90">{open.navette.navette_status === "senat" ? "→ " : ""}{open.navette.navette_label}</p>
                 )}

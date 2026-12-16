@@ -11,6 +11,7 @@ import { extrait } from "@/lib/seo-donnees";
 import ResumeLoi, { resumeEnTexte } from "@/components/lois/ResumeLoi";
 import VotreDepute from "@/components/deputies/VotreDepute";
 import AnalyseApprofondie from "@/components/lois/AnalyseApprofondie";
+import PartagerLoi from "@/components/lois/PartagerLoi";
 import SuivreCeSujet from "@/components/lois/SuivreCeSujet";
 
 /**
@@ -175,6 +176,7 @@ export default async function PageTexte({ params }: { params: Promise<{ id: stri
 
           <h1 className="mt-4 text-2xl font-bold leading-tight text-foreground dark:text-white md:text-4xl">{titre}</h1>{" "}
           {titre !== d.title && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{d.title}</p>}{" "}
+          <div className="mt-4"><PartagerLoi dossierId={id} titre={titre} /></div>{" "}
 
           <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
             {d.deposited_at && (

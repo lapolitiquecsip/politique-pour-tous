@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Lock, Check, ArrowRight, ChevronDown, Sparkles, Users, CalendarClock, Gavel, Coins,
-  Landmark, MessageSquareWarning, Library, FileText, ExternalLink, BookOpen, Scale, type LucideIcon,
+  Landmark, MessageSquareWarning, Library, FileText, ExternalLink, BookOpen, Scale, Gift, type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useEssaiPremium } from "@/components/premium/useEssaiPremium";
@@ -23,7 +23,7 @@ import MentionIA from "@/components/shared/MentionIA";
  */
 
 type Mesure = { titre?: string; article?: string; avant?: string; apres?: string; detail?: string; qui?: string };
-type Analyse = {
+export type Analyse = {
   analyse_loi: {
     en_une_phrase?: string; contexte?: string; mesures?: Mesure[];
     chiffres_cles?: { valeur: string; libelle: string }[];
@@ -111,7 +111,7 @@ export default function AnalyseApprofondie({ dossierId, scrutinId, sujet, repli 
       </>
     );
   }
-  return <Complete a={data} pro={isPro} />;
+  return <Complete a={data} pro={isPro} offrir={dossier ? { dossierId: dossier, titre: sujet || "" } : undefined} />;
 }
 
 /* ─────────────────────────── Compte classique : le cadenas ─────────────────────────── */
@@ -250,7 +250,40 @@ function CarteMesure({ m, i, ouverte, basculer }: { m: Mesure; i: number; ouvert
   );
 }
 
-function Complete({ a, pro }: { a: Analyse; pro: boolean }) {
+/** « Offrir cette analyse » (16/12/2026) : le membre Premium/Pro crée un lien cadeau ; quiconque l'ouvre lit l'analyse
+ *  entière sans abonnement, avec un bandeau « offerte » et l'invitation à s'abonner (/lois/analyse-offerte/?c=…). */
+function OffrirAnalyse({ dossierId, titre }: { dossierId: string; titre: string }) {
+  const [etat, setEtat] = useState<"" | "envoi" | "copie" | "partage" | "erreur">("");
+  const [erreur, setErreur] = useState("");
+  const offrir = async () => {
+    setEtat("envoi");
+    try {
+      const code = await api.offrirAnalyse(dossierId);
+      const url = `${window.location.origin}/lois/analyse-offerte/?c=${encodeURIComponent(code)}`;
+      const texte = `Je t'offre l'analyse approfondie${titre ? ` de « ${titre} »` : " de cette loi"} sur La politique, c'est simple 🎁`;
+      if (navigator.share) {
+        try { await navigator.share({ title: "Une analyse offerte", text: texte, url }); setEtat("partage"); return; } catch { /* annulé : on copie */ }
+      }
+      await navigator.clipboard.writeText(url); setEtat("copie");
+    } catch (e) { setErreur((e as Error).message); setEtat("erreur"); }
+  };
+  return (
+    <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-400/[0.06] p-3.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={offrir} disabled={etat === "envoi"}
+          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-slate-950 shadow-[0_6px_20px_rgba(251,191,36,0.35)] transition hover:brightness-105 disabled:opacity-60">
+          {etat === "copie" ? <><Check size={14} /> Lien du cadeau copié !</> : <><Gift size={14} /> Offrir cette analyse</>}
+        </button>{" "}
+        <span className="text-[12px] leading-snug text-slate-600 dark:text-slate-400">
+          {etat === "erreur" ? <span className="text-rose-600">{erreur}</span>
+            : "Toute personne qui a le lien la lira en entier, sans abonnement."}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function Complete({ a, pro, offrir, offerte }: { a: Analyse; pro: boolean; offrir?: { dossierId: string; titre: string }; offerte?: boolean }) {
   const l = a.analyse_loi || {};
   const mesures = (l.mesures || []).filter(m => plein(m.titre));
   const [ouvertes, setOuvertes] = useState<Set<number>>(() => new Set([0]));
@@ -263,11 +296,12 @@ function Complete({ a, pro }: { a: Analyse; pro: boolean }) {
       {/* En-tête */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300 to-yellow-500 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-slate-950">
-          <Sparkles size={12} /> Analyse {pro ? "Pro" : "Premium"}
+          {offerte ? <><Gift size={12} /> Analyse offerte</> : <><Sparkles size={12} /> Analyse {pro ? "Pro" : "Premium"}</>}
         </span>{" "}
         <span className="text-[11px] font-semibold text-muted-foreground">Rédigée d&apos;après le texte officiel{dateFr(a.generated_at) ? ` · ${dateFr(a.generated_at)}` : ""}</span>
       </div>{" "}
       <h4 className="mt-3 font-staatliches text-3xl uppercase leading-none tracking-tight text-foreground dark:text-white">Analyse détaillée complète</h4>{" "}
+      {offrir && <OffrirAnalyse dossierId={offrir.dossierId} titre={offrir.titre} />}{" "}
       {plein(l.en_une_phrase) && <p className="mt-3 text-[16px] font-semibold leading-snug text-foreground dark:text-white"><Chiffres t={l.en_une_phrase} /></p>}{" "}
       {plein(l.contexte) && <p className="mt-3 text-[14px] leading-relaxed text-slate-700 dark:text-slate-300"><Chiffres t={l.contexte} /></p>}{" "}
 

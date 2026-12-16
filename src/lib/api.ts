@@ -1786,6 +1786,18 @@ export const api = {
     if (error) return null;
     return data as { textes: number; arguments: number; par_texte: { pour: number; contre: number }[]; verifie: boolean; mots: number; generated_at: string } | null;
   },
+  // Analyses OFFERTES (16/12/2026) : un membre Premium/Pro crée (ou retrouve) le lien cadeau d'une analyse approfondie ;
+  // n'importe qui lit l'analyse avec ce lien, sans compte (fonctions security definer, table fermée).
+  offrirAnalyse: async (dossierId: string) => {
+    const { data, error } = await supabase.rpc('offrir_analyse', { p_dossier_id: dossierId });
+    if (error) throw new Error(error.message || "Impossible de créer le lien");
+    return data as string;
+  },
+  getAnalyseOfferte: async (code: string) => {
+    const { data, error } = await supabase.rpc('public_analyse_offerte', { p_code: code });
+    if (error) throw new Error(error.message || "Lien illisible");
+    return data as null | { dossier_id: string; titre: string; titre_officiel: string; offre: "premium" | "pro"; analyse_loi: any; cadre: any; sources: { titre: string; url: string }[]; generated_at: string };
+  },
   getAnalyseApercu: async (dossierId: string) => {
     const { data, error } = await supabase.rpc('public_analyse_apercu', { p_dossier_id: dossierId });
     if (error) return null;

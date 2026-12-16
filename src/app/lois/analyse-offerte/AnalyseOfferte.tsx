@@ -108,7 +108,8 @@ function BarreEssai() {
   const { ouvrir } = useEssaiPremium();
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-amber-400/30 bg-[#0d1222]/95 px-4 py-3 backdrop-blur pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+      {/* pl : la bulle d'aide « ? » du site est en bas à gauche sur téléphone */}
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 pl-[4.5rem] sm:pl-0">
         <p style={playfair} className={`text-[15px] font-bold italic leading-tight sm:text-lg ${OR}`}>Une analyse comme celle-ci pour chaque loi</p>
         <button type="button" onClick={() => ouvrir("analyse_offerte_barre")}
           className="shrink-0 rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 px-4 py-2.5 text-[11px] font-black uppercase tracking-widest text-slate-950 transition hover:brightness-105">

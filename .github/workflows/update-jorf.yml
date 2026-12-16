@@ -54,7 +54,6 @@ jobs:
           # Gratuit d'abord : cle Google AI Studio (aistudio.google.com/apikey).
           # DEEPSEEK_API_KEY ne sert plus que de secours si elle est renseignee.
           LLM_FREE_API_KEY: ${{ secrets.LLM_FREE_API_KEY }}
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           LLM_SECOURS_PAYANT: ${{ vars.LLM_SECOURS_PAYANT }}   # « 1 » : secours deepseek-v4-flash si Gemini sature
         run: npx --yes tsx scripts/update-jorf.ts --days=${{ github.event.inputs.days || '10' }}
 
@@ -69,7 +68,6 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           LLM_FREE_API_KEY: ${{ secrets.LLM_FREE_API_KEY }}
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           LLM_SECOURS_PAYANT: ${{ vars.LLM_SECOURS_PAYANT }}   # « 1 » : secours deepseek-v4-flash si Gemini sature
         run: npx --yes tsx scripts/update-jorf.ts --rattraper-explications
 
@@ -84,6 +82,5 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           LLM_FREE_API_KEY: ${{ secrets.LLM_FREE_API_KEY }}
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           LLM_SECOURS_PAYANT: ${{ vars.LLM_SECOURS_PAYANT }}   # « 1 » : secours deepseek-v4-flash si Gemini sature
         run: npx --yes tsx scripts/update-jorf.ts --rattraper-resumes --days=35 --catchup=10

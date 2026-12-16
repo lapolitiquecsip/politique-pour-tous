@@ -61,7 +61,6 @@ jobs:
           # chaque passage échouait depuis le 29/09 — réunions laissées sans analyse.
           LLM_FREE_API_KEY: ${{ secrets.LLM_FREE_API_KEY }}
           # Secours payant facultatif.
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           # Secours payant ALLUMÉ pour cette tâche (décision de l'éditeur, 18/10/2026) : chaque
           # réunion doit avoir son analyse complète le jour même. Quand le quota gratuit est
           # épuisé, l'analyse passe par deepseek-v4-flash — environ 0,3 centime par réunion.

@@ -672,6 +672,25 @@ async function recevoir(s: SupabaseClient, m: any) {
   if (m.type === "image" || m.type === "document") {
     if (!image) { await texte("Je n'ai pas pu récupérer ce fichier, renvoie-le stp."); return; }
   } else if (!corps) return;
+  // L'avis d'Hippolyte sur une vidéo (16/12) : « avis … » (ou « avis chinois … » / « avis lpcs … ») est rangé avec les
+  // scènes types de la dernière vidéo livrée ; le serveur le rattache aux scènes avant la fabrication suivante
+  // (avis-videos.ts). Deux avis négatifs sur une même scène type la mettent de côté.
+  if (!image && /^avis\b/i.test(corps)) {
+    const avis = corps.replace(/^avis\s*[:\-–]?\s*/i, "").trim();
+    if (!avis) { await texte("Écris ton avis après le mot « avis » (ex. « avis trop lent au début, super la carte »)."); return; }
+    const plat = avis.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const cible = /^chinois\b/.test(plat) ? "chinois" : /^lpcs\b/.test(plat) ? "lpcs" : null;
+    const v = await lireEtat(s, cible ? `derniere_video_${cible}` : "derniere_video");
+    if (!v?.projet) { await texte("Je ne trouve pas de vidéo récente à laquelle rattacher cet avis."); return; }
+    const etat = (await lireEtat(s, "avis_videos")) ?? { liste: [] };
+    const liste = [...(etat.liste ?? []), {
+      id: crypto.randomUUID(), projet: v.projet, video: v.video, titre: v.titre, scenes: v.scenes ?? [],
+      texte: cible ? avis.replace(/^(chinois|lpcs)\s*[:\-–]?\s*/i, "") : avis, recu_le: new Date().toISOString(), traite: false,
+    }].slice(-60);
+    await ecrireEtat(s, "avis_videos", { liste });
+    await texte(`📝 Avis noté pour ${v.projet === "lpcs" ? "LPCS" : "Chinois"} · ${coupe(String(v.titre ?? v.video), 80)}. Je le rattache aux scènes avant la prochaine vidéo.`);
+    return;
+  }
   // Consigne attendue après « Modifier » (pendant une heure) ; les images reçues entre-temps la suivent.
   const modif = await lireEtat(s, "modification");
   if (modif?.demande && Date.now() - Date.parse(modif.depuis) < 3600e3) {

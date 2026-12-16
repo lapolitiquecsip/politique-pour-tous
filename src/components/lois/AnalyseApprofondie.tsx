@@ -72,6 +72,7 @@ export default function AnalyseApprofondie({ dossierId, scrutinId, sujet, repli 
   const [resolu, setResolu] = useState<{ cle: string; dossier: string | null } | null>(null);
   const [lu, setLu] = useState<{ cle: string; data: Analyse | null } | null>(null);
   const [vu, setVu] = useState<{ cle: string; apercu: Apercu | null } | null>(null);
+  const [recue, setRecue] = useState<{ cle: string; data: Analyse | null } | null>(null);
 
   useEffect(() => {
     if (dossierId || !scrutinId) return;
@@ -85,13 +86,18 @@ export default function AnalyseApprofondie({ dossierId, scrutinId, sujet, repli 
     if (loading || !dossier) return;
     let actif = true;
     if (isPremium) api.getAnalyseApprofondie(dossier).then(d => { if (actif) setLu({ cle: dossier, data: d as Analyse | null }); });
-    else api.getAnalyseApercu(dossier).then(a => { if (actif) setVu({ cle: dossier, apercu: a }); });
+    else {
+      // 17/12 : une analyse reçue en cadeau (lien « offerte ») reste lisible par ce compte, même classique.
+      api.getAnalyseRecue(dossier).then(d => { if (actif) setRecue({ cle: dossier, data: d as Analyse | null }); });
+      api.getAnalyseApercu(dossier).then(a => { if (actif) setVu({ cle: dossier, apercu: a }); });
+    }
     return () => { actif = false; };
   }, [dossier, isPremium, loading]);
   const data = dossier === null ? null : dossier && lu?.cle === dossier ? lu.data : undefined;
   const apercu = dossier && vu?.cle === dossier ? vu.apercu : null;
 
   if (loading) return null;
+  if (!isPremium && dossier && recue?.cle === dossier && recue.data) return <Complete a={recue.data} pro={false} offerte />;
   if (!isPremium) return <Verrou apercu={apercu} sujet={sujet} />;
   if (data === undefined) return <div className="h-40 animate-pulse rounded-3xl bg-amber-400/10" />;
   if (!data) {

@@ -1796,7 +1796,18 @@ export const api = {
   getAnalyseOfferte: async (code: string) => {
     const { data, error } = await supabase.rpc('public_analyse_offerte', { p_code: code });
     if (error) throw new Error(error.message || "Lien illisible");
-    return data as null | { dossier_id: string; titre: string; titre_officiel: string; offre: "premium" | "pro"; analyse_loi: any; cadre: any; sources: { titre: string; url: string }[]; generated_at: string };
+    // Sans compte : « verrouille » + sommaire (titres des 6 premières mesures) ; connecté : l'analyse entière, rangée dans son compte.
+    return data as null | { verrouille: boolean; dossier_id: string; titre: string; titre_officiel?: string; offre: "premium" | "pro";
+      mesures?: number; chiffres?: number; titres?: string[];
+      analyse_loi?: any; cadre?: any; sources?: { titre: string; url: string }[]; generated_at?: string };
+  },
+  // Une analyse reçue en cadeau par le membre connecté (même compte classique) : null sinon.
+  getAnalyseRecue: async (dossierId: string) => {
+    const { data: s } = await supabase.auth.getSession();
+    if (!s.session) return null;
+    const { data, error } = await supabase.rpc('analyse_recue', { p_dossier_id: dossierId });
+    if (error) return null;
+    return data as null | { analyse_loi: any; cadre: any; sources: { titre: string; url: string }[]; generated_at: string; offre: string };
   },
   getAnalyseApercu: async (dossierId: string) => {
     const { data, error } = await supabase.rpc('public_analyse_apercu', { p_dossier_id: dossierId });

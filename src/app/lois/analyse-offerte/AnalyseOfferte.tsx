@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Check, Gift, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Gift, Lock, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { Complete, type Analyse } from "@/components/lois/AnalyseApprofondie";
 import { useEssaiPremium } from "@/components/premium/useEssaiPremium";
@@ -16,36 +16,89 @@ type Offerte = Awaited<ReturnType<typeof api.getAnalyseOfferte>>;
 const OR = "bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent";
 const playfair = { fontFamily: "var(--font-playfair), Georgia, serif" };
 
+const CLE_CADEAU = "lpcs.cadeau-analyse";   // lu par /auth/callback : après la confirmation de l'e-mail, on revient ici
+
 export default function AnalyseOfferte() {
   const code = useSearchParams().get("c") || "";
-  const [o, setO] = useState<Offerte | undefined>(undefined);
+  const [o, setO] = useState<{ cle: string; d: Offerte } | undefined>(undefined);
   const [erreur, setErreur] = useState(false);
-  const { isPremium, loading } = usePremium();
+  const { isPremium, loading, userId } = usePremium();
 
+  // Relu quand la session est connue, et à chaque connexion (le cadeau s'ouvre alors).
   useEffect(() => {
-    if (!code) return;
+    if (!code || loading) return;
     let actif = true;
-    api.getAnalyseOfferte(code).then(d => { if (actif) setO(d); }).catch(() => { if (actif) setErreur(true); });
-    void mesurerAction("analyse_offerte_ouverte");
+    const cle = `${code}:${userId || ""}`;
+    api.getAnalyseOfferte(code).then(d => { if (actif) setO({ cle, d }); }).catch(() => { if (actif) setErreur(true); });
     return () => { actif = false; };
-  }, [code]);
+  }, [code, loading, userId]);
+  useEffect(() => { if (code) void mesurerAction("analyse_offerte_ouverte"); }, [code]);
 
   if (!code) return <Message titre="Ce lien cadeau est incomplet" texte="Vérifie le lien reçu, ou découvre les analyses approfondies avec Premium." />;
   if (erreur) return <Message titre="Lien momentanément illisible" texte="Le site n'a pas pu lire ce lien. Réessaie dans un instant." />;
-  if (o === undefined) return <div className="mx-auto max-w-3xl px-4 pt-10"><div className="h-64 animate-pulse rounded-[2rem] bg-amber-400/10" /></div>;
-  if (!o) return <Message titre="Ce lien cadeau n'existe pas" texte="Vérifie le lien reçu, ou découvre les analyses approfondies avec Premium." />;
+  const d = o?.cle === `${code}:${userId || ""}` ? o.d : undefined;
+  if (d === undefined) return <div className="mx-auto max-w-3xl px-4 pt-10"><div className="h-64 animate-pulse rounded-[2rem] bg-amber-400/10" /></div>;
+  if (!d) return <Message titre="Ce lien cadeau n'existe pas" texte="Vérifie le lien reçu, ou découvre les analyses approfondies avec Premium." />;
 
-  const a: Analyse = { analyse_loi: o.analyse_loi, cadre: o.cadre, sources: o.sources || [], generated_at: o.generated_at };
+  if (d.verrouille) return (
+    <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 md:pt-10">
+      <Cadeau offre={d.offre} titre={d.titre} dossierId={d.dossier_id} ouvert={false} />
+      <Ouvrir code={code} d={d} />
+    </main>
+  );
+  const a: Analyse = { analyse_loi: d.analyse_loi, cadre: d.cadre, sources: d.sources || [], generated_at: d.generated_at || "" };
   return (
     <main className="mx-auto max-w-3xl px-4 pb-28 pt-6 md:pt-10">
-      <Cadeau offre={o.offre} titre={o.titre} dossierId={o.dossier_id} />
-      <div className="mt-6"><Complete a={a} pro={o.offre === "pro"} offerte /></div>
-      {!loading && !isPremium && <><Abonnement /><BarreEssai /></>}
+      <Cadeau offre={d.offre} titre={d.titre} dossierId={d.dossier_id} ouvert />
+      <div className="mt-6"><Complete a={a} pro={d.offre === "pro"} offerte /></div>
+      {!isPremium && <><Abonnement /><BarreEssai /></>}
     </main>
   );
 }
 
-function Cadeau({ offre, titre, dossierId }: { offre: "premium" | "pro"; titre: string; dossierId: string }) {
+/** Sans compte : le paquet cadeau. Créer un compte gratuit (ou se connecter) l'ouvre ; l'analyse reste ensuite dans le compte. */
+function Ouvrir({ code, d }: { code: string; d: NonNullable<Offerte> }) {
+  const suite = encodeURIComponent(`/lois/analyse-offerte/?c=${code}`);
+  const garder = () => { try { localStorage.setItem(CLE_CADEAU, code); } catch { /* rien */ } void mesurerAction("analyse_offerte_inscription"); };
+  const titres = (d.titres || []).filter(Boolean);
+  return (
+    <section className="relative mt-6 overflow-hidden rounded-[2rem] border border-amber-400/40 bg-[#0d1222] px-6 py-8 sm:px-10">
+      <div className="text-center">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-amber-300/70 text-amber-300"><Lock size={20} /></span>
+        <h2 style={playfair} className={`mt-4 text-3xl font-bold italic leading-tight sm:text-4xl ${OR}`}>Votre cadeau vous attend</h2>
+        <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-slate-300">
+          Créez votre compte gratuit pour ouvrir l&apos;analyse complète{d.mesures ? ` : ${d.mesures} mesures expliquées une par une` : ""}.
+          Elle restera ensuite dans votre compte.
+        </p>
+      </div>
+      {titres.length > 0 && (
+        <ol className="mx-auto mt-6 max-w-lg space-y-2">
+          {titres.map((t, i) => (
+            <li key={i} className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-yellow-500 text-[11px] font-black text-slate-950">{i + 1}</span>{" "}
+              <span className="flex-1 text-[14px] font-semibold leading-snug text-white">{t}</span>{" "}
+              <Lock size={14} className="mt-1 shrink-0 text-amber-300/80" />
+            </li>
+          ))}
+          {(d.mesures || 0) > titres.length && <li className="pl-9 text-[12px] text-slate-400">… et {(d.mesures || 0) - titres.length} autres mesures, les chiffres clés et le calendrier</li>}
+        </ol>
+      )}
+      <div className="mt-7 text-center">
+        <Link href={`/login/?inscription=1&suite=${suite}`} onClick={garder}
+          className="sword-shine group inline-flex items-center gap-3 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 px-7 py-3.5 font-staatliches text-xl uppercase leading-none tracking-wide text-slate-950 shadow-[0_10px_36px_rgba(251,191,36,0.4)] transition hover:brightness-105 active:scale-[0.98]">
+          Ouvrir mon cadeau · compte gratuit{" "}
+          <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+        </Link>
+        <p className="mt-3 text-[13px] text-slate-400">
+          Déjà un compte ?{" "}<Link href={`/login/?suite=${suite}`} onClick={garder} className="font-semibold text-amber-300 underline">Se connecter</Link>
+        </p>
+        <p className="mt-1 text-[11.5px] text-slate-500">Gratuit · sans carte bancaire · 30 secondes</p>
+      </div>
+    </section>
+  );
+}
+
+function Cadeau({ offre, titre, dossierId, ouvert }: { offre: "premium" | "pro"; titre: string; dossierId: string; ouvert: boolean }) {
   return (
     <section className="relative overflow-hidden rounded-[2rem] border border-amber-400/40 bg-[#0d1222] px-6 py-8 text-center shadow-[0_20px_60px_-20px_rgba(251,191,36,0.45)] sm:px-10">
       <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-56 w-[28rem] -translate-x-1/2 rounded-full bg-amber-400/20 blur-3xl" />
@@ -65,9 +118,11 @@ function Cadeau({ offre, titre, dossierId }: { offre: "premium" | "pro"; titre: 
           <span className="block text-[10px] font-black uppercase tracking-widest text-slate-400">La loi</span>
           <span className="mt-0.5 block text-[15px] font-bold leading-snug text-white">{titre}</span>
         </Link>
-        <p style={playfair} className={`mx-auto mt-6 max-w-lg text-lg italic leading-snug sm:text-xl ${OR}`}>
-          Avec l&apos;abonnement Premium, vous lisez ce type d&apos;analyse approfondie pour chaque loi.
-        </p>
+        {ouvert && (
+          <p style={playfair} className={`mx-auto mt-6 max-w-lg text-lg italic leading-snug sm:text-xl ${OR}`}>
+            Avec l&apos;abonnement Premium, vous lisez ce type d&apos;analyse approfondie pour chaque loi.
+          </p>
+        )}
       </div>
     </section>
   );

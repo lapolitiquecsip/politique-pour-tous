@@ -73,6 +73,10 @@ export default function AuthCallbackPage() {
         // Inscription commencée par « Mon brief » : on y revient pour appliquer ses choix.
         let brief = !url.recuperation && !!data.session.user.user_metadata?.brief && Date.now() - Date.parse(data.session.user.created_at || "") < 7 * 864e5;
         try { brief ||= !!localStorage.getItem("lpcs.brief-en-attente"); } catch { /* rien */ }
+        // 17/12 : inscription commencée depuis une analyse offerte → on retourne ouvrir le cadeau.
+        let cadeau = "";
+        try { cadeau = localStorage.getItem("lpcs.cadeau-analyse") || ""; if (cadeau) localStorage.removeItem("lpcs.cadeau-analyse"); } catch { /* rien */ }
+        if (cadeau && /^[A-Za-z0-9_-]{8,40}$/.test(cadeau)) { setTimeout(() => router.replace(`/lois/analyse-offerte/?c=${cadeau}`), 1200); return; }
         setTimeout(() => router.replace(brief ? "/mon-brief/" : "/dashboard"), 1500);
       } else {
         // Lien ouvert sur un autre appareil que celui de l'inscription : l'adresse

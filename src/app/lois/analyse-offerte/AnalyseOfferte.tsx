@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Check, Gift, Lock, Sparkles } from "lucide-react";
+import { ArrowRight, BellRing, FileText, Gift, Lock, Scale } from "lucide-react";
 import { api } from "@/lib/api";
 import { Complete, type Analyse } from "@/components/lois/AnalyseApprofondie";
 import { useEssaiPremium } from "@/components/premium/useEssaiPremium";
@@ -12,9 +12,10 @@ import { mesurerAction } from "@/lib/mesure";
 
 type Offerte = Awaited<ReturnType<typeof api.getAnalyseOfferte>>;
 
-// Le doré « premium » : Playfair Display (police du site) en dégradé or.
-const OR = "bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent";
-const playfair = { fontFamily: "var(--font-playfair), Georgia, serif" };
+// 17/12/2026 : la page reprend la DA de /premium (bandeau sombre pleine largeur, titres Staatliches,
+// mot-clé en dégradé or, cartes blanches sur fond crème, bouton ambre avec sa ligne de détail).
+const OR = "bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 bg-clip-text text-transparent";
+const BOUTON = "mx-auto flex min-h-[56px] w-full max-w-md flex-col items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 px-6 py-2 text-slate-950 shadow-[0_10px_40px_rgba(251,191,36,0.35)] transition hover:brightness-110";
 
 const CLE_CADEAU = "lpcs.cadeau-analyse";   // lu par /auth/callback : après la confirmation de l'e-mail, on revient ici
 
@@ -37,62 +38,64 @@ export default function AnalyseOfferte() {
   if (!code) return <Message titre="Ce lien cadeau est incomplet" texte="Vérifie le lien reçu, ou découvre les analyses approfondies avec Premium." />;
   if (erreur) return <Message titre="Lien momentanément illisible" texte="Le site n'a pas pu lire ce lien. Réessaie dans un instant." />;
   const d = o?.cle === `${code}:${userId || ""}` ? o.d : undefined;
-  if (d === undefined) return <div className="mx-auto max-w-3xl px-4 pt-10"><div className="h-64 animate-pulse rounded-[2rem] bg-amber-400/10" /></div>;
+  if (d === undefined) return <div className="h-72 animate-pulse bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950" />;
   if (!d) return <Message titre="Ce lien cadeau n'existe pas" texte="Vérifie le lien reçu, ou découvre les analyses approfondies avec Premium." />;
 
   if (d.verrouille) return (
-    <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 md:pt-10">
+    <main className="pb-16">
       <Cadeau offre={d.offre} titre={d.titre} dossierId={d.dossier_id} ouvert={false} />
       <Ouvrir code={code} d={d} />
     </main>
   );
   const a: Analyse = { analyse_loi: d.analyse_loi, cadre: d.cadre, sources: d.sources || [], generated_at: d.generated_at || "" };
   return (
-    <main className="mx-auto max-w-3xl px-4 pb-28 pt-6 md:pt-10">
+    <main className="pb-28">
       <Cadeau offre={d.offre} titre={d.titre} dossierId={d.dossier_id} ouvert />
-      <div className="mt-6"><Complete a={a} pro={d.offre === "pro"} offerte /></div>
+      <div className="mx-auto max-w-3xl px-4 pt-8"><Complete a={a} pro={d.offre === "pro"} offerte /></div>
       {!isPremium && <><Abonnement /><BarreEssai /></>}
     </main>
   );
 }
 
-/** Sans compte : le paquet cadeau. Créer un compte gratuit (ou se connecter) l'ouvre ; l'analyse reste ensuite dans le compte. */
+/** Sans compte : le sommaire verrouillé. Créer un compte gratuit (ou se connecter) ouvre le cadeau ; l'analyse reste ensuite dans le compte. */
 function Ouvrir({ code, d }: { code: string; d: NonNullable<Offerte> }) {
   const suite = encodeURIComponent(`/lois/analyse-offerte/?c=${code}`);
   const garder = () => { try { localStorage.setItem(CLE_CADEAU, code); } catch { /* rien */ } void mesurerAction("analyse_offerte_inscription"); };
   const titres = (d.titres || []).filter(Boolean);
   return (
-    <section className="relative mt-6 overflow-hidden rounded-[2rem] border border-amber-400/40 bg-[#0d1222] px-6 py-8 sm:px-10">
-      <div className="text-center">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-amber-300/70 text-amber-300"><Lock size={20} /></span>
-        <h2 style={playfair} className={`mt-4 text-3xl font-bold italic leading-tight sm:text-4xl ${OR}`}>Votre cadeau vous attend</h2>
-        <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-slate-300">
-          Créez votre compte gratuit pour ouvrir l&apos;analyse complète{d.mesures ? ` : ${d.mesures} mesures expliquées une par une` : ""}.
-          Elle restera ensuite dans votre compte.
+    <section className="px-4 pt-10 md:pt-14">
+      <div className="mx-auto max-w-3xl">
+        <h2 className="text-center font-staatliches text-3xl uppercase tracking-tight text-foreground md:text-5xl">Ce que contient votre cadeau</h2>{" "}
+        <p className="mx-auto mt-2 max-w-xl text-center text-[15px] leading-relaxed text-muted-foreground">
+          {d.mesures ? `${d.mesures} mesures expliquées une par une : ce qui existait avant, ce qui change, pour qui et à partir de quand.` : "Chaque mesure expliquée : ce qui existait avant, ce qui change, pour qui et à partir de quand."}
         </p>
-      </div>
-      {titres.length > 0 && (
-        <ol className="mx-auto mt-6 max-w-lg space-y-2">
-          {titres.map((t, i) => (
-            <li key={i} className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-yellow-500 text-[11px] font-black text-slate-950">{i + 1}</span>{" "}
-              <span className="flex-1 text-[14px] font-semibold leading-snug text-white">{t}</span>{" "}
-              <Lock size={14} className="mt-1 shrink-0 text-amber-300/80" />
-            </li>
-          ))}
-          {(d.mesures || 0) > titres.length && <li className="pl-9 text-[12px] text-slate-400">… et {(d.mesures || 0) - titres.length} autres mesures, les chiffres clés et le calendrier</li>}
-        </ol>
-      )}
-      <div className="mt-7 text-center">
-        <Link href={`/login/?inscription=1&suite=${suite}`} onClick={garder}
-          className="sword-shine group inline-flex items-center gap-3 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 px-7 py-3.5 font-staatliches text-xl uppercase leading-none tracking-wide text-slate-950 shadow-[0_10px_36px_rgba(251,191,36,0.4)] transition hover:brightness-105 active:scale-[0.98]">
-          Ouvrir mon cadeau · compte gratuit{" "}
-          <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
-        </Link>
-        <p className="mt-3 text-[13px] text-slate-400">
-          Déjà un compte ?{" "}<Link href={`/login/?suite=${suite}`} onClick={garder} className="font-semibold text-amber-300 underline">Se connecter</Link>
-        </p>
-        <p className="mt-1 text-[11.5px] text-slate-500">Gratuit · sans carte bancaire · 30 secondes</p>
+        {titres.length > 0 && (
+          <ol className="mt-6 grid gap-3">
+            {titres.map((t, i) => (
+              <li key={i} className="flex items-center gap-4 rounded-3xl border border-border bg-card p-4 shadow-sm">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-[18px] font-black leading-none text-slate-950">{i + 1}</span>{" "}
+                <span className="flex-1 text-[15px] font-black leading-snug text-foreground">{t}</span>{" "}
+                <Lock size={16} className="shrink-0 text-muted-foreground" />
+              </li>
+            ))}
+          </ol>
+        )}
+        {(d.mesures || 0) > titres.length && titres.length > 0 && (
+          <p className="mt-3 text-center text-[13.5px] font-bold text-muted-foreground">… et {(d.mesures || 0) - titres.length} autres mesures, les chiffres clés et le calendrier</p>
+        )}
+        <div className="mx-auto mt-8 max-w-3xl rounded-3xl border border-amber-300/70 bg-amber-50/70 p-5 text-center dark:border-amber-500/30 dark:bg-amber-950/20 md:p-6">
+          <h3 className="text-[17px] font-black text-foreground">Pour ouvrir votre cadeau</h3>{" "}
+          <p className="mx-auto mt-1.5 max-w-md text-[14px] leading-relaxed text-slate-700 dark:text-slate-300">
+            Créez votre compte gratuit : l&apos;analyse s&apos;ouvre aussitôt et reste dans votre compte.
+          </p>
+          <Link href={`/login/?inscription=1&suite=${suite}`} onClick={garder} className={`${BOUTON} mt-4`}>
+            <span className="flex items-center gap-2 text-[16px] font-black">Ouvrir mon cadeau <ArrowRight size={18} /></span>
+            <span className="text-[11.5px] font-bold text-slate-900/70">compte gratuit · sans carte bancaire · 30 secondes</span>
+          </Link>
+          <p className="mt-3 text-[13.5px] font-bold text-muted-foreground">
+            Déjà un compte ?{" "}<Link href={`/login/?suite=${suite}`} onClick={garder} className="text-amber-800 underline underline-offset-4 dark:text-amber-300">Se connecter</Link>
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -100,27 +103,29 @@ function Ouvrir({ code, d }: { code: string; d: NonNullable<Offerte> }) {
 
 function Cadeau({ offre, titre, dossierId, ouvert }: { offre: "premium" | "pro"; titre: string; dossierId: string; ouvert: boolean }) {
   return (
-    <section className="relative overflow-hidden rounded-[2rem] border border-amber-400/40 bg-[#0d1222] px-6 py-8 text-center shadow-[0_20px_60px_-20px_rgba(251,191,36,0.45)] sm:px-10">
-      <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-56 w-[28rem] -translate-x-1/2 rounded-full bg-amber-400/20 blur-3xl" />
-      <div className="relative">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-950 shadow-[0_8px_30px_rgba(251,191,36,0.5)]">
-          <Gift size={26} strokeWidth={2.2} />
-        </span>
-        <p className="mt-5 text-[11px] font-black uppercase tracking-[0.3em] text-amber-300/90">Un cadeau pour vous</p>
-        <h1 style={playfair} className={`mt-2 text-4xl font-bold italic leading-tight sm:text-5xl ${OR}`}>
-          Cette analyse vous est offerte
-        </h1>
-        <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-slate-300">
-          Un membre <span className="font-bold text-amber-300">{offre === "pro" ? "Pro" : "Premium"}</span>{" "}de La politique, c&apos;est simple
-          vous offre l&apos;analyse approfondie de cette loi, réservée d&apos;habitude aux abonnés.
-        </p>
-        <Link href={`/lois/texte/${dossierId}/`} className="mx-auto mt-5 block max-w-xl rounded-2xl border border-white/10 bg-white/[0.05] px-5 py-3.5 text-left transition hover:bg-white/[0.08]">
-          <span className="block text-[10px] font-black uppercase tracking-widest text-slate-400">La loi</span>
+    <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 px-4 pb-12 pt-10 text-white md:py-20">
+      <div aria-hidden className="absolute inset-0 opacity-20">
+        <div className="absolute left-[10%] top-10 h-72 w-72 rounded-full bg-amber-500 blur-[120px]" />{" "}
+        <div className="absolute bottom-0 right-[10%] h-60 w-60 rounded-full bg-fuchsia-600 blur-[110px]" />
+      </div>{" "}
+      <div className="relative z-10 mx-auto max-w-4xl text-center">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-amber-300">
+          <Gift size={13} /> Offert par un membre {offre === "pro" ? "Pro" : "Premium"}
+        </span>{" "}
+        <h1 className="mt-5 font-staatliches text-[3.2rem] uppercase leading-[0.9] tracking-tight md:text-8xl">
+          <span className="text-white">Une analyse</span>{" "}
+          <span className={OR}>offerte.</span>
+        </h1>{" "}
+        <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-white/75 md:text-xl">
+          L&apos;analyse approfondie de cette loi, réservée d&apos;habitude aux abonnés Premium, vous est offerte.
+        </p>{" "}
+        <Link href={`/lois/texte/${dossierId}/`} className="mx-auto mt-6 block max-w-xl rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-3.5 text-left transition hover:bg-white/[0.1]">
+          <span className="block text-[10px] font-black uppercase tracking-widest text-amber-300">La loi</span>{" "}
           <span className="mt-0.5 block text-[15px] font-bold leading-snug text-white">{titre}</span>
         </Link>
         {ouvert && (
-          <p style={playfair} className={`mx-auto mt-6 max-w-lg text-lg italic leading-snug sm:text-xl ${OR}`}>
-            Avec l&apos;abonnement Premium, vous lisez ce type d&apos;analyse approfondie pour chaque loi.
+          <p className="mx-auto mt-4 max-w-xl text-[13.5px] font-bold text-white/60">
+            Avec Premium, vous lisez une analyse comme celle-ci pour chaque loi.
           </p>
         )}
       </div>
@@ -131,29 +136,31 @@ function Cadeau({ offre, titre, dossierId, ouvert }: { offre: "premium" | "pro";
 function Abonnement() {
   const { ouvrir } = useEssaiPremium();
   const atouts = [
-    "Une analyse approfondie comme celle-ci pour chaque loi votée",
-    "Chaque mesure : ce qui existait avant, ce qui change après",
-    "Les votes de vos élus et des alertes sur les sujets qui vous concernent",
+    { Icone: FileText, titre: "Chaque loi analysée", texte: "Une analyse approfondie comme celle-ci pour chaque texte voté." },
+    { Icone: Scale, titre: "Avant / après", texte: "Pour chaque mesure : ce qui existait, ce qui change, pour qui." },
+    { Icone: BellRing, titre: "Vos élus, vos sujets", texte: "Les votes de vos élus et des alertes sur ce qui vous concerne." },
   ];
   return (
-    <section className="mt-8 rounded-[2rem] border border-amber-400/40 bg-[#0d1222] px-6 py-8 text-center sm:px-10">
-      <Sparkles className="mx-auto text-amber-300" size={22} />
-      <h2 style={playfair} className={`mt-3 text-3xl font-bold italic leading-tight ${OR}`}>Vous avez aimé ?</h2>
-      <p className="mt-2 text-[15px] text-slate-300">Avec Premium, ce n&apos;est pas une analyse : c&apos;est toutes les lois.</p>
-      <ul className="mx-auto mt-5 grid max-w-md gap-2 text-left">
-        {atouts.map(t => (
-          <li key={t} className="flex items-start gap-2.5 text-[13.5px] text-slate-200">
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-300"><Check size={12} strokeWidth={3} /></span>{" "}
-            {t}
-          </li>
-        ))}
-      </ul>
-      <button type="button" onClick={() => ouvrir("analyse_offerte")}
-        className="sword-shine group mt-7 inline-flex items-center gap-3 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 px-7 py-3.5 font-staatliches text-xl uppercase leading-none tracking-wide text-slate-950 shadow-[0_10px_36px_rgba(251,191,36,0.4)] transition hover:brightness-105 active:scale-[0.98]">
-        Essayer Premium · 7 jours offerts{" "}
-        <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
-      </button>
-      <p className="mt-2.5 text-[11.5px] text-slate-400">Sans engagement · résiliable à tout moment · <Link href="/premium/?offres=1" className="underline hover:text-slate-200">voir les offres</Link></p>
+    <section className="px-4 pt-12 md:pt-16">
+      <div className="mx-auto max-w-5xl">
+        <h2 className="text-center font-staatliches text-3xl uppercase tracking-tight text-foreground md:text-5xl">Toutes les lois, en premium</h2>{" "}
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          {atouts.map(({ Icone, titre, texte }) => (
+            <div key={titre} className="flex flex-col rounded-3xl border border-border bg-card p-5 shadow-sm">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400 text-slate-950"><Icone size={21} /></span>{" "}
+              <h3 className="mt-3 text-[17px] font-black leading-snug text-foreground">{titre}</h3>{" "}
+              <p className="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{texte}</p>
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={() => ouvrir("analyse_offerte")} className={`${BOUTON} mt-8`}>
+          <span className="flex items-center gap-2 text-[16px] font-black">Essayer Premium 7 jours gratuits <ArrowRight size={18} /></span>
+          <span className="text-[11.5px] font-bold text-slate-900/70">sans engagement · résiliable à tout moment</span>
+        </button>
+        <Link href="/premium/?offres=1" className="mx-auto mt-3 flex items-center justify-center gap-1.5 text-[13.5px] font-bold text-muted-foreground underline underline-offset-4 hover:text-foreground">
+          Voir les offres <ArrowRight size={14} />
+        </Link>
+      </div>
     </section>
   );
 }
@@ -162,13 +169,13 @@ function Abonnement() {
 function BarreEssai() {
   const { ouvrir } = useEssaiPremium();
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-amber-400/30 bg-[#0d1222]/95 px-4 py-3 backdrop-blur pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-slate-950/95 px-4 py-3 backdrop-blur pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
       {/* pl : la bulle d'aide « ? » du site est en bas à gauche sur téléphone */}
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 pl-[4.5rem] sm:pl-0">
-        <p style={playfair} className={`text-[15px] font-bold italic leading-tight sm:text-lg ${OR}`}>Une analyse comme celle-ci pour chaque loi</p>
+        <p className="font-staatliches text-xl uppercase leading-none tracking-tight text-white sm:text-2xl">Chaque loi, <span className={OR}>en premium</span></p>
         <button type="button" onClick={() => ouvrir("analyse_offerte_barre")}
-          className="shrink-0 rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 px-4 py-2.5 text-[11px] font-black uppercase tracking-widest text-slate-950 transition hover:brightness-105">
-          7 jours offerts
+          className="shrink-0 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2.5 text-[13px] font-black text-slate-950 transition hover:brightness-110">
+          7 jours gratuits
         </button>
       </div>
     </div>
@@ -178,10 +185,10 @@ function BarreEssai() {
 function Message({ titre, texte }: { titre: string; texte: string }) {
   return (
     <main className="mx-auto max-w-xl px-4 pb-16 pt-16 text-center">
-      <Gift className="mx-auto text-amber-500" size={32} />
-      <h1 style={playfair} className="mt-4 text-3xl font-bold italic text-foreground dark:text-white">{titre}</h1>
+      <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400 text-slate-950"><Gift size={21} /></span>
+      <h1 className="mt-4 font-staatliches text-4xl uppercase leading-none tracking-tight text-foreground">{titre}</h1>
       <p className="mt-3 text-[15px] text-muted-foreground">{texte}</p>
-      <Link href="/premium/?offres=1" className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 to-yellow-500 px-5 py-3 text-sm font-black uppercase tracking-widest text-slate-950">
+      <Link href="/premium/?offres=1" className="mt-6 inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 px-5 text-[15px] font-black text-slate-950 shadow-md transition hover:brightness-110">
         Découvrir Premium <ArrowRight size={16} />
       </Link>
     </main>

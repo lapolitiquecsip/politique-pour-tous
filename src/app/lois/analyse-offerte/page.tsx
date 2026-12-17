@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-3xl px-4 pt-10"><div className="h-64 animate-pulse rounded-[2rem] bg-amber-400/10" /></div>}>
+    <Suspense fallback={<div className="h-72 animate-pulse bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950" />}>
       <AnalyseOfferte />
     </Suspense>
   );

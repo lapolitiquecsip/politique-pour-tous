@@ -8,7 +8,7 @@ import SenatorCard, { Senator } from "@/components/senators/SenatorCard";
 import { usePremium } from "@/lib/hooks/usePremium";
 import { supabase } from "@/lib/supabase";
 import { getDepartmentName } from "@/lib/department-mapping";
-import { getFullPartyName } from "@/lib/party-utils";
+import { nomGroupeSenateur } from "@/lib/senate-groups";
 
 /**
  * Trouver son sénateur.
@@ -31,9 +31,9 @@ export default function SenatorClient() {
 
   useEffect(() => {
     // ⚠️ NE PAS faire select("*") : la table embarque de gros champs (biography, bio JSON) :
-    // ~2 Mo pour 352 sénateurs. La liste n'affiche que ces 7 colonnes → ≈ 100 Ko.
+    // ~2 Mo pour 352 sénateurs. La liste n'affiche que ces 8 colonnes → ≈ 100 Ko.
     supabase.from("senators")
-      .select("id, first_name, last_name, party, department, slug, photo_url")
+      .select("id, first_name, last_name, party, senate_group, department, slug, photo_url")
       .neq("sitting", false)   // sénateurs en fonction seulement (les sortants gardent leur fiche)
       .order("last_name", { ascending: true })
       .then(({ data }) => { if (data) setSenators(data as Senator[]); setLoading(false); });
@@ -86,7 +86,7 @@ export default function SenatorClient() {
                     : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-600 text-sm font-black text-white">{s.first_name[0]}{s.last_name[0]}</span>}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold text-foreground">{s.first_name} {s.last_name}</span>{" "}
-                    <span className="block truncate text-xs text-muted-foreground">{getFullPartyName(s.party)} · {s.department}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{nomGroupeSenateur(s.senate_group, s.party)} · {s.department}</span>
                   </span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
                 </Link>

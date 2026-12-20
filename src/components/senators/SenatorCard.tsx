@@ -4,12 +4,14 @@ import { useState, memo, useMemo } from "react";
 import Link from "next/link";
 import { ChevronRight, Lock } from "lucide-react";
 import { getFullPartyName } from "@/lib/party-utils";
+import { groupeSenat, nomGroupeSenateur } from "@/lib/senate-groups";
 
 export interface Senator {
   id: string;
   first_name: string;
   last_name: string;
-  party: string;
+  party: string | null;
+  senate_group?: string | null;
   department: string;
   slug: string;
   photo_url: string;
@@ -35,7 +37,7 @@ export const SenatorCard = memo(function SenatorCard({
   senator: Senator; 
   isBlurred?: boolean;
 }) {
-  const expandedParty = getFullPartyName(senator.party);
+  const expandedParty = getFullPartyName(senator.party || "");
   const colorClass = partyColors[expandedParty] || "bg-slate-500";
   const initials = `${senator.first_name.charAt(0)}${senator.last_name.charAt(0)}`;
   
@@ -99,8 +101,8 @@ function SenatorContent({ senator, isBlurred, imgError, setImgError, initials, c
         {senator.first_name} {senator.last_name}
       </h3>{" "}
       
-      <span className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wider rounded-full text-white mb-3 ${colorClass} max-w-full truncate block`}>
-        {getFullPartyName(senator.party)}
+      <span className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wider rounded-full text-white mb-3 ${colorClass} max-w-full truncate block`} style={senator.senate_group ? { backgroundColor: groupeSenat(senator.senate_group).color } : undefined}>
+        {nomGroupeSenateur(senator.senate_group, senator.party)}
       </span>{" "}
       
       <p className="text-muted-foreground text-sm">

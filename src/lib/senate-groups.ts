@@ -11,6 +11,8 @@
  * la droite ; il sert à ranger les barres et les légendes dans un ordre que le
  * lecteur reconnaît, plutôt que par effectif décroissant.
  */
+import { getFullPartyName } from "./party-utils";
+
 export type SenateGroup = { label: string; color: string; order: number; slug?: string };
 
 export const SENATE_GROUPS: Record<string, SenateGroup> = {
@@ -32,6 +34,10 @@ export const SENATE_GROUPS: Record<string, SenateGroup> = {
 
 /** Groupe inconnu : gris neutre plutôt qu'une couleur prise au hasard. */
 export const GROUPE_INCONNU: SenateGroup = { label: "Autre", color: "#8D949A", order: 8 };
+
+/** Groupe à afficher pour un sénateur ; le parti ne sert que de repli (il peut être vide). */
+export const nomGroupeSenateur = (groupe: string | null | undefined, parti: string | null | undefined): string =>
+  groupe && !/^aucun/i.test(groupe) ? groupeSenat(groupe).label : parti ? getFullPartyName(parti) : "Groupe non renseigné";
 
 export const groupeSenat = (code: string | null | undefined): SenateGroup =>
   (code && SENATE_GROUPS[code]) || { ...GROUPE_INCONNU, label: code || "Sans groupe" };

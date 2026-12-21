@@ -25,7 +25,6 @@ import { usePremium } from "@/lib/hooks/usePremium";
 import VotesAmendementsElu from "@/components/votes/VotesAmendementsElu";
 import AmendementsDepute from "@/components/deputies/AmendementsDepute";
 import QuandVisible from "@/components/shared/QuandVisible";
-import { getFullPartyName } from "@/lib/party-utils";
 import { api } from "@/lib/api";
 import { enjeuxDesScrutins, fichierEnjeux } from "@/lib/enjeux-statiques";
 import { useBioFraiche } from "@/lib/hooks/useBioFraiche";
@@ -37,7 +36,7 @@ import RemunerationInfo from "@/components/shared/RemunerationInfo";
 import MandateEndedBanner from "@/components/shared/MandateEndedBanner";
 import ParallelRoles from "@/components/shared/ParallelRoles";
 import StructuredBio from "@/components/shared/StructuredBio";
-import { groupeSenat } from "@/lib/senate-groups";
+import { groupeSenat, nomGroupeSenateur } from "@/lib/senate-groups";
 import InstitutionalRoleBanner from "@/components/shared/InstitutionalRoleBanner";
 import FonctionsOfficielles from "@/components/shared/FonctionsOfficielles";
 import InitiativeRank from "@/components/shared/InitiativeRank";
@@ -249,7 +248,7 @@ export default function SenatorClient({ senator, embedded }: { senator: any; emb
                        <div className="min-w-0">
                          <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Groupe Politique</p>{" "}
                          <p className="font-bold text-foreground dark:text-white truncate">
-                           {getFullPartyName(senator.party)}
+                           {nomGroupeSenateur(senator.senate_group, senator.party)}
                          </p>{" "}
                          {partyLink && (
                            <span className="text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-300 inline-flex items-center gap-1 mt-1.5 bg-amber-50 dark:bg-amber-500/10 px-2 py-1 rounded-lg group-hover/party:bg-amber-100 transition-colors">Voir la fiche du parti <ArrowRight className="w-3 h-3" /></span>

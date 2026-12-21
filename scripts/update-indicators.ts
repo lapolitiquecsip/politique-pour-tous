@@ -935,7 +935,7 @@ async function collectImmigrationInsee(): Promise<any[]> {
 /**
  * Le SSMSI publie la délinquance enregistrée sur data.gouv, à la commune, au département
  * et à la région. On prend la base RÉGIONALE : 350 Ko contre 40 Mo pour la communale, et
- * la somme des régions donne exactement le total national.
+ * on présente la somme régionale sans supposer un dédoublonnage national.
  *
  * L'adresse du fichier porte un horodatage de fabrication qui change à chaque
  * republication : on la RÉSOUT à chaque passage par l'API de data.gouv plutôt que de la
@@ -947,11 +947,11 @@ async function collectImmigrationInsee(): Promise<any[]> {
 const SSMSI_DATASET = "621df2954fa5a3b5a023e23c";
 
 /** Indicateurs retenus, tels qu'écrits dans le fichier — ils servent de clé de filtre. */
-const DELINQUANCE: { code: string; indicateur: string; label: string; ordre: number }[] = [
-  { code: "secu_homicides", indicateur: "Homicides", label: "Homicides", ordre: 1 },
-  { code: "secu_intrafamiliales", indicateur: "Violences physiques intrafamiliales", label: "Violences intrafamiliales", ordre: 2 },
-  { code: "secu_cambriolages", indicateur: "Cambriolages de logement", label: "Cambriolages de logement", ordre: 3 },
-  { code: "secu_stupefiants", indicateur: "Trafic de stupéfiants", label: "Trafic de stupéfiants", ordre: 4 },
+const DELINQUANCE: { code: string; indicateur: string; label: string; unit: string; ordre: number }[] = [
+  { code: "secu_homicides", indicateur: "Homicides", label: "Homicides", unit: "victimes", ordre: 1 },
+  { code: "secu_intrafamiliales", indicateur: "Violences physiques intrafamiliales", label: "Violences intrafamiliales", unit: "victimes", ordre: 2 },
+  { code: "secu_cambriolages", indicateur: "Cambriolages de logement", label: "Cambriolages de logement", unit: "infractions", ordre: 3 },
+  { code: "secu_stupefiants", indicateur: "Trafic de stupéfiants", label: "Trafic de stupéfiants", unit: "personnes mises en cause", ordre: 4 },
 ];
 
 async function collectSecurite(): Promise<any[]> {
@@ -1009,11 +1009,11 @@ async function collectSecurite(): Promise<any[]> {
 
     return {
       code: d.code, theme: "securite", sort_order: d.ordre,
-      label: d.label, unit: "faits", better_when: "down",
+      label: d.label, unit: d.unit, better_when: "down",
       value: valeur,
       sub: taux
-        ? `soit ${taux.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} pour 100 000 habitants — faits enregistrés par la police et la gendarmerie`
-        : "faits enregistrés par la police et la gendarmerie",
+        ? `soit ${taux.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} pour 100 000 habitants — somme des données régionales de la police et de la gendarmerie`
+        : "somme des données régionales de la police et de la gendarmerie",
       period: derniere, period_label: derniere,
       history: histoire,
       source: "SSMSI — ministère de l'Intérieur",

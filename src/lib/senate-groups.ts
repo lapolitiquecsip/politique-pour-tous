@@ -27,8 +27,8 @@ export const SENATE_GROUPS: Record<string, SenateGroup> = {
   UC: { label: "Union Centriste et Indép.", color: "#F2960F", order: 5, slug: "union-centriste" },
   "Les Indépendants": { label: "Les Indépendants", color: "#5B9BD5", order: 6, slug: "les-independants" },
   "Les Républicains": { label: "Les Républicains", color: "#2E5AAC", order: 7, slug: "les-republicains" },
-  // Groupe constitué en octobre 2026 autour des sénateurs RN (présidente : Edwige Diaz).
-  UNT: { label: "Union Nationale (RN)", color: "#1F2F7A", order: 8, slug: "rassemblement-national" },
+  // Groupe constitué en octobre 2026 autour des sénateurs RN (présidente : Edwige Diaz). Intitulé officiel : senat.fr/senateurs/grp.html.
+  UNT: { label: "Union Nationale pour les Territoires", color: "#1F2F7A", order: 8, slug: "rassemblement-national" },
   NI: { label: "Non inscrits", color: "#8D949A", order: 9, slug: "non-inscrits" },
 };
 

@@ -884,6 +884,11 @@ function CandidatesContent() {
           <p className="mx-auto mt-6 hidden max-w-2xl text-lg font-medium italic tracking-tight text-muted-foreground md:block md:text-xl">
             Tous les candidats officiellement déclarés, leur parcours détaillé et l'actualité de la campagne, actualisés automatiquement.
           </p>{" "}
+          {/* Quiz (22/12/2026) : demandé par les lecteurs, gratuit, sans compte, réponses jamais envoyées. */}
+          <Link href="/presidentielles-2027/quiz/" onClick={() => void mesurerAction("quiz_lien_presidentielle")}
+            className="mx-auto mt-4 flex max-w-md items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3 text-[14px] font-black uppercase tracking-wide text-primary-foreground shadow-sm transition hover:opacity-90 md:mt-6 md:inline-flex">
+            <HelpCircle size={17} /> Quiz : de quel candidat êtes-vous le plus proche&nbsp;? <ArrowRight size={16} />
+          </Link>{" "}
           {/* Onglets Candidats / Positions / Enjeux / Dynamiques */}
           <div className="mx-auto mt-5 grid max-w-md grid-cols-4 gap-1 rounded-2xl border border-border bg-card p-1 shadow-sm md:mt-8 md:inline-flex md:max-w-none md:rounded-full">
             {([["candidats", "Candidats"], ["positions", "Positions"], ["enjeux", "Enjeux"], ["dynamiques", "Dynamiques"]] as const).map(([key, label]) => (

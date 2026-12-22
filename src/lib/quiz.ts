@@ -8,8 +8,10 @@
  * - position du candidat : -2, -1, +1, +2, toujours sourcée et validée ; inconnue = la question ne compte pas pour lui ;
  * - proximité sur une question = 1 - |réponse - position| / 4 (1 = même position, 0 = opposés) ;
  * - score = moyenne pondérée des proximités sur les questions où l'internaute ET le candidat ont une position ;
- * - un candidat n'est classé que s'il a une position connue sur au moins 60 % des questions du quiz, et au moins
- *   MIN_COMMUNES questions en commun avec l'internaute ; sinon il est listé à part, sans score.
+ * - un candidat n'est classé que s'il a une position connue sur au moins 60 % des questions du quiz express (30) ou
+ *   40 % du quiz complet (100) (choix d'Hippolyte du 22/12/2026 : même les candidats les plus documentés n'ont pas de
+ *   position sourcée sur 60 des 100 questions), et au moins minCommunes questions en commun avec l'internaute ;
+ *   sinon il est listé à part, sans score.
  */
 export type Reponse = -2 | -1 | 0 | 1 | 2 | null;
 export type PositionQuiz = { q: number; p: -2 | -1 | 1 | 2; t: "programme" | "vote" | "declaration"; url: string; x: string; e: string | null };
@@ -17,7 +19,7 @@ export type CandidatQuiz = { id: string; slug: string; nom: string; parti: strin
 export type QuestionQuiz = { num: number; theme: string; affirmation: string; explication: string | null; dans_30: boolean };
 export type DonneesQuiz = { questions: QuestionQuiz[]; candidats: CandidatQuiz[]; maj_le: string | null };
 
-export const SEUIL_COUVERTURE = 0.6;
+export const seuilCouverture = (nbQuestions: number) => (nbQuestions <= 30 ? 0.6 : 0.4);
 export const minCommunes = (nbQuestions: number) => (nbQuestions <= 30 ? 8 : 20);
 
 export type Resultat = {
@@ -49,7 +51,7 @@ export function calculer(questions: QuestionQuiz[], candidats: CandidatQuiz[], r
       const a = th.get(t) ?? { s: 0, w: 0, n: 0 };
       a.s += v * w; a.w += w; a.n++; th.set(t, a);
     }
-    const classe = couverture >= SEUIL_COUVERTURE && communes >= mini;
+    const classe = couverture >= seuilCouverture(questions.length) && communes >= mini;
     return {
       candidat: c, classe, communes, couverture,
       score: classe && poids ? Math.round((somme / poids) * 100) : null,

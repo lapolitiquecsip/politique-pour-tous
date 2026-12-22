@@ -9,7 +9,8 @@ import { refusSiHorsEquipe } from "../_shared/equipe.ts";
  *   POST { action: "position", candidat, question, champs }   → modifie une position (position, source_type, source_url,
  *                                            extrait, explication, statut) ; une position modifiée à la main est « valide »
  *   POST { action: "valider_candidat", candidat, avec_non_verifiees? } → le candidat passe en ligne : ses positions proposées
- *                                            dont la citation a été retrouvée deviennent « valide » (les non vérifiées aussi si demandé)
+ *                                            dont la citation a été retrouvée deviennent « valide » (les non vérifiées aussi si demandé) ;
+ *                                            les DOUTEUSES (seconde lecture) restent proposées, à valider une par une
  *   POST { action: "retirer_candidat", candidat }              → le candidat sort du quiz (positions gardées)
  * ACCÈS : équipe connectée à DAEDALUS (jeton Firebase) ou clé service. Déploiement : --no-verify-jwt.
  */
@@ -97,6 +98,8 @@ Deno.serve(async (req) => {
       let q = db.from("quiz_positions").update({ statut: "valide", valide_par: qui, valide_le: maintenant })
         .eq("candidate_id", b.candidat).eq("statut", "propose").not("position", "is", null);
       if (!b.avec_non_verifiees) q = q.eq("verifie", true);
+      // les positions jugées douteuses à la seconde lecture restent « proposées » : à valider une par une
+      q = q.or("relecture.is.null,relecture.not.like.douteux*");
       const { error: e1 } = await q;
       if (e1) throw e1;
       const { error: e2 } = await db.from("quiz_candidats").upsert({ candidate_id: b.candidat, statut: "valide", valide_par: qui, valide_le: maintenant, maj_le: maintenant }, { onConflict: "candidate_id" });

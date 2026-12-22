@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import DonneesStructurees from "@/components/seo/DonneesStructurees";
+import HorsQuiz from "@/components/presidentielles/HorsQuiz";
 import { SITE, ID_ORGANISATION, ID_SITE, enBref, filAriane } from "@/lib/geo";
 
 // La page de cette rubrique est un composant client : son titre et sa description
@@ -42,7 +43,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <>
       {children}
       {candidats.length > 0 && (
-        <>
+        <HorsQuiz>
           <DonneesStructurees donnees={[
             {
               "@context": "https://schema.org",
@@ -84,7 +85,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
               </ul>
             </div>
           </section>
-        </>
+        </HorsQuiz>
       )}
     </>
   );

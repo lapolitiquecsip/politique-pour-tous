@@ -77,6 +77,14 @@ export default function AuthCallbackPage() {
         let cadeau = "";
         try { cadeau = localStorage.getItem("lpcs.cadeau-analyse") || ""; if (cadeau) localStorage.removeItem("lpcs.cadeau-analyse"); } catch { /* rien */ }
         if (cadeau && /^[A-Za-z0-9_-]{8,40}$/.test(cadeau)) { setTimeout(() => router.replace(`/lois/analyse-offerte/?c=${cadeau}`), 1200); return; }
+        // 22/12 : inscription commencée à la fin du quiz présidentielle → on y retourne voir son résultat (24 h au plus).
+        let quiz = false;
+        try {
+          const q = JSON.parse(localStorage.getItem("lpcs.quiz-inscription") || "null");
+          quiz = !!q && Date.now() - Number(q.depuis) < 864e5;
+          localStorage.removeItem("lpcs.quiz-inscription");
+        } catch { /* rien */ }
+        if (quiz) { setTimeout(() => router.replace("/presidentielles-2027/quiz/"), 1200); return; }
         setTimeout(() => router.replace(brief ? "/mon-brief/" : "/dashboard"), 1500);
       } else {
         // Lien ouvert sur un autre appareil que celui de l'inscription : l'adresse

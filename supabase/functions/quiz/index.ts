@@ -43,10 +43,20 @@ Deno.serve(async (req) => {
         if (c.error) throw c.error;
         return json({ candidat: { ...c.data, statut: k.data?.statut ?? "a_valider", valide_le: k.data?.valide_le ?? null }, questions: q.data ?? [], positions: p.data ?? [] });
       }
+      // 23/12 : PostgREST rend 1 000 lignes au plus (3 600 positions) : sans pages, les candidats après « C » affichaient 0.
+      const toutesPositions = async () => {
+        const data: any[] = [];
+        for (let de = 0; ; de += 1000) {
+          const r = await db.from("quiz_positions").select("candidate_id, position, verifie, relecture, statut").order("candidate_id").order("question").range(de, de + 999);
+          if (r.error) return { data: null, error: r.error };
+          data.push(...(r.data ?? []));
+          if ((r.data ?? []).length < 1000) return { data, error: null };
+        }
+      };
       const [c, k, p] = await Promise.all([
         db.from("presidential_candidates").select("id, slug, full_name, party, photo_url").eq("status", "declared").order("full_name"),
         db.from("quiz_candidats").select("candidate_id, statut, valide_le"),
-        db.from("quiz_positions").select("candidate_id, position, verifie, relecture, statut").limit(10000),
+        toutesPositions(),
       ]);
       if (c.error) throw c.error;
       const stat = new Map<string, { connues: number; verifiees: number; douteuses: number; validees: number }>();

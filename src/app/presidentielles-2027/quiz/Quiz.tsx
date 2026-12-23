@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { vignetteWikimedia } from "@/lib/wikimedia";
 import { codeParrain, mesurerAction } from "@/lib/mesure";
 import { BoutonFournisseur, useFournisseurs } from "@/components/auth/ConnexionSociale";
-import { calculer, libelle, LIBELLES, minCommunes, questionsDuQuiz, seuilCouverture, type CandidatQuiz, type DonneesQuiz, type QuestionQuiz, type Reponse, type Resultat } from "@/lib/quiz";
+import { calculer, libelle, LIBELLES, minCommunes, questionsDuQuiz, type CandidatQuiz, type DonneesQuiz, type QuestionQuiz, type Reponse, type Resultat } from "@/lib/quiz";
 
 /**
  * Quiz présidentielle 2027 (22/12/2026). Une affirmation par écran, 5 réponses + « je ne sais pas », une étoile pour
@@ -332,9 +332,10 @@ function Resultats({ d, declares, e, questions, onRecommencer, onCommencer, onRe
   const classes = res.filter((r) => r.classe), aPart = res.filter((r) => !r.classe);
   const repondues = questions.filter((q) => e.reponses[q.num] != null).length;
   const [ouvert, setOuvert] = useState<string | null>(() => (DEMO && typeof window !== "undefined" && window.location.search.includes("ouvert") ? classes[0]?.candidat.id ?? null : null));
-  const premier = classes[0], second = classes[1];
+  // En tête : le plus proche parmi les résultats solides (assez de questions communes) ; sinon le plus proche tout court.
+  const solides = classes.filter((r) => r.fiable);
+  const premier = solides[0] ?? classes[0], second = (solides.length ? solides : classes).filter((r) => r !== premier)[0];
   const coude = premier && second && (premier.score ?? 0) - (second.score ?? 0) <= 2;
-  const seuil = Math.round(seuilCouverture(questions.length) * 100);
   const partager = async () => {
     const texte = "J'ai fait le quiz présidentielle 2027 de La politique, c'est simple : mes idées comparées aux positions des candidats, toutes sourcées. Et vous, de qui êtes-vous le plus proche ?";
     const url = `${window.location.origin}${PAGE}`;
@@ -358,7 +359,7 @@ function Resultats({ d, declares, e, questions, onRecommencer, onCommencer, onRe
               <div className="text-[14px] text-muted-foreground">{premier.candidat.parti}</div>
               {coude && second && <div className="mt-1 text-[13px] font-bold text-foreground">à égalité ou presque avec {second.candidat.nom} ({second.score} %)</div>}
             </div>
-            <div className="text-center"><div className={`${TITRE} text-6xl text-accent`}>{premier.score}%</div><div className="text-[12px] text-muted-foreground">d&apos;accord, sur {premier.communes} questions</div></div>
+            <div className="text-center"><div className={`${TITRE} text-6xl text-accent`}>{premier.score}%</div><div className="text-[12px] text-muted-foreground">d&apos;accord, sur {premier.communes} questions</div>{!premier.fiable && <div className="mt-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">résultat fragile</div>}</div>
           </div>
         </section>
       ) : (
@@ -367,14 +368,15 @@ function Resultats({ d, declares, e, questions, onRecommencer, onCommencer, onRe
         </p>
       )}
 
-      {classes.length > 0 && <h2 className={`${TITRE} mt-10 text-3xl`}>Tous les candidats classés</h2>}
+      {classes.length > 0 && <h2 className={`${TITRE} mt-10 text-3xl`}>Tous les candidats</h2>}
+      {classes.some((r) => !r.fiable) && <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">Un score calculé sur peu de questions est marqué « fragile » : on connaît moins de positions publiques et sourcées de ce candidat.</p>}
       <ol className="mt-3 grid gap-3">
         {classes.map((r, i) => <Ligne key={r.candidat.id} r={r} rang={i + 1} ouvert={ouvert === r.candidat.id} onOuvrir={() => setOuvert(ouvert === r.candidat.id ? null : r.candidat.id)} questions={questions} e={e} />)}
       </ol>
       {aPart.length > 0 && (
         <section className="mt-8 rounded-3xl border border-border bg-card p-5">
-          <h2 className={`${TITRE} text-2xl`}>Non classés</h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">Leur position publique et sourcée n&apos;est connue que sur moins de {seuil} % des questions de ce quiz (ou trop peu de vos réponses les concernent) : un score serait trompeur.</p>
+          <h2 className={`${TITRE} text-2xl`}>Pas assez de positions connues</h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">Moins de {minCommunes(questions.length)} de vos réponses portent sur une position publique et sourcée de ces candidats : aucun score possible pour l&apos;instant.</p>
           <ul className="mt-3 flex flex-wrap gap-2">{aPart.map((r) => <li key={r.candidat.id} className="rounded-xl bg-muted px-3 py-1.5 text-[13px] font-bold text-foreground">{r.candidat.nom} <span className="font-normal text-muted-foreground">· {Math.round(r.couverture * 100)} % connues</span></li>)}</ul>
         </section>
       )}
@@ -416,7 +418,7 @@ function Ligne({ r, rang, ouvert, onOuvrir, questions, e }: { r: Resultat; rang:
           <span className="block truncate text-[13px] text-muted-foreground">{c.parti}</span>
           <span className="mt-2 block h-2.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-accent" style={{ width: `${r.score ?? 0}%` }} /></span>
         </span>
-        <span className="shrink-0 text-right"><span className={`${TITRE} block text-4xl`}>{r.score}%</span><span className="block text-[11px] text-muted-foreground">{r.communes} questions</span></span>
+        <span className="shrink-0 text-right"><span className={`${TITRE} block text-4xl`}>{r.score}%</span><span className="block text-[11px] text-muted-foreground">{r.communes} questions</span>{!r.fiable && <span className="block text-[10px] font-bold text-amber-700 dark:text-amber-300">fragile</span>}</span>
         <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition ${ouvert ? "rotate-180" : ""}`} />
       </button>
       {ouvert && (
@@ -469,7 +471,7 @@ function Methode() {
         <li><b className="text-foreground">Les positions des candidats</b> viennent de leur programme officiel, de leurs votes de parlementaires ou de leurs déclarations publiques. Chacune a une citation exacte et un lien. Une IA propose, un programme vérifie que la citation figure mot pour mot dans la source et qu&apos;elle est bien du candidat, puis notre équipe relit chaque candidat avant de le publier.</li>
         <li><b className="text-foreground">Rien n&apos;est deviné.</b> Sans source claire, la position est « inconnue » et la question ne compte pas pour ce candidat. On ne déduit jamais une position de la famille politique.</li>
         <li><b className="text-foreground">Le score</b> : sur chaque question, l&apos;écart entre votre réponse et la position du candidat donne une proximité de 0 à 100 % (même réponse = 100 %, opposés = 0 %). Le score est la moyenne sur les questions où vous et lui avez une position ; une question « importante pour moi » compte double.</li>
-        <li><b className="text-foreground">Classement</b> : un candidat est classé si sa position est connue sur au moins 60 % des questions du quiz express, ou 40 % du quiz complet, et s&apos;il partage assez de questions avec vos réponses. Les autres sont listés à part, sans score.</li>
+        <li><b className="text-foreground">Classement</b> : tous les candidats sont classés, chacun sur les questions où sa position publique est connue et sourcée (le nombre est affiché). Sous 12 questions communes (25 sur le quiz complet), le résultat est marqué « fragile » et ne peut pas être mis en tête.</li>
         <li><b className="text-foreground">Vie privée</b> : le calcul se fait dans votre navigateur. Le compte gratuit sert seulement à afficher le résultat : vos réponses et votre résultat ne sont ni envoyés ni enregistrés (ils restent sur votre appareil pour reprendre plus tard ; « Recommencer » les efface).</li>
       </ul>
     </details>

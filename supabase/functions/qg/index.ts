@@ -247,7 +247,7 @@ async function message(corps: string, ouverte = true): Promise<boolean> {
 async function slugsComptes(s: SupabaseClient): Promise<string[]> {
   const { data } = await s.from("comptes").select("slug").neq("statut", "arrete");
   const l = (data ?? []).map((x: any) => String(x.slug));
-  return (l.length ? l : ["lpcs", "chinois"]).sort((a, b) => b.length - a.length);
+  return (l.length ? l : ["lpcs"]).sort((a, b) => b.length - a.length);
 }
 
 async function lireEtat(s: SupabaseClient, cle: string): Promise<any> {
@@ -324,7 +324,7 @@ async function passage(s: SupabaseClient) {
       if (!pris) continue;
       for (const im of (Array.isArray(m.images) ? m.images : []) as { url?: string; legende?: string }[]) {
         if (!estUrl(im.url)) continue;
-        // 14/12 : une vidéo (reel du jour de « Chinois chaque jour ») part en vidéo lisible dans WhatsApp (16 Mo au plus).
+        // 14/12 : une vidéo (la vidéo du jour) part en vidéo lisible dans WhatsApp (16 Mo au plus).
         const media = /\.mp4(\?|$)/i.test(im.url!) ? "video" : "image";
         await envoyer({ type: media, [media]: { link: im.url, ...(im.legende ? { caption: coupe(im.legende, 1000) } : {}) } });
       }
@@ -600,7 +600,7 @@ async function recevoir(s: SupabaseClient, m: any) {
   // « portrait <nom> » : une VRAIE photo d'un candidat (jamais retouchée par une IA), que Rose détoure
   // et passe en noir et blanc au prochain passage d'Iris (detourer.py --recus, sur GitHub).
   // Captures de la rétention TikTok (16/12) : le dimanche, Hippolyte envoie la courbe de chaque vidéo de la semaine,
-  // légende « rétention lpcs » / « rétention chinois » (ou juste « lpcs » / « chinois » pendant la fenêtre ouverte
+  // légende « rétention lpcs » (ou juste « lpcs » pendant la fenêtre ouverte
   // par le rappel du dimanche). Rangées dans qg_etat retention_<projet> pour le bilan d'Iris de 20 h.
   if (m.type === "image" || m.type === "document") {
     const attente = await lireEtat(s, "retention_attente");
@@ -624,10 +624,10 @@ async function recevoir(s: SupabaseClient, m: any) {
         const cle = `retention_${projet}`;
         const avant = await lireEtat(s, cle);
         const images = avant?.semaine === lundi ? (avant.images ?? []) : [];
-        const note = legende.replace(/^r[ée]tention\s*/iu, "").replace(/\b(lpcs|chinois)\b/iu, "").trim();
+        const note = legende.replace(/^r[ée]tention\s*/iu, "").replace(new RegExp(`\\b${projet}\\b`, "iu"), "").trim();
         images.push({ url, note: note || null, recu_le: new Date().toISOString() });
         await ecrireEtat(s, cle, { semaine: lundi, images });
-        await texte(`📉 Capture ${images.length} reçue pour ${projet === "lpcs" ? "LPCS" : "Chinois"}. Iris la lira dans son bilan de 20 h.${note ? "" : " (Tu peux préciser la vidéo en légende, ex. « chinois 多少钱 ».)"}`);
+        await texte(`📉 Capture ${images.length} reçue pour ${projet === "lpcs" ? "LPCS" : projet}. Iris la lira dans son bilan de 20 h.${note ? "" : " (Tu peux préciser la vidéo en légende, ex. « lpcs Villepin ».)"}`);
         return;
       }
     }
@@ -681,7 +681,7 @@ async function recevoir(s: SupabaseClient, m: any) {
   if (m.type === "image" || m.type === "document") {
     if (!image) { await texte("Je n'ai pas pu récupérer ce fichier, renvoie-le stp."); return; }
   } else if (!corps) return;
-  // L'avis d'Hippolyte sur une vidéo (16/12) : « avis … » (ou « avis chinois … » / « avis lpcs … ») est rangé avec les
+  // L'avis d'Hippolyte sur une vidéo (16/12) : « avis … » (ou « avis lpcs … ») est rangé avec les
   // scènes types de la dernière vidéo livrée ; le serveur le rattache aux scènes avant la fabrication suivante
   // (avis-videos.ts). Deux avis négatifs sur une même scène type la mettent de côté.
   if (!image && /^avis\b/i.test(corps)) {
@@ -697,7 +697,7 @@ async function recevoir(s: SupabaseClient, m: any) {
       texte: cible ? avis.slice(cible.length).replace(/^\s*[:\-–]?\s*/, "") : avis, recu_le: new Date().toISOString(), traite: false,
     }].slice(-60);
     await ecrireEtat(s, "avis_videos", { liste });
-    await texte(`📝 Avis noté pour ${v.projet === "lpcs" ? "LPCS" : "Chinois"} · ${coupe(String(v.titre ?? v.video), 80)}. Je le rattache aux scènes avant la prochaine vidéo.`);
+    await texte(`📝 Avis noté pour ${v.projet === "lpcs" ? "LPCS" : v.projet} · ${coupe(String(v.titre ?? v.video), 80)}. Je le rattache aux scènes avant la prochaine vidéo.`);
     return;
   }
   // Consigne attendue après « Modifier » (pendant une heure) ; les images reçues entre-temps la suivent.

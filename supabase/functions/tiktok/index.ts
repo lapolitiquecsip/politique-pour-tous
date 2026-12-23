@@ -10,12 +10,11 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
  *   POST ?action=jeton   → { jeton, scopes, compte, open_id } : jeton d'accès (24 h) rafraîchi au besoin (jeton de
  *                          rafraîchissement : 365 jours). Les secrets de l'application ne quittent jamais cette fonction.
  *   POST ?action=etat    → état de la connexion, sans jeton.
- *   GET  ?action=lien_whatsapp&compte=chinois → envoie le lien de connexion sur le WhatsApp d'Hippolyte (bouton de
+ *   GET  ?action=lien_whatsapp&compte=lpcs → envoie le lien de connexion sur le WhatsApp d'Hippolyte (bouton de
  *                          DAEDALUS) ; le lien ne va qu'à lui, il ne sort jamais dans la réponse.
  *
- * Plusieurs comptes (14/12/2026, l'analyste) : `compte` = « lpcs » (par défaut, publication des reels, ligne
- * « tiktok » de jetons_reseaux) ou « chinois » (@chinois_chaque_jour, lecture des statistiques pour l'analyste,
- * ligne « tiktok_chinois »). Droits demandés par compte : TIKTOK_SCOPES (lpcs) et TIKTOK_SCOPES_ANALYSE (chinois).
+ * `compte` = « lpcs » (par défaut, publication des reels, ligne « tiktok » de jetons_reseaux). Un autre compte
+ * s'ajoute dans COMPTES. Droits demandés : TIKTOK_SCOPES.
  *
  * Appels internes (POST) : clé « service » de Supabase en Authorization (celle du backend), vérifiée en lisant une
  * table fermée au public. Redirection à déclarer dans l'application TikTok (page public/tiktok/ du site, qui renvoie ici) :
@@ -29,11 +28,8 @@ const API = "https://open.tiktokapis.com/v2";
 // Adresse de retour déclarée chez TikTok : sur le domaine du site (vérifié), qui renvoie ici code et état.
 const REDIRECTION = env("TIKTOK_REDIRECTION", "https://lapolitiquecestsimple.fr/tiktok/");
 const SCOPES = env("TIKTOK_SCOPES", "user.info.basic,video.upload,video.publish");
-// Lecture des statistiques (Display API) : profil, abonnés, likes, vidéos et leurs chiffres.
-const SCOPES_ANALYSE = env("TIKTOK_SCOPES_ANALYSE", "user.info.basic,user.info.profile,user.info.stats,video.list");
 const COMPTES: Record<string, { plateforme: string; scopes: string; nom: string }> = {
   lpcs: { plateforme: "tiktok", scopes: SCOPES, nom: "La Politique c'est Simple" },
-  chinois: { plateforme: "tiktok_chinois", scopes: SCOPES_ANALYSE, nom: "Chinois chaque jour" },
 };
 const compteDe = (v: string | null) => COMPTES[v ?? "lpcs"] ? (v ?? "lpcs") : null;
 
@@ -99,7 +95,7 @@ Deno.serve(async (req) => {
     await s.from("qg_etat").upsert({ cle: "tiktok_oauth", valeur: { state, compte: cle, cree_le: new Date().toISOString(), expire_le: new Date(Date.now() + 3600e3).toISOString() }, maj_le: new Date().toISOString() });
     const q = new URLSearchParams({ client_key: env("TIKTOK_CLIENT_KEY"), scope: COMPTES[cle].scopes, response_type: "code", redirect_uri: REDIRECTION, state });
     await s.from("qg_messages").insert({
-      agent: "tiktok", equipe: "marketing", societe: cle === "chinois" ? "daedalus" : "lpcs",
+      agent: "tiktok", equipe: "marketing", societe: "lpcs",
       texte: `🔗 Connexion TikTok « ${COMPTES[cle].nom} » : ouvre ce lien sur ton téléphone, connecte-toi au BON compte TikTok, puis « Autoriser » (valable 1 h).\nhttps://www.tiktok.com/v2/auth/authorize/?${q}`,
     });
     return new Response(JSON.stringify({ ok: true }), { headers: entetes });
@@ -120,10 +116,8 @@ Deno.serve(async (req) => {
       await ranger(s, j, compte, cfg.plateforme);
       await s.from("qg_etat").delete().eq("cle", "tiktok_oauth");
       await s.from("qg_messages").insert({
-        agent: "tiktok", equipe: "marketing", societe: cle === "chinois" ? "daedalus" : "lpcs",
-        texte: cle === "chinois"
-          ? `🎵 TikTok « ${cfg.nom} » connecté (compte « ${compte ?? "?"} »). L'analyste lit maintenant tes statistiques toutes les 20 minutes : il verra seul chaque nouveau post et l'analysera.`
-          : `🎵 TikTok connecté : compte « ${compte ?? "?"} ». Droits accordés : ${j.scope}.\nLes reels que tu valides (✅) partiront aussi sur TikTok${/video\.publish/.test(j.scope) ? "" : " en brouillon (boîte de réception TikTok : tu n'as qu'à appuyer sur Publier)"}.`,
+        agent: "tiktok", equipe: "marketing", societe: "lpcs",
+        texte: `🎵 TikTok connecté : compte « ${compte ?? "?"} ». Droits accordés : ${j.scope}.\nLes reels que tu valides (✅) partiront aussi sur TikTok${/video\.publish/.test(j.scope) ? "" : " en brouillon (boîte de réception TikTok : tu n'as qu'à appuyer sur Publier)"}.`,
       });
       return page(`TikTok est connecté (${compte ?? "compte"}). Tu peux fermer cette page.`);
     } catch (err) {

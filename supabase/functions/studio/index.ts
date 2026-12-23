@@ -3,11 +3,11 @@ import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
 
 /**
  * Studio DAEDALUS (16/12/2026, « go le studio dans DAEDALUS ») : voir les vidéos motion design et demander une correction ciblée.
- *   GET                                               → { videos: { lpcs: [...], chinois: [...] }, demandes: [...] }
+ *   GET                                               → { videos: { lpcs: [...] }, demandes: [...] }
  *   POST { action: "corriger", projet, source, demande } → ajoute une demande « a_faire » (table studio_demandes, 17/12)
  *   POST { action: "annuler", id }                    → retire une demande pas encore commencée
  * Le serveur (minuterie lpcs-studio-corrections, toutes les 3 min, ~/lpcs/systeme/studio.py) fait la correction :
- * rédacteur (Opus LPCS / Sonnet Chinois) sur la vidéo actuelle + la demande, mêmes vérificateurs que la nuit, voix
+ * rédacteur (Opus) sur la vidéo actuelle + la demande, mêmes vérificateurs que la nuit, voix
  * réutilisée si le texte dit ne change pas, rendu, « version n » sur WhatsApp. Rien n'est publié : Hippolyte poste à la main.
  * ACCÈS : équipe connectée à DAEDALUS (jeton Firebase vérifié) ou clé service. Déploiement : --no-verify-jwt.
  */
@@ -16,7 +16,7 @@ const PROJET = "daedalus-interne";
 const CLES = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, x-qui", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-const SOURCES: Record<string, RegExp> = { lpcs: /^lpcs-video:\d{4}-\d{2}-\d{2}$/, chinois: /^chinois:jour-\d{2,3}$/ };
+const SOURCES: Record<string, RegExp> = { lpcs: /^lpcs-video:\d{4}-\d{2}-\d{2}$/ };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -36,15 +36,14 @@ Deno.serve(async (req) => {
   try {
     if (req.method === "GET") {
       const videos: Record<string, unknown[]> = {};
-      for (const compte of ["lpcs", "chinois"]) {
+      for (const compte of ["lpcs"]) {
         const { data, error } = await db.from("contenus").select("id,compte,source,numero,jour,titre,format,duree_s,etape,fichiers,legende,controle,maj_le")
           .eq("compte", compte).not("fichiers", "is", null).order("jour", { ascending: false }).order("maj_le", { ascending: false }).limit(30);
         if (error) throw new Error(error.message);
         videos[compte] = (data ?? []).filter((c: any) => SOURCES[compte].test(c.source) && c.fichiers?.video).slice(0, 12).map((c: any) => ({
           source: c.source, jour: c.jour, numero: c.numero, titre: c.titre, format: c.format, duree_s: c.duree_s, etape: c.etape, legende: c.legende,
           video: c.fichiers.video, whatsapp: c.fichiers.whatsapp ?? null, version: c.fichiers.version ?? 1, maj_le: c.maj_le,
-          // Le studio ne corrige que les vidéos du nouveau moteur (LPCS : toutes ; Chinois : moteur v2, à partir du 17/12).
-          corrigeable: compte === "lpcs" || c.controle?.moteur === "v2",
+          corrigeable: true,
         }));
       }
       const { data: dem, error: e2 } = await db.from("studio_demandes").select("*").order("cree_le", { ascending: false }).limit(40);
@@ -59,7 +58,6 @@ Deno.serve(async (req) => {
       if (demande.length < 3 || demande.length > 600) return json({ erreur: "décris la correction en une ou deux phrases (600 caractères au plus)" }, 400);
       const { data: c } = await db.from("contenus").select("titre,jour,controle").eq("source", source).maybeSingle();
       if (!c) return json({ erreur: "vidéo introuvable" }, 404);
-      if (projet === "chinois" && (c as any).controle?.moteur !== "v2") return json({ erreur: "vidéo faite par l'ancien moteur : le studio corrige les vidéos du nouveau moteur (à partir du 17/12)" }, 400);
       const { data: ouv, error: e3 } = await db.from("studio_demandes").select("source").in("statut", ["a_faire", "en_cours"]);
       if (e3) throw new Error(e3.message);
       const ouvertes = ouv ?? [];

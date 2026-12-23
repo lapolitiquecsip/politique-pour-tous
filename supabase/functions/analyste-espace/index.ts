@@ -4,7 +4,7 @@ import { refusSiHorsEquipe } from "../_shared/equipe.ts";
 /**
  * L'Analyste dans DAEDALUS (14/12/2026, demande d'Hippolyte : « je ne dois pas voir plein de données : seulement le
  * résultat de l'analyse, avec des recommandations sur notre stratégie de croissance »).
- * GET ?projet=lpcs|chinois → JSON en lecture seule :
+ * GET ?projet=<compte> → JSON en lecture seule :
  *   connexion (le compte TikTok du projet est-il branché ?), compte (abonnés, gagnés 24 h / 7 j / 30 j),
  *   a_faire (les recommandations en cours, de la dernière stratégie et des dernières analyses),
  *   strategie (la note de la semaine), concurrents (la dernière lecture des concurrents + la liste suivie),
@@ -14,7 +14,7 @@ import { refusSiHorsEquipe } from "../_shared/equipe.ts";
  */
 const env = (k: string) => Deno.env.get(k) ?? "";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type" };
-const PLATEFORME_TIKTOK: Record<string, string> = { lpcs: "tiktok", chinois: "tiktok_chinois" };
+const PLATEFORME_TIKTOK: Record<string, string> = { lpcs: "tiktok" };
 
 const aLAge = (serie: any[], age: number) => {
   let m: any = null;
@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
   const projet = new URL(req.url).searchParams.get("projet") ?? "lpcs";
   const s = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
-  // 17/12 : tout compte de la table comptes (créé dans DAEDALUS) a son Analyste et ses Stats, pas seulement lpcs/chinois.
+  // 17/12 : tout compte de la table comptes (créé dans DAEDALUS) a son Analyste et ses Stats, pas seulement lpcs.
   const { data: fiche } = await s.from("comptes").select("slug, reseaux").eq("slug", projet).maybeSingle();
   if (!fiche && !PLATEFORME_TIKTOK[projet]) return json({ erreur: "projet inconnu" }, 400);
   const platTikTok = PLATEFORME_TIKTOK[projet] ?? `tiktok_${projet}`;

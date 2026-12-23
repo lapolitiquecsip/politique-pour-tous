@@ -27,7 +27,7 @@ export const upcomingElections: Election[] = [
     type: 'Présidentielle',
     title: 'Élection Présidentielle',
     date: 'Avril 2027',
-    exactDate: new Date('2027-04-11'), // Approx date
+    exactDate: new Date('2027-04-11'), // 1er tour (2e tour le 25/04), communiqué de l'Élysée du 23/12/2026
     description: 'Élection du Président de la République au suffrage universel direct.',
     howItWorks: 'Le scrutin se déroule en deux tours (sauf si un candidat obtient la majorité absolue au premier). Le Président est élu pour un mandat de 5 ans (quinquennat).',
     color: 'blue',

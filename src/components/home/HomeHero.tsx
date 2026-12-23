@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, CalendarClock, Crown, MapPin, ScrollText, Sparkles, Vote, type LucideIcon } from "lucide-react";
 import VotreDepute from "@/components/deputies/VotreDepute";
+import InviteQuiz from "@/components/presidentielles/InviteQuiz";
 import { MarkerHighlight } from "@/components/ui/marker-highlight";
 import Link from "next/link";
 import { useTheme } from "@/components/providers";
@@ -142,8 +143,10 @@ export default function HomeHero() {
         </motion.p>{" "}
 
         {/* Le moment « c'est MON élu » dès le premier écran : un code postal, et le député apparaît. */}
-        <div className="mb-6 w-full max-w-xl md:mb-8">
+        <div className="mb-6 w-full max-w-xl space-y-3 md:mb-8">
           <VotreDepute source="accueil" />
+          {/* 23/12/2026 : le quiz de la présidentielle est ouvert, on le dit dès l'accueil. */}
+          <InviteQuiz source="accueil" />
         </div>
 
         {/* 15/12/2026 (audit conversion) : un objectif principal au premier écran, le brief gratuit du samedi.

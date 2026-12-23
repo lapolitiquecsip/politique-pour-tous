@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { animate, AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ExternalLink, HelpCircle, Loader2, Lock, Mail, RotateCcw, Share2, Sparkles, Star } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { vignetteWikimedia } from "@/lib/wikimedia";
 import { codeParrain, mesurerAction } from "@/lib/mesure";
+import Confettis from "@/components/ui/Confettis";
 import { BoutonFournisseur, useFournisseurs } from "@/components/auth/ConnexionSociale";
 import { calculer, libelle, LIBELLES, minCommunes, questionsDuQuiz, type CandidatQuiz, type DonneesQuiz, type QuestionQuiz, type Reponse, type Resultat } from "@/lib/quiz";
 
@@ -18,7 +19,7 @@ import { calculer, libelle, LIBELLES, minCommunes, questionsDuQuiz, type Candida
  * (quiz commencé, terminé, inscription, partage) sont mesurés, jamais les réponses ni le résultat.
  */
 type Format = 30 | 100;
-type Etat = { format: Format; i: number; reponses: Record<number, Reponse>; importantes: number[]; fini: boolean };
+type Etat = { format: Format; i: number; reponses: Record<number, Reponse>; importantes: number[]; fini: boolean; /** résultat déjà découvert : pas de nouvelle fête à chaque visite */ vu?: boolean };
 const CLE = "lpcs.quiz-presidentielle.v1";
 const PAGE = "/presidentielles-2027/quiz/";
 const TITRE = "font-staatliches uppercase leading-[0.95] tracking-tight text-foreground";
@@ -62,7 +63,7 @@ export default function Quiz() {
   }, []);
   useEffect(() => { if (e && !(DEMO && window.location.search.includes("demo="))) ecrire(e); }, [e]);
 
-  const format = e?.format;
+  const format = (e ?? reprise)?.format;
   const questions = useMemo(() => (d && format ? questionsDuQuiz(d.questions, format) : []), [d, format]);
 
   if (d === undefined) return <Cadre><div className="mx-auto h-[70vh] max-w-3xl animate-pulse rounded-3xl bg-muted" /></Cadre>;
@@ -74,11 +75,16 @@ export default function Quiz() {
   };
   const recommencer = () => { ecrire(null); setE(null); setReprise(null); window.scrollTo({ top: 0 }); };
 
-  if (!e) return <Accueil d={d} declares={declares} reprise={reprise} onReprendre={() => { setE(reprise); setReprise(null); }} onCommencer={commencer} />;
-  if (!e.fini) return <Question e={e} setE={setE} questions={questions} />;
+  // Quiz déjà terminé, retrouvé au chargement de la page : c'est le retour de Google, d'Apple ou du lien de confirmation
+  // (la page a été quittée, `e` est vide). Une fois connecté, on ouvre le résultat, jamais l'accueil du quiz (23/12/2026).
+  const enAttente = !e && !!reprise?.fini && d.candidats.length >= 2;
+  const enCours = e ?? (enAttente && connecte !== false ? reprise : null);
+
+  if (!enCours) return <Accueil d={d} declares={declares} reprise={reprise} onReprendre={() => { setE(reprise); setReprise(null); }} onCommencer={commencer} />;
+  if (!enCours.fini) return <Question e={enCours} setE={setE} questions={questions} />;
   if (connecte === null) return <Cadre><div className="flex justify-center py-24"><Loader2 className="animate-spin text-muted-foreground" /></div></Cadre>;
-  if (!connecte) return <Porte nbReponses={questions.filter((q) => e.reponses[q.num] != null).length} onRevoir={() => setE({ ...e, i: 0, fini: false })} />;
-  return <Resultats d={d} declares={declares} e={e} questions={questions} onRecommencer={recommencer} onCommencer={commencer} onRevoir={(i) => setE({ ...e, i, fini: false })} />;
+  if (!connecte) return <Porte nbReponses={questions.filter((q) => enCours.reponses[q.num] != null).length} onRevoir={() => setE({ ...enCours, i: 0, fini: false })} />;
+  return <Resultats d={d} declares={declares} e={enCours} questions={questions} onVu={() => { setE({ ...enCours, vu: true }); setReprise(null); }} onRecommencer={recommencer} onCommencer={commencer} onRevoir={(i) => setE({ ...enCours, i, fini: false })} />;
 }
 
 function Cadre({ children, large = false }: { children: React.ReactNode; large?: boolean }) {
@@ -101,6 +107,11 @@ function Accueil({ d, declares, reprise, onReprendre, onCommencer }: { d: Donnee
       {reprise && !reprise.fini && ouvert && Object.keys(reprise.reponses).length > 0 && (
         <button onClick={onReprendre} className="mx-auto mt-6 flex w-full max-w-md items-center justify-center gap-2 rounded-2xl border border-border bg-card px-5 py-3 text-[15px] font-bold text-foreground shadow-sm transition hover:bg-muted">
           Reprendre mon quiz ({Object.keys(reprise.reponses).length} réponses) <ArrowRight size={16} />
+        </button>
+      )}
+      {reprise?.fini && ouvert && (
+        <button onClick={onReprendre} className="mx-auto mt-6 flex w-full max-w-md items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3.5 text-[15px] font-black text-primary-foreground shadow-sm transition hover:opacity-90">
+          <Sparkles size={17} /> Voir le résultat de mon quiz <ArrowRight size={16} />
         </button>
       )}
       {ouvert ? (
@@ -148,7 +159,7 @@ function Question({ e, setE, questions }: { e: Etat; setE: (e: Etat) => void; qu
     const reponses = { ...e.reponses, [q.num]: v };
     const fini = e.i + 1 >= questions.length;
     if (fini) void mesurerAction(`quiz_termine_${e.format}`);
-    setE({ ...e, reponses, i: fini ? e.i : e.i + 1, fini });
+    setE({ ...e, reponses, i: fini ? e.i : e.i + 1, fini, vu: fini ? false : e.vu });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const etoile = () => q && setE({ ...e, importantes: imp ? e.importantes.filter((n) => n !== q.num) : [...e.importantes, q.num] });
@@ -327,7 +338,7 @@ function Porte({ nbReponses, onRevoir }: { nbReponses: number; onRevoir: () => v
 }
 
 /* ───────── Résultats ───────── */
-function Resultats({ d, declares, e, questions, onRecommencer, onCommencer, onRevoir }: { d: DonneesQuiz; declares: number | null; e: Etat; questions: QuestionQuiz[]; onRecommencer: () => void; onCommencer: (f: Format) => void; onRevoir: (i: number) => void }) {
+function Resultats({ d, declares, e, questions, onVu, onRecommencer, onCommencer, onRevoir }: { d: DonneesQuiz; declares: number | null; e: Etat; questions: QuestionQuiz[]; onVu: () => void; onRecommencer: () => void; onCommencer: (f: Format) => void; onRevoir: (i: number) => void }) {
   const res = useMemo(() => calculer(questions, d.candidats, e.reponses, new Set(e.importantes)), [questions, d.candidats, e]);
   const classes = res.filter((r) => r.classe), aPart = res.filter((r) => !r.classe);
   const repondues = questions.filter((q) => e.reponses[q.num] != null).length;
@@ -336,6 +347,12 @@ function Resultats({ d, declares, e, questions, onRecommencer, onCommencer, onRe
   const solides = classes.filter((r) => r.fiable);
   const premier = solides[0] ?? classes[0], second = (solides.length ? solides : classes).filter((r) => r !== premier)[0];
   const coude = premier && second && (premier.score ?? 0) - (second.score ?? 0) <= 2;
+  // Première découverte du résultat : révélation animée et confettis. Aux visites suivantes, affichage direct.
+  const [fete] = useState(() => !e.vu);
+  const calme = useReducedMotion();
+  const anime = fete && !calme;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!e.vu) onVu(); }, []);
   const partager = async () => {
     const texte = "J'ai fait le quiz présidentielle 2027 de La politique, c'est simple : mes idées comparées aux positions des candidats, toutes sourcées. Et vous, de qui êtes-vous le plus proche ?";
     const url = `${window.location.origin}${PAGE}`;
@@ -344,13 +361,15 @@ function Resultats({ d, declares, e, questions, onRecommencer, onCommencer, onRe
   };
   return (
     <Cadre large>
+      {fete && premier && <Confettis delai={650} />}
       <h1 className={`${TITRE} text-center text-5xl md:text-6xl`}>Votre <span className="text-accent">résultat</span></h1>
       <p className="mx-auto mt-3 max-w-xl text-center text-[15px] leading-relaxed text-muted-foreground">
         {repondues} réponses ({e.format === 30 ? "quiz express" : "quiz complet"}) comparées aux positions sourcées de {`${d.candidats.length} candidats`}. Ce n&apos;est pas une consigne de vote : ouvrez le détail pour vérifier chaque source.
       </p>
 
       {premier ? (
-        <section className="mx-auto mt-8 max-w-2xl overflow-hidden rounded-3xl border border-primary/30 bg-card shadow-md">
+        <motion.section initial={anime ? { opacity: 0, y: 28, scale: 0.92 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 190, damping: 18, delay: 0.25 }}
+          className="mx-auto mt-8 max-w-2xl overflow-hidden rounded-3xl border border-primary/30 bg-card shadow-md">
           <div className="bg-primary px-5 py-2.5 text-center text-[12px] font-black uppercase tracking-[0.18em] text-primary-foreground">{coude ? "Au coude-à-coude en tête" : "Le candidat le plus proche de vos réponses"}</div>
           <div className="flex flex-col items-center gap-4 p-6 text-center sm:flex-row sm:text-left">
             <Portrait c={premier.candidat} taille={96} />
@@ -359,9 +378,9 @@ function Resultats({ d, declares, e, questions, onRecommencer, onCommencer, onRe
               <div className="text-[14px] text-muted-foreground">{premier.candidat.parti}</div>
               {coude && second && <div className="mt-1 text-[13px] font-bold text-foreground">à égalité ou presque avec {second.candidat.nom} ({second.score} %)</div>}
             </div>
-            <div className="text-center"><div className={`${TITRE} text-6xl text-accent`}>{premier.score}%</div><div className="text-[12px] text-muted-foreground">d&apos;accord, sur {premier.communes} questions</div>{!premier.fiable && <div className="mt-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">résultat fragile</div>}</div>
+            <div className="text-center"><div className={`${TITRE} text-6xl tabular-nums text-accent`}><Compteur valeur={premier.score ?? 0} anime={anime} />%</div><div className="text-[12px] text-muted-foreground">d&apos;accord, sur {premier.communes} questions</div>{!premier.fiable && <div className="mt-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">résultat fragile</div>}</div>
           </div>
-        </section>
+        </motion.section>
       ) : (
         <p className="mx-auto mt-6 max-w-xl rounded-2xl bg-amber-50 p-4 text-center text-[14px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
           Aucun candidat ne peut être classé : il faut au moins {minCommunes(questions.length)} réponses communes avec un candidat. Vous avez beaucoup répondu « je ne sais pas » ? <button onClick={() => onRevoir(0)} className="font-bold underline">Revoir mes réponses</button>
@@ -371,7 +390,7 @@ function Resultats({ d, declares, e, questions, onRecommencer, onCommencer, onRe
       {classes.length > 0 && <h2 className={`${TITRE} mt-10 text-3xl`}>Tous les candidats</h2>}
       {classes.some((r) => !r.fiable) && <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">Un score calculé sur peu de questions est marqué « fragile » : on connaît moins de positions publiques et sourcées de ce candidat.</p>}
       <ol className="mt-3 grid gap-3">
-        {classes.map((r, i) => <Ligne key={r.candidat.id} r={r} rang={i + 1} ouvert={ouvert === r.candidat.id} onOuvrir={() => setOuvert(ouvert === r.candidat.id ? null : r.candidat.id)} questions={questions} e={e} />)}
+        {classes.map((r, i) => <Ligne key={r.candidat.id} r={r} rang={i + 1} anime={anime} ouvert={ouvert === r.candidat.id} onOuvrir={() => setOuvert(ouvert === r.candidat.id ? null : r.candidat.id)} questions={questions} e={e} />)}
       </ol>
       {aPart.length > 0 && (
         <section className="mt-8 rounded-3xl border border-border bg-card p-5">
@@ -403,20 +422,21 @@ function Portrait({ c, taille }: { c: CandidatQuiz; taille: number }) {
     : <span className="flex shrink-0 items-center justify-center rounded-full bg-muted font-staatliches text-xl text-muted-foreground" style={{ width: taille, height: taille }}>{initiales}</span>;
 }
 
-function Ligne({ r, rang, ouvert, onOuvrir, questions, e }: { r: Resultat; rang: number; ouvert: boolean; onOuvrir: () => void; questions: QuestionQuiz[]; e: Etat }) {
+function Ligne({ r, rang, anime, ouvert, onOuvrir, questions, e }: { r: Resultat; rang: number; anime: boolean; ouvert: boolean; onOuvrir: () => void; questions: QuestionQuiz[]; e: Etat }) {
   const c = r.candidat;
   const P = new Map(c.positions.map((x) => [x.q, x]));
   const detail = questions.filter((q) => P.has(q.num) && e.reponses[q.num] != null);
   const nomCourt = c.nom.split(" ").slice(-1)[0];
   return (
-    <li className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+    <motion.li initial={anime ? { opacity: 0, y: 16 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.7 + Math.min(rang, 8) * 0.07 }}
+      className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
       <button onClick={onOuvrir} aria-expanded={ouvert} className="flex w-full items-center gap-3 p-4 text-left sm:gap-4 md:p-5">
         <span className={`${TITRE} w-7 shrink-0 text-center text-3xl text-muted-foreground`}>{rang}</span>
         <Portrait c={c} taille={52} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-black text-foreground sm:text-[17px]">{c.nom}</span>
           <span className="block truncate text-[13px] text-muted-foreground">{c.parti}</span>
-          <span className="mt-2 block h-2.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-accent" style={{ width: `${r.score ?? 0}%` }} /></span>
+          <span className="mt-2 block h-2.5 overflow-hidden rounded-full bg-muted"><motion.span className="block h-full rounded-full bg-accent" initial={anime ? { width: "0%" } : false} animate={{ width: `${r.score ?? 0}%` }} transition={{ duration: 0.7, ease: "easeOut", delay: 0.8 + Math.min(rang, 8) * 0.07 }} /></span>
         </span>
         <span className="shrink-0 text-right"><span className={`${TITRE} block text-4xl`}>{r.score}%</span><span className="block text-[11px] text-muted-foreground">{r.communes} questions</span>{!r.fiable && <span className="block text-[10px] font-bold text-amber-700 dark:text-amber-300">fragile</span>}</span>
         <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition ${ouvert ? "rotate-180" : ""}`} />
@@ -458,8 +478,19 @@ function Ligne({ r, rang, ouvert, onOuvrir, questions, e }: { r: Resultat; rang:
           {c.photo_credit && <div className="mt-2 text-[11px] text-muted-foreground">Photo : {c.photo_credit}</div>}
         </div>
       )}
-    </li>
+    </motion.li>
   );
+}
+
+/** Le score qui monte de 0 jusqu'à sa valeur, une seule fois. */
+function Compteur({ valeur, anime }: { valeur: number; anime: boolean }) {
+  const [n, setN] = useState(anime ? 0 : valeur);
+  useEffect(() => {
+    if (!anime) return;
+    const course = animate(0, valeur, { duration: 0.9, delay: 0.45, ease: "easeOut", onUpdate: (v) => setN(Math.round(v)) });
+    return () => course.stop();
+  }, [anime, valeur]);
+  return <>{anime ? n : valeur}</>;
 }
 
 /* ───────── Méthode ───────── */

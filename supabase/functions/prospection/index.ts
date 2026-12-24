@@ -1,0 +1,89 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
+
+/**
+ * Prospection par e-mail de DAEDALUS (24/12/2026). Une campagne = une idée de business.
+ *   GET                       → { campagnes, contacts }          GET ?contact=<id> → { messages }
+ *   POST { action: "campagne", slug?, champs }                   crée (sans slug) ou modifie une campagne
+ *   POST { action: "contact", id, champs }                       statut, notes, rdv_le, a_traiter
+ *   POST { action: "repondre", id, objet, corps }                met une réponse dans la file ; le serveur l'envoie par Gmail
+ * ACCÈS : Hippolyte et Gabriel connectés à DAEDALUS (jeton Firebase). Déploiement : --no-verify-jwt.
+ * L'envoi, la lecture des réponses et les relances sont faits par ~/lpcs/prospection sur le serveur : aucun mot de passe ici.
+ */
+const EQUIPE: Record<string, string> = { "hippolytebelyaev74@gmail.com": "Hippolyte", "gabrielkenabruno@gmail.com": "Gabriel" };
+const PROJET = "daedalus-interne";
+const CLES = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+const STATUTS = ["a_envoyer", "envoye", "repondu", "interesse", "question", "rdv", "client", "pas_interesse", "desinscrit", "absent", "echec", "sans_reponse"];
+const FINIS = ["interesse", "question", "rdv", "client", "pas_interesse", "desinscrit"];
+const texte = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+const slugDe = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  let qui = "";
+  try {
+    const { payload } = await jwtVerify((req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""), CLES, { issuer: `https://securetoken.google.com/${PROJET}`, audience: PROJET });
+    const email = String(payload.email ?? "").toLowerCase();
+    if (!payload.email_verified || !EQUIPE[email]) return json({ erreur: "réservé à l'équipe" }, 403);
+    qui = EQUIPE[email];
+  } catch { return json({ erreur: "connexion DAEDALUS requise" }, 401); }
+  const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
+  const maj = { maj_le: new Date().toISOString(), maj_par: qui };
+  try {
+    if (req.method === "GET") {
+      const contact = new URL(req.url).searchParams.get("contact");
+      if (contact) {
+        const { data, error } = await db.from("prosp_messages").select("id,sens,objet,corps,le,erreur,par").eq("contact", contact).order("le"); if (error) throw error;
+        return json({ messages: data });
+      }
+      const { data: campagnes, error } = await db.from("prosp_campagnes").select("*").order("cree_le"); if (error) throw error;
+      const contacts: unknown[] = [];
+      for (let i = 0; i < 10000; i += 1000) {
+        const { data, error: e } = await db.from("prosp_contacts").select("*").order("a_traiter", { ascending: false }).order("maj_le", { ascending: false }).order("id").range(i, i + 999); if (e) throw e;
+        contacts.push(...data); if (data.length < 1000) break;
+      }
+      return json({ maj_le: maj.maj_le, campagnes, contacts });
+    }
+    const b = await req.json().catch(() => ({}));
+    if (b.action === "campagne") {
+      const c = b.champs ?? {}, o: Record<string, unknown> = { ...maj };
+      if ("nom" in c) o.nom = texte(c.nom, 80); if ("emoji" in c) o.emoji = texte(c.emoji, 8); if ("idee" in c) o.idee = texte(c.idee, 3000); if ("lien_rdv" in c) o.lien_rdv = /^https:\/\//.test(c.lien_rdv) ? texte(c.lien_rdv, 300) : null;
+      if ("par_jour" in c) o.par_jour = Math.max(1, Math.min(60, Math.round(Number(c.par_jour)) || 15));
+      if (Array.isArray(c.zones)) o.zones = c.zones.map((z: unknown) => texte(z, 60)).filter(Boolean).slice(0, 20);
+      if (c.modele && typeof c.modele === "object") o.modele = Object.fromEntries(["objet", "corps", "relance1", "relance2"].map(k => [k, texte(c.modele[k], 3000)]));
+      if (["en_cours", "pause", "terminee", "a_preparer"].includes(c.statut)) o.statut = c.statut;
+      if (!b.slug) {
+        if (!o.nom || !o.idee) return json({ erreur: "il faut un nom et une idée" }, 400);
+        const { data, error } = await db.from("prosp_campagnes").insert({ ...o, slug: slugDe(String(o.nom)), statut: "a_preparer" }).select("*").single();
+        return error ? json({ erreur: /duplicate/.test(error.message) ? "un projet porte déjà ce nom" : error.message }, 409) : json(data);
+      }
+      const { data: avant } = await db.from("prosp_campagnes").select("*").eq("slug", b.slug).single();
+      if (o.statut === "en_cours") {
+        const m: any = o.modele ?? avant?.modele ?? {}; if (!m.objet || !m.corps) return json({ erreur: "le mail n'est pas encore écrit" }, 400);
+        if (!avant?.lancee_le) o.lancee_le = maj.maj_le;
+      }
+      const { data, error } = await db.from("prosp_campagnes").update(o).eq("slug", b.slug).select("*").single();
+      return error ? json({ erreur: error.message }, 400) : json(data);
+    }
+    if (b.action === "contact" && b.id) {
+      const c = b.champs ?? {}, o: Record<string, unknown> = { ...maj };
+      if (STATUTS.includes(c.statut)) { o.statut = c.statut; if (FINIS.includes(c.statut)) o.prochain_le = null; }
+      if ("notes" in c) o.notes = texte(c.notes, 4000); if ("a_traiter" in c) o.a_traiter = !!c.a_traiter;
+      if ("rdv_le" in c) { if (c.rdv_le && !Number.isFinite(Date.parse(c.rdv_le))) return json({ erreur: "date illisible" }, 400); o.rdv_le = c.rdv_le || null; if (c.rdv_le) { o.statut = "rdv"; o.prochain_le = null; o.a_traiter = false; } }
+      const { data, error } = await db.from("prosp_contacts").update(o).eq("id", b.id).select("*").single(); if (error) return json({ erreur: error.message }, 400);
+      if (data.statut === "desinscrit") await db.from("prosp_refus").upsert({ email: data.email.toLowerCase(), motif: `marqué par ${qui}` });
+      return json(data);
+    }
+    if (b.action === "repondre" && b.id) {
+      const corps = texte(b.corps, 6000); if (corps.length < 10) return json({ erreur: "message trop court" }, 400);
+      const { data: c } = await db.from("prosp_contacts").select("email").eq("id", b.id).single(); if (!c) return json({ erreur: "contact introuvable" }, 404);
+      const { data: refus } = await db.from("prosp_refus").select("email").eq("email", c.email.toLowerCase()).maybeSingle(); if (refus) return json({ erreur: "cette personne a demandé à ne plus être contactée" }, 409);
+      const { error } = await db.from("prosp_messages").insert({ contact: b.id, sens: "a_envoyer", objet: texte(b.objet, 200) || null, corps, par: qui }); if (error) throw error;
+      await db.from("prosp_contacts").update({ a_traiter: false, brouillon: null, prochain_le: null, ...maj }).eq("id", b.id);
+      return json({ ok: true });
+    }
+    return json({ erreur: "action inconnue" }, 400);
+  } catch (e) { console.error(`prospection : ${(e as Error).message}`); return json({ erreur: "prospection indisponible" }, 500); }
+});

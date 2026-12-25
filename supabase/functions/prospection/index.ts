@@ -6,7 +6,7 @@ import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
  *   GET                       → { campagnes, contacts }          GET ?contact=<id> → { messages }
  *   POST { action: "campagne", slug?, champs }                   crée (sans slug) ou modifie une campagne
  *   POST { action: "contact", id, champs }                       statut, notes, rdv_le, a_traiter
- *   POST { action: "repondre", id, objet, corps }                met une réponse dans la file ; le serveur l'envoie par Gmail
+ *   POST { action: "repondre", id, objet, corps }                met une réponse dans la file ; le serveur l'envoie
  * ACCÈS : Hippolyte et Gabriel connectés à DAEDALUS (jeton Firebase). Déploiement : --no-verify-jwt.
  * L'envoi, la lecture des réponses et les relances sont faits par ~/lpcs/prospection sur le serveur : aucun mot de passe ici.
  */
@@ -15,8 +15,8 @@ const PROJET = "daedalus-interne";
 const CLES = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-const STATUTS = ["a_envoyer", "envoye", "repondu", "interesse", "question", "rdv", "client", "pas_interesse", "desinscrit", "absent", "echec", "sans_reponse"];
-const FINIS = ["interesse", "question", "rdv", "client", "pas_interesse", "desinscrit"];
+const STATUTS = ["a_envoyer", "a_appeler", "ecarte", "envoye", "repondu", "interesse", "question", "rdv", "client", "pas_interesse", "desinscrit", "absent", "echec", "sans_reponse"];
+const FINIS = ["a_appeler", "ecarte", "interesse", "question", "rdv", "client", "pas_interesse", "desinscrit"];
 const texte = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 const slugDe = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 
@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
       if ("nom" in c) o.nom = texte(c.nom, 80); if ("emoji" in c) o.emoji = texte(c.emoji, 8); if ("idee" in c) o.idee = texte(c.idee, 3000); if ("lien_rdv" in c) o.lien_rdv = /^https:\/\//.test(c.lien_rdv) ? texte(c.lien_rdv, 300) : null;
       if ("par_jour" in c) o.par_jour = Math.max(1, Math.min(60, Math.round(Number(c.par_jour)) || 15));
       if (Array.isArray(c.zones)) o.zones = c.zones.map((z: unknown) => texte(z, 60)).filter(Boolean).slice(0, 20);
-      if (c.modele && typeof c.modele === "object") o.modele = Object.fromEntries(["objet", "corps", "relance1", "relance2"].map(k => [k, texte(c.modele[k], 3000)]));
+      if (c.modele && typeof c.modele === "object") o.modele = Object.fromEntries(["objet", "corps", "relance1", "relance2", "presentation", "question", "consigne"].filter(k => k in c.modele).map(k => [k, texte(c.modele[k], 3000)]));
       if (["en_cours", "pause", "terminee", "a_preparer"].includes(c.statut)) o.statut = c.statut;
       if (!b.slug) {
         if (!o.nom || !o.idee) return json({ erreur: "il faut un nom et une idée" }, 400);
@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
       }
       const { data: avant } = await db.from("prosp_campagnes").select("*").eq("slug", b.slug).single();
       if (o.statut === "en_cours") {
-        const m: any = o.modele ?? avant?.modele ?? {}; if (!m.objet || !m.corps) return json({ erreur: "le mail n'est pas encore écrit" }, 400);
+        const m: any = o.modele ?? avant?.modele ?? {}; if (avant?.perso ? !m.presentation || !m.question : !m.objet || !m.corps) return json({ erreur: "le mail n'est pas encore écrit" }, 400);
         if (!avant?.lancee_le) o.lancee_le = maj.maj_le;
       }
       const { data, error } = await db.from("prosp_campagnes").update(o).eq("slug", b.slug).select("*").single();
@@ -71,14 +71,21 @@ Deno.serve(async (req) => {
       const c = b.champs ?? {}, o: Record<string, unknown> = { ...maj };
       if (STATUTS.includes(c.statut)) { o.statut = c.statut; if (FINIS.includes(c.statut)) o.prochain_le = null; }
       if ("notes" in c) o.notes = texte(c.notes, 4000); if ("a_traiter" in c) o.a_traiter = !!c.a_traiter;
+      // Campagne « perso » : null = l'agent réécrit ce mail au prochain passage ; objet + corps = ta version, envoyée telle quelle.
+      if ("perso" in c) {
+        const { data: x } = await db.from("prosp_contacts").select("perso,nb_envois").eq("id", b.id).single();
+        if (!x || x.nb_envois) return json({ erreur: "ce mail est déjà parti" }, 409);
+        if (c.perso === null) o.perso = null;
+        else { const objet = texte(c.perso?.objet, 150), corps = texte(c.perso?.corps, 4000); if (!objet || corps.length < 60) return json({ erreur: "objet ou mail trop court" }, 400); o.perso = { ...(x.perso ?? {}), objet, corps, par: qui }; }
+      }
       if ("rdv_le" in c) { if (c.rdv_le && !Number.isFinite(Date.parse(c.rdv_le))) return json({ erreur: "date illisible" }, 400); o.rdv_le = c.rdv_le || null; if (c.rdv_le) { o.statut = "rdv"; o.prochain_le = null; o.a_traiter = false; } }
       const { data, error } = await db.from("prosp_contacts").update(o).eq("id", b.id).select("*").single(); if (error) return json({ erreur: error.message }, 400);
-      if (data.statut === "desinscrit") await db.from("prosp_refus").upsert({ email: data.email.toLowerCase(), motif: `marqué par ${qui}` });
+      if (data.statut === "desinscrit" && data.email) await db.from("prosp_refus").upsert({ email: data.email.toLowerCase(), motif: `marqué par ${qui}` });
       return json(data);
     }
     if (b.action === "repondre" && b.id) {
       const corps = texte(b.corps, 6000); if (corps.length < 10) return json({ erreur: "message trop court" }, 400);
-      const { data: c } = await db.from("prosp_contacts").select("email").eq("id", b.id).single(); if (!c) return json({ erreur: "contact introuvable" }, 404);
+      const { data: c } = await db.from("prosp_contacts").select("email").eq("id", b.id).single(); if (!c?.email) return json({ erreur: "pas d'adresse e-mail pour cette entreprise" }, 404);
       const { data: refus } = await db.from("prosp_refus").select("email").eq("email", c.email.toLowerCase()).maybeSingle(); if (refus) return json({ erreur: "cette personne a demandé à ne plus être contactée" }, 409);
       const { error } = await db.from("prosp_messages").insert({ contact: b.id, sens: "a_envoyer", objet: texte(b.objet, 200) || null, corps, par: qui }); if (error) throw error;
       await db.from("prosp_contacts").update({ a_traiter: false, brouillon: null, prochain_le: null, ...maj }).eq("id", b.id);

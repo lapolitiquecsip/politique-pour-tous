@@ -599,9 +599,9 @@ async function recevoir(s: SupabaseClient, m: any) {
   const legende: string = (m.image?.caption ?? m.document?.caption ?? "").trim();
   // « portrait <nom> » : une VRAIE photo d'un candidat (jamais retouchée par une IA), que Rose détoure
   // et passe en noir et blanc au prochain passage d'Iris (detourer.py --recus, sur GitHub).
-  // Captures de la rétention TikTok (16/12) : le dimanche, Hippolyte envoie la courbe de chaque vidéo de la semaine,
+  // Captures de la rétention TikTok (16/12) : le matin de l'analyse d'Iris (tous les 3 jours), Hippolyte envoie la courbe de ses vidéos,
   // légende « rétention lpcs » (ou juste « lpcs » pendant la fenêtre ouverte
-  // par le rappel du dimanche). Rangées dans qg_etat retention_<projet> pour le bilan d'Iris de 20 h.
+  // par le rappel de 10 h). Rangées dans qg_etat retention_<projet>.
   if (m.type === "image" || m.type === "document") {
     const attente = await lireEtat(s, "retention_attente");
     const fenetre = attente?.jusqu_a && Date.now() < Date.parse(attente.jusqu_a);
@@ -623,11 +623,12 @@ async function recevoir(s: SupabaseClient, m: any) {
         const lundi = p.toLocaleDateString("sv-SE");
         const cle = `retention_${projet}`;
         const avant = await lireEtat(s, cle);
-        const images = avant?.semaine === lundi ? (avant.images ?? []) : [];
+        // 26/12 : l'analyse tombe tous les 3 jours ; on garde les captures des 7 derniers jours, Iris ne lit que les nouvelles.
+        const images = (avant?.images ?? []).filter((i: any) => Date.now() - Date.parse(i.recu_le) < 7 * 864e5);
         const note = legende.replace(/^r[ée]tention\s*/iu, "").replace(new RegExp(`\\b${projet}\\b`, "iu"), "").trim();
         images.push({ url, note: note || null, recu_le: new Date().toISOString() });
         await ecrireEtat(s, cle, { semaine: lundi, images });
-        await texte(`📉 Capture ${images.length} reçue pour ${projet === "lpcs" ? "LPCS" : projet}. Iris la lira dans son bilan de 20 h.${note ? "" : " (Tu peux préciser la vidéo en légende, ex. « lpcs Villepin ».)"}`);
+        await texte(`📉 Capture ${images.length} reçue pour ${projet === "lpcs" ? "LPCS" : projet}. Iris la lira dans sa prochaine analyse.${note ? "" : " (Tu peux préciser la vidéo en légende, ex. « lpcs Villepin ».)"}`);
         return;
       }
     }

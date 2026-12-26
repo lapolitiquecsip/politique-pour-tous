@@ -96,7 +96,10 @@ Deno.serve(async (req) => {
       const auj = jourParis();
       const comptes = (cp.data ?? []).map((f: any) => {
         const contenus = (ct.data ?? []).filter((c: any) => c.compte === f.slug);
-        const du_jour = contenus.find((c: any) => c.jour === auj && c.etape !== "abandonne") ?? null;
+        // Un jour peut avoir deux lignes (l'idée de l'agenda ET la vidéo fabriquée) : on montre la plus avancée.
+        const RANG = ["echec", "idee", "script", "rendu", "controle", "pret", "envoye", "publie", "mesure", "analyse"];
+        const du_jour = contenus.filter((c: any) => c.jour === auj && c.etape !== "abandonne").sort((a: any, b: any) => RANG.indexOf(b.etape) - RANG.indexOf(a.etape))[0] ?? null;
+        const fait = (jour: string) => contenus.some((c: any) => c.jour === jour && RANG.indexOf(c.etape) >= 5);
         // Chiffres : dernier relevé par plateforme, et l'écart sur 7 jours.
         const stats = Object.values((st.data ?? []).filter((s: any) => s.projet === f.slug).reduce((acc: any, s: any) => {
           const a = acc[s.plateforme] ??= { plateforme: s.plateforme, pseudo: s.pseudo, points: [], dernier: null };
@@ -108,9 +111,9 @@ Deno.serve(async (req) => {
         const note = (no.data ?? []).find((n: any) => n.projet === f.slug && Array.isArray(n.recommandations) && n.recommandations.length);
         const reco = note ? { titre: note.titre, verdict: note.verdict, le: note.cree_le, quoi: note.recommandations[0]?.quoi, action: note.recommandations[0]?.action, preuve: note.recommandations[0]?.preuve } : null;
         const alertes: string[] = [];
-        for (const c of contenus) if (c.etape === "echec" && c.jour >= jourParis(new Date(Date.now() - 3 * 864e5))) alertes.push(`Échec ${c.jour} : ${(c.echec ?? "").slice(0, 160)}`);
+        for (const c of contenus) if (c.etape === "echec" && c.jour >= jourParis(new Date(Date.now() - 864e5)) && !fait(c.jour)) alertes.push(`Échec ${c.jour} : ${(c.echec ?? "").slice(0, 160)}`);
         const hier = jourParis(new Date(Date.now() - 864e5));
-        for (const c of contenus) if (c.etape === "envoye" && c.jour && c.jour <= hier && c.jour >= jourParis(new Date(Date.now() - 7 * 864e5)))
+        for (const c of contenus) if (c.etape === "envoye" && c.jour && c.jour <= hier && c.jour >= jourParis(new Date(Date.now() - 3 * 864e5)))
           alertes.push(`${c.numero ? `Jour ${String(c.numero).padStart(2, "0")}` : c.jour} envoyé mais pas marqué « publié »`);
         // La vidéo du jour arrive vers 9 h : avant 10 h (heure de Paris), « rien de prévu » serait une fausse alerte.
         const heureParis = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }));

@@ -517,8 +517,9 @@ export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
   const jour = jourParis();
   const memo = (await c.lireEtat("cerveau_tour")) ?? {};
   const dernier = memo.le ?? depuis(1);
-  // Le point du matin à 8 h ; s'il n'a pas pu se faire (modèles saturés), retenté jusqu'à midi.
-  const matin = h >= 8 && h < 12 && memo.matin !== jour;
+  // Un seul message le matin (28/12, Hippolyte : « un point hyper résumé ») : celui de 9 h (index.ts, soldeTreg), sans IA.
+  // Remettre « h >= 8 && h < 12 && memo.matin !== jour » pour retrouver le point rédigé de 8 h.
+  const matin: boolean = false;
 
   const [{ data: pannes }, { data: finies }, { data: vieilles }, { data: alertes }] = await Promise.all([
     s.from("qg_agents").select("id, prenom, metier, dernier_message").eq("actif", true).eq("dernier_etat", "panne"),

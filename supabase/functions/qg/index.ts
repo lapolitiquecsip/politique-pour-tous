@@ -388,22 +388,13 @@ async function soldeTreg(s: SupabaseClient, ouverte: boolean): Promise<boolean> 
   const alertes: string[] = [];
   /** Une ligne pour un solde suivi au jour le jour (Treg, DeepSeek). */
   const ligne = (nom: string, e: any, seuil: number, consequence: string) => {
-    if (!e || !Number.isFinite(Number(e.solde))) return `• ${nom} : inconnu (pas encore relevé)`;
+    if (!e || !Number.isFinite(Number(e.solde))) return `${nom} ?`;
     const solde = Number(e.solde);
     const age = (Date.now() - Date.parse(e.le)) / 3600e3;
     // Un vieux chiffre ne se fait plus passer pour celui du jour (27/12 : 13 jours de retard sans alerte).
-    if (!(age < 26)) { alertes.push(`⚠️ ${nom} : le relevé automatique est arrêté depuis le ${heure(e.le)}, à réparer de notre côté.`); return `• ${nom} : solde du jour inconnu (dernier relevé : ${usd(solde)} le ${heure(e.le)})`; }
-    const vieux = age > 4 ? ` (relevé du ${heure(e.le)})` : "";
-    let evolution = "";
-    // « depuis hier » seulement si le relevé précédent date bien de la veille.
-    if (e.hier && Number.isFinite(Number(e.hier.solde)) && Date.parse(e.jour) - Date.parse(e.hier.jour) <= 86400e3) {
-      const d = Number(e.hier.solde) - Number(e.debut ?? solde);   // premier relevé d'hier → premier relevé d'aujourd'hui
-      if (d > 0.005) { const n = Math.floor(solde / d); evolution = ` ; ${usd(d)} dépensés depuis hier${solde > 0 ? `, soit environ ${n} jour${n > 1 ? "s" : ""} à ce rythme` : ""}`; }
-      else if (d < -0.005) evolution = ` ; +${usd(-d)} depuis hier (recharge reçue)`;
-      else evolution = " ; stable depuis hier";
-    }
+    if (!(age < 26)) { alertes.push(`⚠️ ${nom} : le relevé automatique est arrêté depuis le ${heure(e.le)}, à réparer de notre côté.`); return `${nom} ?`; }
     if (solde < seuil) alertes.push(`⚠️ ${nom} ${solde > 0 ? "à recharger bientôt" : "est à sec, à recharger"} : ${consequence}`);
-    return `• ${nom} : ${usd(solde)}${vieux}${evolution}`;
+    return `${nom} ${usd(solde)}`;
   };
   const lignes = [
     ligne("Treg", await lireEtat(s, "treg_solde"), 0.3, "sans crédit, X, Facebook et TikTok s'arrêtent sur le site Pro, et TikTok dans la veille d'Iris."),
@@ -411,19 +402,16 @@ async function soldeTreg(s: SupabaseClient, ouverte: boolean): Promise<boolean> 
   ];
   const a = await lireEtat(s, "anthropic_etat");
   if (a) {
-    const etat = a.etat === "ok" ? "crédit OK" : a.etat === "refuse" ? "⚠️ appel refusé, crédit sans doute épuisé" : a.etat === "cle" ? "⚠️ clé refusée" : "état inconnu";
     const estime = a.estimation != null && Number.isFinite(Number(a.estimation));   // Number(null) vaut 0 : fausse alerte jusqu'au 27/12
-    const reste = estime && a.reference
-      ? ` ; environ ${usd(Number(a.estimation))} restants (estimation depuis ton solde de ${usd(Number(a.reference.solde))} du ${heure(a.reference.le).slice(0, 5)})`
-      : " ; solde exact non lisible par l'API (donne-le moi une fois pour une estimation)";
-    lignes.push(`• Anthropic (Claude) : ${etat} ; ${usd(Number(a.depense_mois ?? 0))} dépensés ce mois-ci d'après le journal du site${reste}`);
+    lignes.push(`Claude ${a.etat === "ok" ? "OK" : "⚠️"} (${usd(Number(a.depense_mois ?? 0))} ce mois)`);
     if (a.etat === "refuse" || a.etat === "cle") alertes.push("⚠️ Anthropic : sans crédit, les analyses de l'Exécutif, le récapitulatif Pro et les secours de lecture s'arrêtent.");
     else if (estime && Number(a.estimation) < 2) alertes.push("⚠️ Anthropic à recharger bientôt (estimation sous 2 $).");
-  } else lignes.push("• Anthropic (Claude) : inconnu (pas encore relevé)");
-  const soldes = `💳 *Soldes*\n${lignes.join("\n")}${alertes.length ? `\n${alertes.join("\n")}` : ""}`;
+  } else lignes.push("Claude ?");
+  const soldes = `💳 ${lignes.join(" · ")}${alertes.length ? `\n${alertes.join("\n")}` : ""}`;
   let nuit = "";
   try { nuit = await texteNuit(s); } catch (e) { nuit = `🌙 Récap de la nuit indisponible (${String(e).slice(0, 120)}).`; }
-  return message(coupe(`☀️ *Bilan du matin*\n\n${nuit}\n\n${soldes}`, 3900), ouverte);
+  const date = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" });
+  return message(coupe(`☀️ *Point du ${date}*\n\n${nuit}\n${soldes}`, 1500), ouverte);
 }
 
 /** Les agents IA (ceux qui travaillent seuls sur le serveur ou le PC), dans l'ordre de la journée. */
@@ -440,7 +428,6 @@ const nomAgent = (id: string, prenom?: string | null) => AGENTS_IA.find(a => a[0
  */
 async function texteNuit(s: SupabaseClient): Promise<string> {
   const depuis = new Date(Date.now() - 13 * 3600e3).toISOString();   // message à 9 h → depuis 20 h la veille
-  const hm = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
   const [{ data: agents }, { data: act }, { data: taches }, { data: dem }, { data: posts }, { data: pannes }, { count: tournees }] = await Promise.all([
     s.from("qg_agents").select("id, prenom, dernier_passage, dernier_etat, dernier_message").in("id", AGENTS_IA.map(a => a[0])),
     s.from("qg_activite").select("agent, genre, message, le").gte("le", depuis).order("le"),
@@ -450,40 +437,32 @@ async function texteNuit(s: SupabaseClient): Promise<string> {
     s.from("qg_agents").select("id, prenom, dernier_message").eq("dernier_etat", "panne").like("id", "tache:%").limit(8),
     s.from("qg_agents").select("id", { count: "exact", head: true }).like("id", "tache:%").gte("dernier_passage", depuis).neq("dernier_etat", "panne"),
   ]);
-  const icone = (e?: string | null) => e === "panne" ? "⛔" : e === "attention" ? "⚠️" : "✅";
-  const out: string[] = ["🌙 *Cette nuit, l'équipe*"];
-
-  // 1. Les agents IA : passé ou non, et ce qu'ils disent
+  const s1 = (n: number) => (n > 1 ? "s" : "");
+  /** Une note d'agent en langage simple : sans identifiant, sans parenthèse, une seule phrase. */
+  const simple = (t: string, n: number) => coupe(t.replace(/\([^)]*\)/g, "").replace(/[✅⛔⚠️🔴]/gu, "").replace(/\b[0-9a-f]{7,}\b/g, "").replace(/\s+/g, " ").trim().split(/(?<=[.;!?])\s/)[0], n);
+  const out: string[] = [], absents: string[] = [];
   for (const [id, nom] of AGENTS_IA) {
-    const a = (agents ?? []).find(x => x.id === id);
-    const notes = (act ?? []).filter(x => x.agent === id).map(x => x.message);
-    const passe = a?.dernier_passage && a.dernier_passage >= depuis;
-    if (!passe && !notes.length) { out.push(`— ${nom} : pas de passage`); continue; }
-    const dit = coupe(String(notes.at(-1) ?? a?.dernier_message ?? "passage sans note"), 170);
-    out.push(`${icone(passe ? a?.dernier_etat : "ok")} ${nom}${passe ? ` (${hm(a!.dernier_passage)})` : ""} : ${dit}`);
+    const a = (agents ?? []).find(x => x.id === id), prenom = nom.split(" (")[0];
+    const notes = (act ?? []).filter(x => x.agent === id);
+    const passe = !!a?.dernier_passage && a.dernier_passage >= depuis;
+    // Rose ne travaille que sur demande (carrousels arrêtés le 23/12) : son absence est normale.
+    if (!passe && !notes.length) { if (id !== "claude:rose") absents.push(prenom); continue; }
+    const faits = notes.filter(x => x.genre === "succes").map(x => String(x.message).replace(/^Fait : /, ""));
+    const rates = notes.filter(x => x.genre === "panne").length;
+    const demandes = (dem ?? []).filter(d => d.agent === id).length;
+    const bouts = [
+      faits.length ? `${faits.length} correctif${s1(faits.length)} (${simple(faits.at(-1)!, 60)})` : "",
+      demandes ? `${demandes} à valider` : "", rates ? `${rates} tâche${s1(rates)} ratée${s1(rates)}` : "",
+    ].filter(Boolean);
+    out.push(`${rates ? "⛔" : a?.dernier_etat === "attention" ? "⚠️" : "✅"} *${prenom}* : ${bouts.join(", ") || "passé, rien à signaler"}`);
   }
-
-  // 2. Les tâches confiées, finies ou échouées
-  const finies = (taches ?? []).filter(t => t.statut === "faite"), ratees = (taches ?? []).filter(t => t.statut === "echec");
-  if (finies.length || ratees.length) {
-    out.push(`\n🛠️ *Tâches* : ${finies.length} faite${finies.length > 1 ? "s" : ""}${ratees.length ? `, ${ratees.length} en échec` : ""}`);
-    for (const t of [...ratees, ...finies].slice(0, 4)) out.push(`${t.statut === "echec" ? "⛔" : "•"} ${nomAgent(t.agent)} : ${coupe(String(t.resultat || t.consigne).replace(/\s+/g, " "), 130)}`);
-  }
-
-  // 3. Réseaux : publié, proposé à ta validation, modération et veille
-  const reseaux: string[] = [];
-  if (posts?.length) reseaux.push(`• Publié : ${posts.length} post${posts.length > 1 ? "s" : ""} (${posts.map(p => `${p.format} « ${coupe(String(p.legende ?? "").split("\n")[0], 50)} »`).join(", ")})`);
-  const proposes = (dem ?? []).filter(d => d.equipe === "marketing" || /instagram|reseaux|oscar|rose/.test(String(d.agent)));
-  if (proposes.length) reseaux.push(`• À valider : ${proposes.slice(0, 3).map(d => coupe(d.titre, 60)).join(" · ")}${proposes.length > 3 ? ` (+${proposes.length - 3})` : ""}`);
-  for (const [agent, nom] of [["tache:back:instagram-manon.yml", "Manon (modération)"], ["tache:back:instagram-apprentissage.yml", "Iris (veille)"]]) {
-    const n = (act ?? []).filter(x => x.agent === agent);
-    const alerte = n.find(x => x.genre === "attention" || x.genre === "panne");
-    if (n.length) reseaux.push(`• ${nom} : ${coupe(String((alerte ?? n.at(-1))!.message), 110)}`);
-  }
-  out.push(`\n📱 *Réseaux*\n${reseaux.length ? reseaux.join("\n") : "• Rien de publié ni de proposé cette nuit."}`);
-
-  // 4. Le site : tâches automatiques
-  out.push(`\n🌐 *Site* : ${tournees ?? 0} tâches automatiques passées sans souci${pannes?.length ? ` ; en panne : ${pannes.map(p => nomAgent(p.id, p.prenom)).join(", ")}` : " ; aucune en panne"}.`);
+  if (absents.length) out.push(`⚠️ Pas passé${s1(absents.length)} : ${absents.join(", ")}`);
+  const finies = (taches ?? []).filter(t => t.statut === "faite").length, ratees = (taches ?? []).filter(t => t.statut === "echec").length;
+  if (finies || ratees) out.push(`🛠️ Tâches confiées : ${finies} faite${s1(finies)}${ratees ? `, ${ratees} ratée${s1(ratees)}` : ""}`);
+  out.push(`🌐 Site : ${tournees ?? 0} mises à jour automatiques${pannes?.length ? `, en panne : ${pannes.map(p => nomAgent(p.id, p.prenom)).join(", ")}` : ", aucune panne"}`);
+  if (posts?.length) out.push(`📱 Publié : ${posts.length} post${s1(posts.length)}`);
+  const { count: attente } = await s.from("qg_demandes").select("id", { count: "exact", head: true }).eq("statut", "a_valider");
+  if (attente) out.push(`👉 ${attente} décision${s1(attente)} t'attend${attente > 1 ? "ent" : ""} (écris « attente »)`);
   return out.join("\n");
 }
 

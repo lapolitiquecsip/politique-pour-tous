@@ -505,8 +505,7 @@ export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
   // Manon (modération Instagram) : lancée à chaque tour de 7 h à 23 h, heure de Paris (crons GitHub en secours).
   const hManon = heureParis();
   if (hManon >= 7 && hManon <= 23) await s.rpc("gh_declencher", { fichier: "instagram-manon.yml", entrees: {} }).then(() => null, () => null);
-  // Les idées ★★★★★ du récap de Lucie (21 h 05) deviennent des posts : préparation à 21 h (04/12, Hippolyte).
-  if (hManon === 21) await s.rpc("gh_declencher", { fichier: "instagram-production.yml", entrees: { mode: "idees" } }).then(() => null, () => null);
+  // Plus de carrousels fabriqués à 21 h (27/12, Hippolyte) : ChatGPT les fait à partir du mail d'idées de post.
   // Oscar (reels) : plus de lancement d'ici depuis le 04/12 — Claude Code (Opus 5.5) les monte sur le PC d'Hippolyte.
   // Une question d'Hippolyte restée sans réponse (IA gratuite saturée) : on y répond d'abord, dès que ça passe.
   const enAttente = await c.lireEtat("cerveau_question");

@@ -390,15 +390,19 @@ async function soldeTreg(s: SupabaseClient, ouverte: boolean): Promise<boolean> 
   const ligne = (nom: string, e: any, seuil: number, consequence: string) => {
     if (!e || !Number.isFinite(Number(e.solde))) return `• ${nom} : inconnu (pas encore relevé)`;
     const solde = Number(e.solde);
-    const vieux = (Date.now() - Date.parse(e.le)) / 3600e3 > 3 ? ` (relevé du ${heure(e.le)})` : "";
+    const age = (Date.now() - Date.parse(e.le)) / 3600e3;
+    // Un vieux chiffre ne se fait plus passer pour celui du jour (27/12 : 13 jours de retard sans alerte).
+    if (!(age < 26)) { alertes.push(`⚠️ ${nom} : le relevé automatique est arrêté depuis le ${heure(e.le)}, à réparer de notre côté.`); return `• ${nom} : solde du jour inconnu (dernier relevé : ${usd(solde)} le ${heure(e.le)})`; }
+    const vieux = age > 4 ? ` (relevé du ${heure(e.le)})` : "";
     let evolution = "";
-    if (e.hier && Number.isFinite(Number(e.hier.solde))) {
+    // « depuis hier » seulement si le relevé précédent date bien de la veille.
+    if (e.hier && Number.isFinite(Number(e.hier.solde)) && Date.parse(e.jour) - Date.parse(e.hier.jour) <= 86400e3) {
       const d = Number(e.hier.solde) - Number(e.debut ?? solde);   // premier relevé d'hier → premier relevé d'aujourd'hui
-      if (d > 0.005) { const n = Math.floor(solde / d); evolution = ` ; ${usd(d)} dépensés depuis hier, soit environ ${n} jour${n > 1 ? "s" : ""} à ce rythme`; }
+      if (d > 0.005) { const n = Math.floor(solde / d); evolution = ` ; ${usd(d)} dépensés depuis hier${solde > 0 ? `, soit environ ${n} jour${n > 1 ? "s" : ""} à ce rythme` : ""}`; }
       else if (d < -0.005) evolution = ` ; +${usd(-d)} depuis hier (recharge reçue)`;
       else evolution = " ; stable depuis hier";
     }
-    if (solde < seuil) alertes.push(`⚠️ ${nom} à recharger bientôt : ${consequence}`);
+    if (solde < seuil) alertes.push(`⚠️ ${nom} ${solde > 0 ? "à recharger bientôt" : "est à sec, à recharger"} : ${consequence}`);
     return `• ${nom} : ${usd(solde)}${vieux}${evolution}`;
   };
   const lignes = [
@@ -408,12 +412,13 @@ async function soldeTreg(s: SupabaseClient, ouverte: boolean): Promise<boolean> 
   const a = await lireEtat(s, "anthropic_etat");
   if (a) {
     const etat = a.etat === "ok" ? "crédit OK" : a.etat === "refuse" ? "⚠️ appel refusé, crédit sans doute épuisé" : a.etat === "cle" ? "⚠️ clé refusée" : "état inconnu";
-    const reste = Number.isFinite(Number(a.estimation)) && a.reference
+    const estime = a.estimation != null && Number.isFinite(Number(a.estimation));   // Number(null) vaut 0 : fausse alerte jusqu'au 27/12
+    const reste = estime && a.reference
       ? ` ; environ ${usd(Number(a.estimation))} restants (estimation depuis ton solde de ${usd(Number(a.reference.solde))} du ${heure(a.reference.le).slice(0, 5)})`
       : " ; solde exact non lisible par l'API (donne-le moi une fois pour une estimation)";
     lignes.push(`• Anthropic (Claude) : ${etat} ; ${usd(Number(a.depense_mois ?? 0))} dépensés ce mois-ci d'après le journal du site${reste}`);
     if (a.etat === "refuse" || a.etat === "cle") alertes.push("⚠️ Anthropic : sans crédit, les analyses de l'Exécutif, le récapitulatif Pro et les secours de lecture s'arrêtent.");
-    else if (Number.isFinite(Number(a.estimation)) && Number(a.estimation) < 2) alertes.push("⚠️ Anthropic à recharger bientôt (estimation sous 2 $).");
+    else if (estime && Number(a.estimation) < 2) alertes.push("⚠️ Anthropic à recharger bientôt (estimation sous 2 $).");
   } else lignes.push("• Anthropic (Claude) : inconnu (pas encore relevé)");
   const soldes = `💳 *Soldes*\n${lignes.join("\n")}${alertes.length ? `\n${alertes.join("\n")}` : ""}`;
   let nuit = "";

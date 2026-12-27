@@ -29,7 +29,7 @@ export type Analyse = {
     chiffres_cles?: { valeur: string; libelle: string }[];
     concernes?: { public: string; effet: string }[];
     calendrier?: { quand: string; quoi: string }[];
-    sanctions?: string[]; financement?: string; apports_parlement?: string;
+    sanctions?: string[]; financement?: string; apports_parlement?: string; apports_parlementaires?: string;
     points_debat?: string[]; limites?: string;
   };
   cadre: null | {
@@ -291,6 +291,8 @@ function OffrirAnalyse({ dossierId, titre }: { dossierId: string; titre: string 
 
 export function Complete({ a, pro, offrir, offerte }: { a: Analyse; pro: boolean; offrir?: { dossierId: string; titre: string }; offerte?: boolean }) {
   const l = a.analyse_loi || {};
+  // Les analyses d'avant le 28/12/2026 (DeepSeek) portent souvent l'autre nom de ce champ.
+  const apports = l.apports_parlement || l.apports_parlementaires;
   const mesures = (l.mesures || []).filter(m => plein(m.titre));
   const [ouvertes, setOuvertes] = useState<Set<number>>(() => new Set([0]));
   const tout = ouvertes.size === mesures.length;
@@ -388,7 +390,7 @@ export function Complete({ a, pro, offrir, offerte }: { a: Analyse; pro: boolean
       )}
 
       {plein(l.financement) && (<><Titre Icon={Coins}>Coût et financement</Titre>{" "}<p className="text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-300"><Chiffres t={l.financement} /></p></>)}
-      {plein(l.apports_parlement) && (<><Titre Icon={Landmark}>Ce qu&apos;ont changé les députés</Titre>{" "}<p className="text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-300"><Chiffres t={l.apports_parlement} /></p></>)}
+      {plein(apports) && (<><Titre Icon={Landmark}>Ce qu&apos;ont changé les députés</Titre>{" "}<p className="text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-300"><Chiffres t={apports} /></p></>)}
       {!!l.points_debat?.length && (
         <>
           <Titre Icon={MessageSquareWarning}>Les points qui font débat</Titre>{" "}

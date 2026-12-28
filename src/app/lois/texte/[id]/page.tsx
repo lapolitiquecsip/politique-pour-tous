@@ -12,7 +12,7 @@ import ResumeLoi, { resumeEnTexte } from "@/components/lois/ResumeLoi";
 import VotreDepute from "@/components/deputies/VotreDepute";
 import AnalyseApprofondie from "@/components/lois/AnalyseApprofondie";
 import PartagerLoi from "@/components/lois/PartagerLoi";
-import SuivreCeSujet from "@/components/lois/SuivreCeSujet";
+import ListeAuteurs from "@/components/lois/ListeAuteurs";
 
 /**
  * Une page par texte de loi, construite avec le site : titre, résumé, ce qui change,
@@ -199,7 +199,7 @@ export default async function PageTexte({ params }: { params: Promise<{ id: stri
             {d.author_name && (
               <div className="rounded-2xl bg-muted px-4 py-3 dark:bg-slate-800/60 sm:col-span-2">
                 <dt className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">À l&apos;origine du texte</dt>{" "}
-                <dd className="mt-0.5 font-bold text-foreground dark:text-white">{d.author_name}</dd>
+                <dd className="mt-0.5 font-bold text-foreground dark:text-white"><ListeAuteurs auteurs={d.author_name} /></dd>
               </div>
             )}
           </dl>{" "}
@@ -222,10 +222,6 @@ export default async function PageTexte({ params }: { params: Promise<{ id: stri
           {/* Parcours (14/12/2026) : du texte à SON député, puis à l'analyse détaillée (Premium). */}
           <div className="mt-8">
             <VotreDepute dossierId={id} source="loi_page" />
-          </div>{" "}
-
-          <div className="mt-6">
-            <SuivreCeSujet titre={`${d.title} ${titre}`} promulguee={promulguee} />
           </div>{" "}
 
           <section className="mt-8">

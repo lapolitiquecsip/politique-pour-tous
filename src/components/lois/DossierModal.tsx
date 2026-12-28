@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { cleanHtmlText, formatAmendmentOutcome } from "@/lib/html";
 import { groupLabel } from "@/lib/legislative-groups";
 import { parseInitiators, loadPeopleIndex, personHref, normalizeName, type InitiatorPerson } from "@/lib/initiators";
+import ListeAuteurs from "@/components/lois/ListeAuteurs";
 import { categoryLabel, type LegislativeDossierDetail } from "@/lib/legislative";
 import { lockScroll, unlockScroll } from "@/lib/scroll-lock";
 import AnalyseApprofondie from "@/components/lois/AnalyseApprofondie";
@@ -320,7 +321,7 @@ function InitiatorField({ authorName }: { authorName: string | null }) {
   if (!eligible) {
     return (
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-slate-700 dark:text-slate-200">
-        {label}{" "}<span>{authorName || "Non renseigné par la source"}</span>
+        {label}{" "}<div className="min-w-0">{authorName ? <ListeAuteurs auteurs={authorName} /> : "Non renseigné par la source"}</div>
       </div>
     );
   }

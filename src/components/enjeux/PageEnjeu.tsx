@@ -1,0 +1,128 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, ChevronDown, Share2 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { mesurerAction } from "@/lib/mesure";
+import { calculer } from "@/lib/quiz";
+import { DOMAINES, GROUPES, domaineDe } from "@/lib/enjeux/domaines";
+import { COLONNES, type Chiffre } from "@/lib/enjeux/chiffres";
+import type { Debat, LoiCourte, ParCandidat } from "@/lib/enjeux/donnees";
+import FaceAFace from "@/components/quiz/FaceAFace";
+import CarteChiffre from "./CarteChiffre";
+import DebatSujet from "./DebatSujet";
+import IconeSujet from "./IconeSujet";
+import PremiumSujet from "./PremiumSujet";
+import PropositionsSujet from "./PropositionsSujet";
+
+/**
+ * Une page par sujet (28/12/2026) : les chiffres officiels, puis ce que disent les candidats, puis les lois votées.
+ * Tout est dans le HTML construit ; les chiffres sont relus à l'ouverture pour ne jamais avoir un jour de retard.
+ */
+const H2 = "font-staatliches text-[34px] uppercase leading-[0.95] tracking-tight text-foreground md:text-5xl";
+const jour = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "");
+
+export default function PageEnjeu({ slug, initiaux, debat, propositions, lois }: { slug: string; initiaux: Chiffre[]; debat: Debat; propositions: ParCandidat[]; lois: LoiCourte[] }) {
+  const d = domaineDe(slug)!, router = useRouter();
+  const [chiffres, setChiffres] = useState(initiaux), [actif, setActif] = useState("chiffres"), [tous, setTous] = useState(false), [toutes, setToutes] = useState(false), [copie, setCopie] = useState(false);
+  useEffect(() => {
+    let vivant = true;
+    supabase.from("indicators").select(COLONNES).in("code", initiaux.map((c) => c.code)).then(({ data }) => {
+      if (!vivant || !data?.length) return;
+      const M = new Map((data as unknown as Chiffre[]).map((c) => [c.code, c]));
+      setChiffres(initiaux.map((c) => M.get(c.code) ?? c));
+    });
+    return () => { vivant = false; };
+  }, [initiaux]);
+  const M = useMemo(() => new Map(chiffres.map((c) => [c.code, c])), [chiffres]);
+  const liste = d.codes.map((k) => M.get(k)).filter((c): c is Chiffre => !!c);
+  const questions = debat.questions.filter((q) => debat.candidats.some((c) => c.positions.some((p) => p.q === q.num)));
+  const classes = useMemo(() => calculer(debat.questions, debat.candidats, {}, new Set()), [debat]);
+  const opposition = questions.some((q) => { const P = debat.candidats.flatMap((c) => c.positions.filter((p) => p.q === q.num)); return P.some((p) => p.p > 0) && P.some((p) => p.p < 0); });
+  const rubriques = [["chiffres", "Les chiffres"], ...(questions.length || propositions.length ? [["candidats", "Les candidats"]] : []), ...(lois.length ? [["lois", "Les lois"]] : [])];
+  const cles = rubriques.map((r) => r[0]).join();
+  useEffect(() => {
+    const suivre = () => { let a = "chiffres"; for (const k of cles.split(",")) { const e = document.getElementById(k); if (e && e.getBoundingClientRect().top < 200) a = k; } setActif(a); };
+    suivre(); window.addEventListener("scroll", suivre, { passive: true });
+    return () => window.removeEventListener("scroll", suivre);
+  }, [cles]);
+  // « Ce que disent les chiffres » mène à une carte qui peut être repliée sous « Voir tous les chiffres ».
+  useEffect(() => {
+    const aller = () => { const k = window.location.hash.slice(1); if (d.codes.includes(k)) { setTous(true); setTimeout(() => document.getElementById(k)?.scrollIntoView({ block: "start" }), 60); } };
+    aller(); window.addEventListener("hashchange", aller); return () => window.removeEventListener("hashchange", aller);
+  }, [d.codes]);
+  const partager = async () => {
+    void mesurerAction("enjeu_partage");
+    const url = `${window.location.origin}/presidentielles-2027/enjeux/${slug}/?via=partage`;
+    try { if (navigator.share) await navigator.share({ title: `${d.nom} : les vrais chiffres`, url }); else { await navigator.clipboard.writeText(url); setCopie(true); setTimeout(() => setCopie(false), 2500); } } catch { /* partage refermé */ }
+  };
+  const i = DOMAINES.indexOf(d), avant = DOMAINES[(i - 1 + DOMAINES.length) % DOMAINES.length], apres = DOMAINES[(i + 1) % DOMAINES.length];
+  const VUS = 6, montres = tous ? liste : liste.slice(0, VUS);
+  return (
+    <div className="mx-auto max-w-3xl px-4 pb-20 pt-4 md:pt-10">
+      <Link href="/presidentielles-2027/enjeux/" className="inline-flex min-h-[40px] items-center gap-1.5 text-[14px] font-bold text-muted-foreground"><ArrowLeft size={16} /> Tous les sujets</Link>
+      <header className="mt-1">
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="font-staatliches text-[46px] uppercase leading-[0.9] tracking-tight text-foreground md:text-7xl">{d.nom}</h1>
+          <button type="button" onClick={partager} aria-label="Partager cette page" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground"><Share2 size={18} /></button>
+        </div>
+        {copie && <p role="status" className="mt-1 text-right text-[13px] font-bold text-foreground">Lien copié</p>}
+        <p className="mt-2 text-[17px] leading-snug text-muted-foreground">{d.accroche}</p>
+        <label className="relative mt-4 block">
+          <span className="sr-only">Changer de sujet</span>
+          <select value={slug} onChange={(e) => router.push(`/presidentielles-2027/enjeux/${e.target.value}/`)} className="min-h-[50px] w-full appearance-none rounded-2xl border border-border bg-card pl-4 pr-10 text-[16px] font-bold text-foreground">
+            {GROUPES.map((g) => <optgroup key={g} label={g}>{DOMAINES.filter((x) => x.groupe === g).map((x) => <option key={x.slug} value={x.slug}>{x.nom}</option>)}</optgroup>)}
+          </select>
+          <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-foreground" />
+        </label>
+      </header>
+
+      {rubriques.length > 1 && (
+        <nav aria-label="Dans cette page" className="sticky top-16 z-20 -mx-4 mt-4 border-b border-border bg-background/95 px-4 backdrop-blur">
+          <div className="flex gap-1">{rubriques.map(([k, t]) => <a key={k} href={`#${k}`} aria-current={actif === k ? "true" : undefined} className={`flex min-h-[48px] flex-1 items-center justify-center border-b-[3px] text-center text-[15px] font-bold ${actif === k ? "border-accent text-foreground" : "border-transparent text-muted-foreground"}`}>{t}</a>)}</div>
+        </nav>
+      )}
+
+      <section id="chiffres" className="scroll-mt-32 pt-7">
+        <h2 className={H2}>La situation en vrai</h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Uniquement des sources officielles, datées et vérifiables. Touchez un chiffre pour voir son évolution et la comparaison avec nos voisins.</p>
+        <ul className="mt-4 grid gap-3">{montres.map((c, k) => <CarteChiffre key={c.code} c={c} ouvert={k === 0} />)}</ul>
+        {!tous && liste.length > VUS && <button type="button" onClick={() => setTous(true)} className="mt-3 flex min-h-[50px] w-full items-center justify-center rounded-2xl border border-border bg-card text-[15px] font-bold text-foreground">Voir les {liste.length - VUS} autres chiffres</button>}
+      </section>
+
+      {(questions.length > 0 || propositions.length > 0) && (
+        <section id="candidats" className="scroll-mt-32 pt-12">
+          <h2 className={H2}>Ce que disent les candidats</h2>
+          {questions.length > 0 && <>
+            <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Leurs positions, à côté des chiffres. À vous de juger. Un candidat absent n&apos;a pas pris de position publique que nous ayons pu vérifier.</p>
+            <ul className="mt-4 grid gap-4">{(toutes ? questions : questions.slice(0, 3)).map((q) => <DebatSujet key={q.num} q={q} candidats={debat.candidats} chiffres={M} dansLaPage={d.codes} />)}</ul>
+            {!toutes && questions.length > 3 && <button type="button" onClick={() => setToutes(true)} className="mt-3 flex min-h-[50px] w-full items-center justify-center rounded-2xl border border-border bg-card text-[15px] font-bold text-foreground">Voir les {questions.length - 3} autres débats</button>}
+          </>}
+          {propositions.length > 0 && <><h3 className="mb-3 mt-9 text-[20px] font-black leading-tight text-foreground">Dans leurs programmes</h3><PropositionsSujet candidats={propositions} sujet={d.nom} /></>}
+          {opposition && classes.length > 1 && <div id="face-a-face" className="scroll-mt-32"><FaceAFace key={slug} questions={debat.questions} classes={classes} reponses={{}} importantes={[]} sujet={d.nom} /></div>}
+        </section>
+      )}
+
+      {lois.length > 0 && (
+        <section id="lois" className="scroll-mt-32 pt-12">
+          <h2 className={H2}>Ce qui a été voté</h2>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Les dernières lois entrées en vigueur sur ce sujet, expliquées simplement.</p>
+          <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
+            {lois.map((l) => <li key={l.id}><Link href={`/lois/texte/${l.id}/`} onClick={() => void mesurerAction("enjeu_loi")} className="flex min-h-[64px] items-center gap-3 p-4"><span className="min-w-0 flex-1"><span className="block text-[16px] font-bold leading-snug text-foreground">{l.titre}</span><span className="mt-0.5 block text-[13px] text-muted-foreground">{jour(l.date)}</span></span><ArrowRight size={18} className="shrink-0 text-muted-foreground" /></Link></li>)}
+          </ul>
+          <Link href={`/lois/?theme=${d.lois.categories[0]}`} className="mt-2 inline-flex min-h-[46px] items-center gap-1.5 text-[15px] font-bold text-foreground underline underline-offset-4">Voir toutes les lois <ArrowRight size={16} /></Link>
+        </section>
+      )}
+
+      <PremiumSujet sujet={d.nom} faceAFace={opposition && classes.length > 1} />
+
+      <Link href="/presidentielles-2027/quiz/" className="mt-6 flex min-h-[60px] items-center justify-between gap-3 rounded-2xl bg-primary px-5 py-3 text-[16px] font-bold leading-snug text-primary-foreground">Et vous, de quel candidat êtes-vous le plus proche&nbsp;? <ArrowRight size={18} className="shrink-0" /></Link>
+      <nav aria-label="Autres sujets" className="mt-4 grid grid-cols-2 gap-3">
+        {[[avant, "Sujet précédent"], [apres, "Sujet suivant"]].map(([x, t]) => { const y = x as typeof d; return <Link key={t as string} href={`/presidentielles-2027/enjeux/${y.slug}/`} className="rounded-2xl border border-border bg-card p-4"><span className="block text-[13px] text-muted-foreground">{t as string}</span><span className="mt-1 flex items-center gap-2 text-[15px] font-bold leading-tight text-foreground"><IconeSujet nom={y.icone} size={18} className="shrink-0" />{y.nom}</span></Link>; })}
+      </nav>
+      <p className="mt-6 text-[13px] leading-relaxed text-muted-foreground">Même méthode pour tous les sujets et tous les candidats : chaque chiffre vient d&apos;un organisme public, les évolutions sont calculées automatiquement, et chaque position renvoie à un programme, un vote ou une déclaration. Une erreur ? <Link href="/contact/" className="underline">Écrivez-nous</Link>.</p>
+    </div>
+  );
+}

@@ -170,7 +170,7 @@ const ATOUTS: { id: string; court: string; Icone: LucideIcon; titre: string; tex
     texte: "Le projet de loi de finances en détail : les grands chiffres, ce qui augmente, ce qui baisse, comparé aux années précédentes.",
     image: "/premium-apercu/budget.webp", alt: "Budget 2027 décrypté : l'essentiel en un coup d'œil" },
 ];
-const AUSSI = ["Le face-à-face complet des candidats à la présidentielle", "Les auditions des ministres résumées", "Des alertes sur votre territoire"];
+const AUSSI = ["Le face-à-face des candidats et votre dossier avant le vote en PDF", "Les alertes sur vos candidats", "Les auditions des ministres résumées", "Des alertes sur votre territoire"];
 const ROTATION_MS = 4500;
 
 /**

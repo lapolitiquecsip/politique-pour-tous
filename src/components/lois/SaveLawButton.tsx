@@ -25,7 +25,7 @@ function loadSavedLawIds(userId: string): Promise<Set<string>> {
   return inflight;
 }
 
-export default function SaveLawButton({ itemId }: { itemId: string }) {
+export default function SaveLawButton({ itemId, className = "absolute right-4 top-4 z-20 h-9 w-9" }: { itemId: string; className?: string }) {
   const { isPremium, userId } = usePremium();
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,7 +57,7 @@ export default function SaveLawButton({ itemId }: { itemId: string }) {
       onClick={toggle}
       title={saved ? "Retirer de mes favoris" : "Enregistrer ce texte"}
       aria-label={saved ? "Retirer de mes favoris" : "Enregistrer ce texte"}
-      className={`absolute right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border shadow-sm transition ${
+      className={`${className} flex items-center justify-center rounded-full border shadow-sm transition ${
         saved
           ? "border-amber-300 bg-amber-500 text-slate-950 shadow-amber-500/30"
           : "border-border bg-white/90 text-slate-400 hover:border-amber-300 hover:text-amber-500 dark:border-slate-700 dark:bg-slate-800/90"

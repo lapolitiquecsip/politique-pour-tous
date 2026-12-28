@@ -21,7 +21,7 @@ function groupPos(g?: { pour: number; contre: number; abstention: number; total:
   if (g.contre > g.pour) return "contre" as const;
   return "abst" as const;
 }
-const POS_CLS = { pour: "bg-emerald-700 text-white", contre: "bg-rose-600 text-white", abst: "bg-slate-300 text-muted-foreground" };
+const POS_CLS = { pour: "bg-emerald-700 text-white", contre: "bg-rose-700 text-white", abst: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100" };
 
 // Vue ENJEUX : on entre par thème et on voit les VOTES CLÉS (votes solennels) + comment chaque
 // groupe de l'Assemblée a voté. Inspiré de leurs-votes.fr, sur données officielles.
@@ -48,75 +48,54 @@ export default function IssuesVotesView() {
   const activeIssues = useMemo(() => issues.filter(i => (counts.get(i.slug) || 0) >= 2), [issues, counts]);
   const current = sel || activeIssues[0]?.slug || null;
   const filtered = useMemo(() => (votes || []).filter(v => current && v.issues.includes(current)), [votes, current]);
-  const currentIssue = activeIssues.find(i => i.slug === current);
 
   if (!votes) return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-red-700 dark:text-red-400" /></div>;
   if (activeIssues.length === 0) return <div className="mt-8 rounded-2xl bg-muted p-8 text-center text-muted-foreground">Les votes par enjeu seront disponibles très bientôt.</div>;
 
+  const camp = (v: Vote, p: "pour" | "contre" | "abst") => AN_GROUPS_ORDERED.filter((g) => groupPos(v.groups.find((x) => x.po === g.po)) === p).map((g) => g.short);
   return (
-    <div className="mt-8">
-      <div className="mb-2 text-4xl font-staatliches uppercase text-foreground md:text-6xl">Les votes par enjeu</div>{" "}
-      <p className="mb-6 text-muted-foreground">Choisissez un thème : voyez les <b>votes clés</b> de l&apos;Assemblée et comment chaque groupe s&apos;est prononcé.</p>{" "}
-
-      {/* Sélecteur d'enjeux */}
-      <div className="flex flex-wrap gap-2">
-        {activeIssues.map(i => {
-          const on = i.slug === current;
-          return (
-            <button key={i.slug} onClick={() => setSel(i.slug)}
-              className={`rounded-full px-4 py-2 text-sm font-black transition ${on ? "bg-slate-950 text-white" : "bg-card text-muted-foreground ring-1 ring-slate-200 hover:ring-slate-400"}`}>
-              {i.title} <span className={`ml-1 text-xs ${on ? "text-white/60" : "text-muted-foreground"}`}>{counts.get(i.slug)}</span>{" "}
-            </button>
-          );
-        })}
+    <div className="mt-6">
+      <h2 className="font-staatliches text-[30px] uppercase leading-none tracking-tight text-foreground md:text-4xl">Qui vote quoi à l&apos;Assemblée</h2>{" "}
+      <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted-foreground">Choisissez un sujet : les votes sur l&apos;ensemble d&apos;un texte, et le choix de chaque groupe.</p>{" "}
+      <div className="sticky top-16 z-20 -mx-4 mt-3 border-b border-border bg-background/95 backdrop-blur">
+        <div role="group" aria-label="Sujet" className="flex gap-2 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap">
+          {activeIssues.map(i => {
+            const on = i.slug === current;
+            return (
+              <button key={i.slug} type="button" aria-pressed={on} onClick={() => setSel(i.slug)}
+                className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-4 text-[14.5px] font-semibold ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground"}`}>
+                {i.title} <span className={on ? "opacity-80" : "text-muted-foreground"}>{counts.get(i.slug)}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>{" "}
-
-      {/* Légende */}
-      <div className="mt-6 flex flex-wrap items-center gap-4 text-[11px] font-black uppercase tracking-widest text-muted-foreground">
-        <span className="flex items-center gap-1.5"><span className="h-3 w-4 rounded bg-emerald-500" /> A voté pour</span>{" "}
-        <span className="flex items-center gap-1.5"><span className="h-3 w-4 rounded bg-rose-500" /> A voté contre</span>{" "}
-        <span className="flex items-center gap-1.5"><span className="h-3 w-4 rounded bg-slate-300" /> Abstention</span>
-      </div>{" "}
-
-      {currentIssue?.proposition && (
-        <p className="mt-3 rounded-2xl border-l-4 border-slate-300 bg-muted px-4 py-3 text-sm italic text-muted-foreground">
-          Enjeu « {currentIssue.title} » — {currentIssue.proposition}.
-        </p>
-      )}{" "}
-
-      {/* Liste des votes clés du thème */}
-      <div className="mt-4 space-y-4">
+      <ul className="mt-2 divide-y divide-border">
         {filtered.map(v => {
-          const adopted = /adopt/i.test(v.resultat || "");
+          const adopte = /adopt/i.test(v.resultat || "");
           return (
-            <div key={v.id} className="rounded-[1.5rem] border border-border bg-card p-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-muted-foreground">{frDate(v.date)}</span>{" "}
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest ${adopted ? "bg-emerald-500 text-white" : "bg-slate-400 text-white"}`}>
-                  {adopted ? <CheckCircle2 size={11} /> : <XCircle size={11} />}{" "}{adopted ? "Adopté" : "Rejeté"}
-                </span>
-              </div>{" "}
-              <h3 className="mt-2 text-lg font-bold leading-snug text-foreground">{cleanTitle(v.title, v.objet)}</h3>{" "}
-              {/* Position de chaque groupe */}
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {AN_GROUPS_ORDERED.map(g => {
-                  const pos = groupPos(v.groups.find(x => x.po === g.po));
-                  if (!pos) return null;
-                  return (
-                    <span key={g.po} title={`${g.name} — ${pos === "pour" ? "pour" : pos === "contre" ? "contre" : "abstention"}`}
-                      className={`inline-flex items-center rounded-lg px-2 py-1 text-[11px] font-black ${POS_CLS[pos]}`}>
-                      {g.short}{" "}
-                    </span>
-                  );
+            <li key={v.id} className="py-5">
+              <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground">
+                <span>{frDate(v.date)}</span>{" "}
+                <span className="inline-flex items-center gap-1 font-bold text-foreground">{adopte ? <CheckCircle2 size={14} className="text-emerald-700 dark:text-emerald-400" /> : <XCircle size={14} className="text-rose-600 dark:text-rose-400" />}{adopte ? "Adopté" : "Rejeté"}</span>
+              </p>{" "}
+              <h3 className="mt-1 text-[17px] font-bold leading-snug text-foreground">{cleanTitle(v.title, v.objet)}</h3>{" "}
+              <dl className="mt-3 space-y-2">
+                {([["pour", "Pour"], ["contre", "Contre"], ["abst", "Abstention"]] as const).map(([p, nom]) => {
+                  const L = camp(v, p);
+                  return L.length ? (
+                    <div key={p} className="flex gap-3">
+                      <dt className="w-[82px] shrink-0 pt-1 text-[14px] font-bold text-foreground">{nom}</dt>{" "}
+                      <dd className="flex flex-wrap gap-1.5">{L.map(g => <span key={g} className={`rounded-lg px-2.5 py-1 text-[13px] font-bold ${POS_CLS[p]}`}>{g}</span>)}</dd>
+                    </div>
+                  ) : null;
                 })}
-              </div>{" "}
-            </div>
+              </dl>
+            </li>
           );
         })}
-      </div>{" "}
-      <p className="mt-6 text-[11px] italic text-slate-400">
-        Votes « sur l&apos;ensemble » d&apos;un texte à l&apos;Assemblée nationale (open data officiel), tagués par thème. Position = majorité du groupe sur le vote.
-      </p>
+      </ul>{" "}
+      <p className="mt-6 text-[13px] leading-relaxed text-muted-foreground">Source : données ouvertes de l&apos;Assemblée nationale. Un groupe est classé selon le vote majoritaire de ses députés.</p>
     </div>
   );
 }

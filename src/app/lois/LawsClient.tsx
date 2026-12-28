@@ -1,264 +1,248 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { FileText, Loader2, Search, Scale, Vote } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, ChevronDown, Loader2, Search, X } from "lucide-react";
 import { api } from "@/lib/api";
-import {
-  LEGISLATIVE_CATEGORIES,
-  type LegislativeCategory,
-  type LegislativeDossierDetail,
-  type LegislativeListItem,
-} from "@/lib/legislative";
-import { LawCardBody, CARD_CLASS, lawTypeMeta, type LawCardStatus } from "@/components/lois/LawCard";
+import { LEGISLATIVE_CATEGORIES, categoryLabel, type LegislativeCategory, type LegislativeDossierDetail, type LegislativeListItem } from "@/lib/legislative";
+import { CHIFFRES_DU_DOMAINE, toutesLesLois, jour, mois, sansAccent, type LoiListe } from "@/lib/loisListe";
+import LigneLoi, { IconeDomaine } from "@/components/lois/LigneLoi";
+import AlerteDomaine from "@/components/lois/AlerteDomaine";
 import IssuesVotesView from "@/components/lois/IssuesVotesView";
-import SaveLawButton from "@/components/lois/SaveLawButton";
-import DragScroller from "@/components/ui/DragScroller";
 import DossierModal from "@/components/lois/DossierModal";
 
-type Tab = "promulgated" | "ongoing" | "enjeux";
+/**
+ * Page « Lois » (refaite le 29/12/2026, téléphone d'abord) : trois onglets, une recherche, les domaines en un geste,
+ * puis des listes verticales. Les lois votées tiennent toutes dans la page : filtre et recherche sont immédiats.
+ */
+type Onglet = "votees" | "cours" | "votes";
+type Ouvrable = { id: string; titre: string };
+const ONGLETS: { v: Onglet; t: string }[] = [{ v: "votees", t: "Lois votées" }, { v: "cours", t: "En cours" }, { v: "votes", t: "Qui vote quoi" }];
+const PREMIERES = 6, PAR_DOMAINE = 3;
 
-// --- Reclassement ergonomique de la navette parlementaire (inspiré de Datan) ---------------
-// Chambre où le texte est ACTUELLEMENT examiné.
-const CHAMBERS: Array<{ value: string | null; label: string; short: string }> = [
-  { value: null, label: "Toutes les chambres", short: "Toutes" },
-  { value: "AN", label: "Assemblée nationale", short: "Assemblée nationale" },
-  { value: "SENAT", label: "Sénat", short: "Sénat" },
-];
-const TYPES: Array<{ value: string | null; label: string }> = [
-  { value: null, label: "Tous les textes" },
-  { value: "proposal", label: "Propositions de loi" },
-  { value: "bill", label: "Projets de loi" },
-];
-// Étape courante dans la navette.
-const STAGES: Array<{ value: string | null; label: string }> = [
-  { value: null, label: "Toutes les étapes" },
-  { value: "filed", label: "Déposé" },
-  { value: "committee", label: "En commission" },
-  { value: "public_debate", label: "En séance" },
-  { value: "voted", label: "Voté" },
-];
-const stageLabel = (code?: string | null) => STAGES.find(s => s.value === code)?.label || null;
-// Étape courante → badge de statut coloré (façon fil « Derniers votes »).
-const stageStatus = (code?: string | null): LawCardStatus =>
-  code === "voted" ? { label: "Voté", tone: "green" }
-  : code === "public_debate" ? { label: "En séance", tone: "blue" }
-  : code === "filed" ? { label: "Déposé", tone: "slate" }
-  : { label: stageLabel(code) || "En commission", tone: "amber" };
+const CHAMBRES = [["", "Partout"], ["AN", "À l'Assemblée"], ["SENAT", "Au Sénat"]] as const;
+const ETAPES = [["", "Toutes"], ["filed", "Déposé"], ["committee", "En commission"], ["public_debate", "En séance"], ["voted", "Voté par une chambre"]] as const;
+const TYPES = [["", "Tous les textes"], ["bill", "Du Gouvernement"], ["proposal", "Des parlementaires"]] as const;
+const ETAT: Record<string, string> = { filed: "Déposé", committee: "En commission", public_debate: "En séance", voted: "Voté par une chambre", joint_committee: "Commission mixte", constitutional_review: "Conseil constitutionnel", awaiting_jorf_verification: "Bientôt publié" };
 
-function LawsContent({ initialItems }: { initialItems?: LegislativeListItem[] }) {
-  const [tab, setTab] = useState<Tab>("promulgated");
-  const [category, setCategory] = useState<LegislativeCategory | null>(null);
-  const [search, setSearch] = useState("");
-  // Filtres propres à la navette parlementaire (onglet « textes en cours »).
-  const [chamber, setChamber] = useState<string | null>(null);   // AN | SENAT (côté serveur)
-  const [stage, setStage] = useState<string | null>(null);       // status_code (côté serveur)
-  const [textType, setTextType] = useState<string | null>(null); // proposal | bill (côté client)
-  // Les dernières lois promulguées, lues à la construction du site : affichées d'emblée
-  // (et visibles des moteurs de recherche), puis rafraîchies sans faire clignoter la liste.
-  const [items, setItems] = useState<LegislativeListItem[]>(initialItems ?? []);
-  const [loading, setLoading] = useState(!initialItems?.length);
-  const rafraichirEnSilence = useRef(!!initialItems?.length);
-  const [error, setError] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [detail, setDetail] = useState<LegislativeDossierDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [openedItem, setOpenedItem] = useState<LegislativeListItem | null>(null); // repli si détail muet
-  const hydratedFromUrl = useRef(false);
+/** Lit deux fois de plus avant d'abandonner : la base répond parfois mal pendant une mise à jour. */
+async function insister<T>(lire: () => Promise<T>): Promise<T> {
+  for (const attente of [1500, 4000]) { try { return await lire(); } catch { await new Promise((r) => setTimeout(r, attente)); } }
+  return lire();
+}
 
-  const load = useCallback(async () => {
-    if (tab === "enjeux") { setLoading(false); return; }   // l'onglet Enjeux charge ses propres données
-    const silencieux = rafraichirEnSilence.current;
-    rafraichirEnSilence.current = false;
-    if (!silencieux) setLoading(true);
-    setError(null);
-    // 14/12/2026 : un échec passager de la base (pendant l'écriture d'un cron) affichait
-    // « momentanément indisponibles » ; on réessaie deux fois avant de l'afficher.
-    const lire = () => tab === "promulgated"
-      ? api.getPromulgatedLaws({ category, search, limit: 40 })
-      : api.getLegislativeDossiers({ category, search, chamber: chamber || undefined, status: stage || undefined, limit: 40 });
-    try {
-      let rows;
-      try { rows = await lire(); }
-      catch {
-        await new Promise(r => setTimeout(r, 1500));
-        try { rows = await lire(); }
-        catch { await new Promise(r => setTimeout(r, 4000)); rows = await lire(); }
-      }
-      setItems(rows); setHasMore(rows.length === 40);
-    } catch (cause) {
-      console.error(cause);
-      // Rafraîchissement de la liste déjà affichée : on la garde plutôt que d'afficher une erreur.
-      if (!silencieux) setError("Les données législatives sont momentanément indisponibles.");
-    } finally { setLoading(false); }
-  }, [tab, category, search, chamber, stage]);
-
-  // Le type (proposition/projet) est filtré côté client (non porté par le RPC).
-  const visibleItems = tab === "ongoing" && textType ? items.filter(i => (i as any).text_type === textType) : items;
-
-  useEffect(() => { const timer = window.setTimeout(load, 250); return () => window.clearTimeout(timer); }, [load]);
-
-  /**
-   * Inscrit le texte ouvert dans l'adresse SANS passer par le routeur.
-   *
-   * `router.replace` déclenche une navigation Next ; sur un site exporté en statique,
-   * elle peut aller jusqu'au rechargement complet de la page — la liste repart de
-   * zéro, la fiche aussi, et le panneau reste sur son rond qui tourne le temps que
-   * tout se reconstruise. L'adresse reste partageable, la page ne bouge plus.
-   */
-  const inscrireAdresse = (url: string) => {
-    try { window.history.replaceState(window.history.state, "", url); } catch { /* adresse inchangée */ }
-  };
-
-  const openDossier = useCallback(async (id: string, item?: LegislativeListItem) => {
-    setOpenedItem(item || null); setDetailLoading(true); setDetail(null);
-    inscrireAdresse(`/lois/?dossier=${id}`);
-    try { setDetail(await api.getLegislativeDossier(id)); } finally { setDetailLoading(false); }
-  }, []);
-
-  useEffect(() => {
-    if (hydratedFromUrl.current) return;
-    hydratedFromUrl.current = true;
-    // Lu directement dans l'adresse : useSearchParams obligeait à rendre toute la liste dans
-    // le navigateur seulement (rien dans le HTML construit).
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get("dossier");
-    if (id) void openDossier(id);
-    // 14/12/2026 : ?theme=<catégorie> (lien « Que dit la loi aujourd'hui ? » des fiches candidats) :
-    // la liste arrive filtrée sur ce thème, et on y descend.
-    const theme = params.get("theme");
-    if (!id && theme && LEGISLATIVE_CATEGORIES.some(c => c.value === theme)) {
-      setCategory(theme as LegislativeCategory);
-      setTimeout(() => document.getElementById("lois-filtre-theme")?.scrollIntoView({ behavior: "smooth", block: "start" }), 500);
-    }
-  }, [openDossier]);
-
-  const closeDossier = () => { setDetail(null); setDetailLoading(false); setOpenedItem(null); inscrireAdresse("/lois/"); };
-
-  /**
-   * Passe au texte précédent ou suivant de la liste affichée.
-   *
-   * On se repère sur le texte ouvert plutôt que sur un indice gardé en mémoire : les
-   * filtres peuvent avoir redessiné la liste entre-temps, et un indice périmé ouvrirait
-   * un texte sans rapport. Renvoie null aux extrémités, ce qui éteint la flèche.
-   */
-  const voisin = (sens: -1 | 1): LegislativeListItem | null => {
-    const courant = detail?.dossier?.id ?? openedItem?.id;
-    if (!courant) return null;
-    const i = visibleItems.findIndex(x => x.id === courant);
-    if (i < 0) return null;
-    return visibleItems[i + sens] ?? null;
-  };
-  const precedent = voisin(-1);
-  const suivant = voisin(1);
-
-  const loadMore = async () => {
-    const last = items.at(-1); if (!last) return;
-    setLoading(true);
-    try {
-      const rows = tab === "promulgated"
-        ? await api.getPromulgatedLaws({ category, search, cursorDate: last.promulgated_at || undefined, cursorId: last.jorf_id || undefined, limit: 40 })
-        : await api.getLegislativeDossiers({ category, search, chamber: chamber || undefined, status: stage || undefined, cursorDate: last.cursor_date || undefined, cursorId: last.official_id, limit: 40 });
-      setItems(current => [...current, ...rows]); setHasMore(rows.length === 40);
-    } finally { setLoading(false); }
-  };
-
+function Choix({ nom, valeur, options, onChange }: { nom: string; valeur: string; options: readonly (readonly [string, string])[]; onChange: (v: string) => void }) {
   return (
-    <section className="mx-auto max-w-7xl px-4 pb-24 text-foreground">
-      <div className="flex flex-col gap-5 rounded-[2rem] border border-border bg-muted p-5 md:p-8">
-        {/* Onglets : sur mobile, icône AU-DESSUS d'un libellé court centré (fini le texte qui se
-            replie de travers) ; sur desktop, disposition en ligne inchangée. */}
-        <div className="grid grid-cols-3 gap-2 rounded-2xl bg-card p-2 shadow-sm">
-          <button onClick={() => setTab("promulgated")} className={`flex flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-black leading-tight transition md:flex-row md:gap-2 md:py-4 md:text-base ${tab === "promulgated" ? "bg-red-600 text-white" : "text-muted-foreground"}`}><Scale size={18} className="shrink-0" />{" "}<span>Lois promulguées</span></button>{" "}
-          <button onClick={() => setTab("ongoing")} className={`flex flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-black leading-tight transition md:flex-row md:gap-2 md:py-4 md:text-base ${tab === "ongoing" ? "bg-slate-950 text-white" : "text-muted-foreground"}`}><FileText size={18} className="shrink-0" />{" "}<span>Textes en cours</span></button>{" "}
-          <button onClick={() => setTab("enjeux")} className={`flex flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-black leading-tight transition md:flex-row md:gap-2 md:py-4 md:text-base ${tab === "enjeux" ? "bg-violet-600 text-white" : "text-muted-foreground"}`}><Vote size={18} className="shrink-0" />{" "}<span>Votes par enjeu</span></button>
-        </div>{" "}
-        {tab !== "enjeux" && (
-        <div className="flex flex-col gap-3 md:flex-row">
-          <label className="flex flex-1 items-center gap-3 rounded-xl border border-border bg-card px-4 text-muted-foreground focus-within:border-slate-400"><Search size={18} />{" "}<input value={search} onChange={event => setSearch(event.target.value)} className="w-full bg-transparent py-4 outline-none text-foreground placeholder:text-slate-400" placeholder="Rechercher un texte officiel" /></label>{" "}
-          <select id="lois-filtre-theme" value={category || ""} onChange={event => setCategory((event.target.value || null) as LegislativeCategory | null)} className="rounded-xl border border-border bg-card px-4 py-4 font-bold text-foreground outline-none"><option value="">Toutes les catégories</option>{LEGISLATIVE_CATEGORIES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
-        </div>
-        )}{" "}
-
-        {/* Sous-filtres de la navette : où en est le texte, quel type, quelle étape. */}
-        {tab === "ongoing" && (
-          <div className="flex flex-col gap-3 border-t border-border pt-4">
-            <div>
-              <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Chambre saisie actuellement</p>{" "}
-              <div className="inline-flex flex-wrap gap-2">
-                {CHAMBERS.map(c => (
-                  <button key={c.label} onClick={() => setChamber(c.value)} className={`rounded-full px-4 py-2 text-[11px] font-black uppercase tracking-wide transition ${chamber === c.value ? "bg-slate-950 text-white shadow" : "bg-card border border-border text-muted-foreground hover:border-slate-400"}`}>{c.short}{" "}</button>
-                ))}
-              </div>
-            </div>{" "}
-            <div className="flex flex-col gap-3 sm:flex-row sm:gap-8">
-              <div>
-                <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Type de texte</p>{" "}
-                <div className="inline-flex flex-wrap gap-2">
-                  {TYPES.map(t => (
-                    <button key={t.label} onClick={() => setTextType(t.value)} className={`rounded-full px-4 py-2 text-[11px] font-black uppercase tracking-wide transition ${textType === t.value ? "bg-red-600 text-white shadow" : "bg-card border border-border text-muted-foreground hover:border-red-300"}`}>{t.label}{" "}</button>
-                  ))}
-                </div>
-              </div>{" "}
-              <div>
-                <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Étape</p>{" "}
-                <div className="inline-flex flex-wrap gap-2">
-                  {STAGES.map(s => (
-                    <button key={s.label} onClick={() => setStage(s.value)} className={`rounded-full px-4 py-2 text-[11px] font-black uppercase tracking-wide transition ${stage === s.value ? "bg-amber-500 text-slate-950 shadow" : "bg-card border border-border text-muted-foreground hover:border-amber-300"}`}>{s.label}{" "}</button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>{" "}
-
-      {tab === "enjeux" ? <IssuesVotesView /> : (<>
-      <div className="mt-10"><h2 className="text-4xl font-staatliches uppercase md:text-6xl text-foreground">{tab === "promulgated" ? "Publiées au Journal officiel" : "Dans la navette parlementaire"}</h2>{" "}<p className="mt-2 text-muted-foreground">{tab === "promulgated" ? "Seule une publication JORF peut faire apparaître un texte ici." : "Suivez chaque texte : la chambre qui l'examine, son type et son étape."}</p></div>{" "}
-      {loading && <div className="flex justify-center py-24"><Loader2 className="animate-spin text-red-700 dark:text-red-400" /></div>}{" "}
-      {error && <div className="mt-8 rounded-2xl bg-red-50 dark:bg-red-500/10 p-5 font-bold text-red-800 dark:text-red-300">{error}</div>}{" "}
-      {!loading && !error && visibleItems.length > 0 && <DragScroller ariaLabel="Textes législatifs" className="mt-8 !gap-5 pb-3">{visibleItems.map(item => {
-        const status: LawCardStatus | null = tab === "promulgated"
-          ? { label: "Promulguée", tone: "green" }
-          : stageStatus(item.status_code);
-        // Accent de bordure coloré par type (proposition = violet, projet = cyan), onglet « en cours ».
-        const cardType = tab === "ongoing" ? (item as any).text_type : null;
-        const accent = lawTypeMeta(cardType)?.accent || "";
-        return (
-          <div key={item.id} className="relative w-[82vw] max-w-[22rem] shrink-0">
-            <button onClick={() => openDossier(item.id, item)} className={`${CARD_CLASS} ${accent}`}>
-              <LawCardBody
-                title={item.display_title || item.title}
-                date={item.promulgated_at || item.latest_step_at}
-                status={status}
-                category={item.category}
-                type={cardType}
-              />
-            </button>
-            <SaveLawButton itemId={item.id} />{" "}
-          </div>
-        );
-      })}
-      {hasMore && (
-        <button type="button" onClick={loadMore} disabled={loading}
-          className="flex w-40 shrink-0 flex-col items-center justify-center gap-2 rounded-[2rem] border border-dashed border-border text-[11px] font-black uppercase tracking-widest text-muted-foreground transition hover:border-slate-400 hover:text-foreground disabled:opacity-50">
-          <span className="text-2xl leading-none">+</span>{" "}
-          Textes suivants
-        </button>
-      )}
-      </DragScroller>}{" "}
-      {!loading && !error && !visibleItems.length && <div className="py-20 text-center text-muted-foreground">Aucun texte officiel ne correspond à ces filtres.</div>}
-      </>)}
-      <DossierModal
-        detail={detail} loading={detailLoading} fallback={openedItem} onClose={closeDossier}
-        onPrev={precedent ? () => openDossier(precedent.id, precedent) : undefined}
-        onNext={suivant ? () => openDossier(suivant.id, suivant) : undefined}
-        prevTitle={precedent?.display_title || precedent?.title || null}
-        nextTitle={suivant?.display_title || suivant?.title || null}
-      />
-    </section>
+    <label className="relative block min-w-0">
+      <span className="mb-1 block text-[13px] font-semibold text-muted-foreground">{nom}</span>{" "}
+      <select value={valeur} onChange={(e) => onChange(e.target.value)} className="min-h-[48px] w-full appearance-none truncate rounded-xl border border-border bg-card pl-3 pr-9 text-[16px] font-semibold text-foreground">
+        {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+      </select>
+      <ChevronDown size={18} aria-hidden="true" className="pointer-events-none absolute bottom-[15px] right-3 text-muted-foreground" />
+    </label>
   );
 }
 
-export default function LawsClient({ initialItems }: { initialItems?: LegislativeListItem[] }) {
-  return <Suspense fallback={<div className="flex justify-center py-24"><Loader2 className="animate-spin text-red-700 dark:text-red-400" /></div>}><LawsContent initialItems={initialItems} /></Suspense>;
+export default function LawsClient({ initialItems }: { initialItems: LoiListe[] }) {
+  const [onglet, setOnglet] = useState<Onglet>("votees");
+  const [domaine, setDomaine] = useState<LegislativeCategory | null>(null);
+  const [saisie, setSaisie] = useState(""), [recherche, setRecherche] = useState("");
+  // Lois votées
+  const [lois, setLois] = useState<LoiListe[]>(initialItems), [toutes, setToutes] = useState(false);
+  const [etatLois, setEtatLois] = useState<"" | "charge" | "erreur">(initialItems.length ? "" : "charge");
+  // Textes en cours
+  const [cours, setCours] = useState<LegislativeListItem[]>([]), [etatCours, setEtatCours] = useState<"" | "charge" | "erreur">("charge"), [resteCours, setResteCours] = useState(false);
+  const [chambre, setChambre] = useState(""), [etape, setEtape] = useState(""), [type, setType] = useState("");
+  // Fiche ouverte
+  const [detail, setDetail] = useState<LegislativeDossierDetail | null>(null), [ficheCharge, setFicheCharge] = useState(false), [ouvert, setOuvert] = useState<Ouvrable | null>(null);
+  const haut = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null), demandeCours = useRef(0), ficheVoulue = useRef<string | null>(null);
+
+  const lireLois = useCallback(async () => {
+    try { setLois(await insister(() => toutesLesLois(api.getPromulgatedLaws))); setEtatLois(""); }
+    catch { setEtatLois((e) => (e === "charge" ? "erreur" : e)); }
+  }, []);
+  useEffect(() => { const t = setTimeout(() => void lireLois(), 0); return () => clearTimeout(t); }, [lireLois]);
+  useEffect(() => { const t = setTimeout(() => setRecherche(saisie.trim()), 300); return () => clearTimeout(t); }, [saisie]);
+
+  const lireCours = useCallback(async (apres?: LegislativeListItem) => {
+    const n = ++demandeCours.current;
+    setEtatCours("charge");
+    try {
+      const r = await insister(() => api.getLegislativeDossiers({ category: domaine, search: recherche, chamber: chambre || undefined, status: etape || undefined, limit: 40, ...(apres ? { cursorDate: apres.cursor_date || undefined, cursorId: apres.official_id } : {}) }));
+      if (n !== demandeCours.current) return;
+      setCours((l) => (apres ? [...l, ...r.filter((x) => !l.some((y) => y.id === x.id))] : r)); setResteCours(r.length > 0); setEtatCours("");
+    } catch { if (n === demandeCours.current) setEtatCours("erreur"); }
+  }, [domaine, recherche, chambre, etape]);
+  useEffect(() => { if (onglet !== "cours") return; const t = setTimeout(() => void lireCours(), 0); return () => clearTimeout(t); }, [onglet, lireCours]);
+
+  /* ── Adresse et fiche. Ouvrir une fiche ajoute une étape à l'historique : le geste « retour » du téléphone la ferme. ── */
+  const adresse = useCallback((d: LegislativeCategory | null) => (d ? `/lois/?theme=${d}` : "/lois/"), []);
+  const charger = useCallback(async (id: string, x?: Ouvrable) => {
+    ficheVoulue.current = id; setOuvert(x ?? null); setDetail(null); setFicheCharge(true);
+    try { const r = await api.getLegislativeDossier(id); if (ficheVoulue.current === id) setDetail(r); }
+    catch { /* DossierModal affiche le repli */ }
+    finally { if (ficheVoulue.current === id) setFicheCharge(false); }
+  }, []);
+  const effacer = useCallback(() => { ficheVoulue.current = null; setDetail(null); setFicheCharge(false); setOuvert(null); }, []);
+  const ouvrir = (x: Ouvrable) => {
+    const url = `/lois/?dossier=${x.id}`;
+    try { if (ficheVoulue.current) window.history.replaceState(window.history.state, "", url); else window.history.pushState({ ...window.history.state, lpcsFiche: true }, "", url); } catch { /* adresse inchangée */ }
+    void charger(x.id, x);
+  };
+  const fermer = () => {
+    const ajoutee = window.history.state?.lpcsFiche;
+    effacer();
+    try { if (ajoutee) window.history.back(); else window.history.replaceState(window.history.state, "", adresse(domaine)); } catch { /* adresse inchangée */ }
+  };
+  const lireAdresse = useCallback(() => {
+    const p = new URLSearchParams(window.location.search), id = p.get("dossier"), th = p.get("theme");
+    if (id) { if (ficheVoulue.current !== id) void charger(id); return; }
+    effacer();
+    setDomaine(LEGISLATIVE_CATEGORIES.some((c) => c.value === th) ? (th as LegislativeCategory) : null);
+  }, [charger, effacer]);
+  useEffect(() => {
+    const t = setTimeout(lireAdresse, 0);
+    window.addEventListener("popstate", lireAdresse);
+    return () => { clearTimeout(t); window.removeEventListener("popstate", lireAdresse); };
+  }, [lireAdresse]);
+
+  const choisir = (d: LegislativeCategory | null, remonter = false) => {
+    setDomaine(d); setToutes(false);
+    try { window.history.replaceState(window.history.state, "", adresse(d)); } catch { /* adresse inchangée */ }
+    if (remonter) haut.current?.scrollIntoView({ block: "start" });
+  };
+  // La pastille choisie reste visible dans le rail.
+  useEffect(() => {
+    const r = rail.current, b = r?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (r && b) r.scrollTo({ left: b.offsetLeft - r.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" });
+  }, [domaine, onglet]);
+
+  const compte = useMemo(() => { const m = new Map<string, number>(); for (const l of lois) m.set(l.categorie, (m.get(l.categorie) ?? 0) + 1); return m; }, [lois]);
+  const trouvees = useMemo(() => {
+    const mots = sansAccent(recherche).split(/\s+/).filter(Boolean);
+    return lois.filter((l) => (!domaine || l.categorie === domaine) && (!mots.length || mots.every((m) => sansAccent(`${l.titre} ${l.bref} ${categoryLabel(l.categorie)}`).includes(m))));
+  }, [lois, domaine, recherche]);
+  const enCours = type ? cours.filter((l) => l.text_type === type) : cours;
+  const accueil = !domaine && !recherche && !toutes;
+  const visibles = accueil ? trouvees.slice(0, PREMIERES) : trouvees;
+  const domaines = LEGISLATIVE_CATEGORIES.filter((c) => compte.get(c.value));
+
+  const suite: Ouvrable[] = onglet === "cours" ? enCours.map((l) => ({ id: l.id, titre: l.display_title || l.title })) : trouvees;
+  const position = suite.findIndex((x) => x.id === (ouvert?.id ?? detail?.dossier?.id));
+  const avant = position > 0 ? suite[position - 1] : null, apres = position >= 0 ? suite[position + 1] ?? null : null;
+
+  const ligne = (l: LoiListe, court = false) => <LigneLoi key={l.id} id={l.id} titre={l.titre} bref={court ? undefined : l.bref} date={jour(l.date)} categorie={court || domaine ? null : l.categorie} onOuvrir={() => ouvrir(l)} />;
+  const bouton = "flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 text-[15px] font-bold text-foreground transition hover:bg-muted disabled:opacity-60";
+  const titre2 = "font-staatliches text-[30px] uppercase leading-none tracking-tight md:text-4xl";
+  const charge = <p className="flex items-center justify-center gap-2 py-16 text-[15px] text-muted-foreground" role="status"><Loader2 size={20} className="animate-spin" /> Chargement des textes</p>;
+  const panne = (relancer: () => void) => <div className="py-10 text-center" role="alert"><p className="text-[15px] text-foreground">Les textes n&apos;ont pas pu être chargés.</p><button type="button" onClick={relancer} className={`${bouton} mx-auto mt-3 max-w-xs`}>Réessayer</button></div>;
+  const chiffres = domaine ? CHIFFRES_DU_DOMAINE[domaine] : null;
+
+  // Regroupées par mois : on se repère dans le temps en faisant défiler.
+  const parMois: { m: string; L: LoiListe[] }[] = [];
+  for (const l of visibles) { const m = mois(l.date); if (parMois.at(-1)?.m === m) parMois.at(-1)!.L.push(l); else parMois.push({ m, L: [l] }); }
+
+  return (
+    <div className="mx-auto max-w-5xl px-4">
+      <div role="tablist" aria-label="Lois" className="mt-5 grid grid-cols-3 border-b border-border md:max-w-xl">
+        {ONGLETS.map((o) => (
+          <button key={o.v} type="button" role="tab" aria-selected={onglet === o.v} onClick={() => setOnglet(o.v)}
+            className={`-mb-px min-h-[50px] border-b-[3px] px-1 text-[15px] font-bold leading-tight ${onglet === o.v ? "border-red-600 text-foreground" : "border-transparent text-muted-foreground"}`}>{o.t}</button>
+        ))}
+      </div>{" "}
+
+      {onglet === "votes" ? <IssuesVotesView /> : <>
+        <label className="relative mt-4 block">
+          <span className="sr-only">Chercher une loi</span>
+          <Search size={19} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input type="search" value={saisie} onChange={(e) => setSaisie(e.target.value)} enterKeyHint="search" autoComplete="off" placeholder="Chercher : retraites, logement…"
+            className="min-h-[52px] w-full rounded-2xl border border-border bg-card pl-11 pr-12 text-[16px] text-foreground placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none" />
+          {saisie && <button type="button" onClick={() => setSaisie("")} aria-label="Effacer la recherche" className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-muted-foreground"><X size={18} /></button>}
+        </label>{" "}
+
+        <div ref={haut} className="scroll-mt-16" />
+        {/* Le choix du domaine reste sous le pouce pendant la lecture. */}
+        <div className="sticky top-16 z-20 -mx-4 mt-2 lg:static border-b border-border bg-background/95 backdrop-blur">
+          <div ref={rail} id="lois-filtre-theme" role="group" aria-label="Domaine" className="relative flex gap-2 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap">
+            {[{ value: null, label: "Tous" }, ...(onglet === "votees" ? domaines : LEGISLATIVE_CATEGORIES)].map((c) => {
+              const on = domaine === c.value;
+              return (
+                <button key={c.label} type="button" aria-pressed={on} onClick={() => choisir(c.value, true)}
+                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[14.5px] font-semibold ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground"}`}>
+                  {c.value && <IconeDomaine c={c.value} size={16} />}{c.label}{onglet === "votees" && <span className={on ? "opacity-80" : "text-muted-foreground"}>{c.value ? compte.get(c.value) : lois.length}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>{" "}
+
+        {onglet === "votees" && (
+          <section className="mt-6" aria-live="polite">
+            <h2 className={titre2}>{recherche ? `${trouvees.length} loi${trouvees.length > 1 ? "s" : ""} pour « ${recherche} »` : domaine ? categoryLabel(domaine) : "Les dernières lois votées"}</h2>{" "}
+            {!recherche && <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted-foreground">Votées par le Parlement et publiées au Journal officiel. Touchez une loi pour la comprendre.</p>}{" "}
+            {etatLois === "charge" && !lois.length ? charge : etatLois === "erreur" && !lois.length ? panne(() => { setEtatLois("charge"); void lireLois(); }) : trouvees.length === 0 ? (
+              <div className="py-10 text-center">
+                <p className="text-[15px] leading-relaxed text-foreground">Aucune loi votée ne correspond{domaine ? ` dans « ${categoryLabel(domaine)} »` : ""}.</p>
+                {domaine && recherche && <button type="button" onClick={() => choisir(null)} className={`${bouton} mx-auto mt-3 max-w-sm`}>Chercher dans tous les domaines</button>}
+                <button type="button" onClick={() => setOnglet("cours")} className={`${bouton} mx-auto mt-3 max-w-sm`}>Chercher dans les textes en cours</button>
+              </div>
+            ) : <>
+              {parMois.map((g) => (
+                <div key={g.m} className="mt-5">
+                  <h3 className="border-b border-border pb-2 text-[15px] font-bold text-foreground">{g.m}</h3>{" "}
+                  <ul className="divide-y divide-border">{g.L.map((l) => ligne(l))}</ul>
+                </div>
+              ))}{" "}
+              {accueil && lois.length > PREMIERES && <button type="button" onClick={() => setToutes(true)} className={`${bouton} mt-4`}>Voir les {lois.length} lois par date</button>}
+            </>}{" "}
+
+            {chiffres && !recherche && (
+              <Link href={`/presidentielles-2027/enjeux/${chiffres.slug}/`} className="mt-6 flex min-h-[56px] items-center gap-3 rounded-2xl bg-muted px-4 py-3 text-[15px] font-bold leading-snug text-foreground">
+                <span className="flex-1">{chiffres.nom} : les vrais chiffres et ce que disent les candidats</span>{" "}<ArrowRight size={19} className="shrink-0" />
+              </Link>
+            )}{" "}
+            {!recherche && lois.length > 0 && <AlerteDomaine domaine={domaine ? categoryLabel(domaine) : null} />}{" "}
+
+            {accueil && (
+              <div className="mt-12">
+                <h2 className={titre2}>Domaine par domaine</h2>{" "}
+                <div className="mt-4 grid gap-x-10 gap-y-9 md:grid-cols-2">
+                  {domaines.map((c) => (
+                    <section key={c.value} aria-label={c.label}>
+                      <h3 className="flex items-center gap-2.5 border-b-2 border-foreground pb-2 text-[18px] font-bold"><IconeDomaine c={c.value} size={20} />{c.label}</h3>{" "}
+                      <ul className="divide-y divide-border">{lois.filter((l) => l.categorie === c.value).slice(0, PAR_DOMAINE).map((l) => ligne(l, true))}</ul>{" "}
+                      {(compte.get(c.value) ?? 0) > PAR_DOMAINE && <button type="button" onClick={() => choisir(c.value, true)} className="inline-flex min-h-[46px] items-center gap-1.5 text-[15px] font-bold underline underline-offset-4">Voir les {compte.get(c.value)} lois <ArrowRight size={16} /></button>}
+                    </section>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )}{" "}
+
+        {onglet === "cours" && (
+          <section className="mt-6">
+            <h2 className={titre2}>{domaine ? categoryLabel(domaine) : "En discussion au Parlement"}</h2>{" "}
+            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">
+              <Choix nom="Où" valeur={chambre} options={CHAMBRES} onChange={setChambre} />
+              <Choix nom="Étape" valeur={etape} options={ETAPES} onChange={setEtape} />
+              <div className="col-span-2 md:col-span-1"><Choix nom="Proposé par" valeur={type} options={TYPES} onChange={setType} /></div>
+            </div>{" "}
+            {etatCours === "erreur" ? panne(() => void lireCours()) : etatCours === "charge" && !cours.length ? charge : <>
+              {enCours.length === 0 ? <p className="py-12 text-center text-[15px] text-muted-foreground">{resteCours ? "Rien dans les premiers textes lus. Continuez avec les suivants." : "Aucun texte en cours ne correspond à ces choix."}</p> : (
+                <ul className={`mt-3 divide-y divide-border ${etatCours === "charge" ? "opacity-50" : ""}`}>
+                  {enCours.map((l) => <LigneLoi key={l.id} id={l.id} titre={l.display_title || l.title} date={jour(l.latest_step_at)} categorie={domaine ? null : l.category}
+                    etat={<span className="font-bold text-foreground">{ETAT[l.status_code] ?? "En cours"}</span>} onOuvrir={() => ouvrir({ id: l.id, titre: l.display_title || l.title })} />)}
+                </ul>
+              )}{" "}
+              {resteCours && <button type="button" disabled={etatCours === "charge"} onClick={() => void lireCours(cours.at(-1))} className={`${bouton} mt-4`}>{etatCours === "charge" ? "Chargement…" : "Voir les textes suivants"}</button>}
+            </>}
+          </section>
+        )}
+      </>}
+
+      <DossierModal detail={detail} loading={ficheCharge} fallback={ouvert ? { id: ouvert.id, title: ouvert.titre } : null} onClose={fermer}
+        onPrev={avant ? () => ouvrir(avant) : undefined} onNext={apres ? () => ouvrir(apres) : undefined} prevTitle={avant?.titre ?? null} nextTitle={apres?.titre ?? null} />
+    </div>
+  );
 }

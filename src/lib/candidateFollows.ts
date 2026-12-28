@@ -28,3 +28,19 @@ export function toggleFollowCandidate(c: FollowedCandidate): boolean {
   } catch { /* stockage indisponible */ }
   return !exists;
 }
+
+/**
+ * Alertes e-mail des candidats suivis (28/12/2026, Premium et Pro). Le suivi n'est inscrit côté serveur qu'APRÈS un
+ * accord explicite : suivre un candidat peut laisser deviner une opinion politique (RGPD, art. 9).
+ */
+type ApiSuivis = {
+  consentementSuivis: () => Promise<string | null>; getSuivis: () => Promise<{ kind: string; ref: string; label: string }[]>;
+  ajouterSuivi: (k: string, r: string, l: string) => Promise<void>; retirerSuivi: (k: string, r: string) => Promise<unknown>;
+};
+/** Inscrit les candidats suivis dans ce navigateur. Renvoie false tant que l'accord n'est pas donné. */
+export async function inscrireAlertesCandidats(api: ApiSuivis): Promise<boolean> {
+  if (!(await api.consentementSuivis())) return false;
+  const connus = new Set((await api.getSuivis()).filter((s) => s.kind === "candidat").map((s) => s.ref));
+  for (const c of getFollowedCandidates()) if (!connus.has(String(c.id))) await api.ajouterSuivi("candidat", String(c.id), c.name);
+  return true;
+}

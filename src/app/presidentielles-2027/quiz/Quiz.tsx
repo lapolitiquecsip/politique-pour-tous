@@ -9,6 +9,7 @@ import { vignetteWikimedia } from "@/lib/wikimedia";
 import { codeParrain, mesurerAction } from "@/lib/mesure";
 import Confettis from "@/components/ui/Confettis";
 import FaceAFace from "@/components/quiz/FaceAFace";
+import CeQuiAChange from "@/components/quiz/CeQuiAChange";
 import BriefEnUnClic from "@/components/quiz/BriefEnUnClic";
 import { BoutonFournisseur, useFournisseurs } from "@/components/auth/ConnexionSociale";
 import { calculer, libelle, LIBELLES, minCommunes, questionsDuQuiz, type CandidatQuiz, type DonneesQuiz, type QuestionQuiz, type Reponse, type Resultat } from "@/lib/quiz";
@@ -389,6 +390,7 @@ function Resultats({ d, declares, e, questions, onVu, onRecommencer, onCommencer
         </p>
       )}
 
+      <CeQuiAChange candidats={d.candidats} questions={questions} />
       {classes.length > 1 && <FaceAFace questions={d.questions} classes={classes} reponses={e.reponses} importantes={e.importantes} />}
 
       {classes.length > 0 && <h2 className={`${TITRE} mt-10 text-3xl`}>Tous les candidats</h2>}
@@ -406,6 +408,7 @@ function Resultats({ d, declares, e, questions, onVu, onRecommencer, onCommencer
       {declares && declares > d.candidats.length && (
         <p className="mt-4 text-center text-[13px] text-muted-foreground">{declares - d.candidats.length} autres candidats déclarés ne sont pas encore dans le quiz : ils arrivent dès que leurs positions sont vérifiées.</p>
       )}
+      <Link href="/presidentielles-2027/enjeux/" className="mx-auto mt-8 flex min-h-[60px] max-w-2xl items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-3 text-[16px] font-bold leading-snug text-foreground">Vérifiez vous-même : les vrais chiffres, sujet par sujet <ArrowRight size={18} className="shrink-0" /></Link>
       <BriefEnUnClic />
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <button onClick={partager} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-primary px-4 text-[14px] font-bold text-primary-foreground"><Share2 size={15} /> Partager le quiz</button>

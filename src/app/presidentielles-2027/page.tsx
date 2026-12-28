@@ -8,7 +8,8 @@ import { vignetteWikimedia, cadragePortrait } from "@/lib/wikimedia";
 import { Search, Loader2, X, CalendarDays, ExternalLink, Briefcase, GraduationCap, Users, ShieldCheck, Landmark, ArrowRight, Vote, ChevronDown, Globe2, HeartPulse, Wheat, Leaf, Flag, TrendingUp, HelpCircle, FileText, Play, Bell, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
 import LegalStatusModal from "@/components/deputies/LegalStatusModal";
-import ThemesView from "@/components/presidentielles/ThemesView";
+import HubEnjeux from "@/components/enjeux/HubEnjeux";
+import AlertesCandidats from "@/components/premium/AlertesCandidats";
 import DynamiquesView from "@/components/presidentielles/dynamiques/DynamiquesView";
 import PrimaryDebates from "@/components/presidentielles/PrimaryDebates";
 import { resultatsPrimaires } from "@/lib/primaires";
@@ -221,20 +222,18 @@ const RUBRIQUES_FICHE = [["fiche-programme", "Programme"], ["fiche-actu", "Actua
 
 function CandidateModal({ candidate, onClose, voisins = null, onOuvrir }: { candidate: Candidate; onClose: () => void; voisins?: Voisins; onOuvrir?: (c: Candidate) => void }) {
   const side = sideOf(candidate);
-  const { isPremium, isPro } = usePremium() || { isPremium: false, isPro: false };
+  const { isPremium } = usePremium() || { isPremium: false };
   const [following, setFollowing] = useState(false);
   useEffect(() => { setFollowing(isFollowingCandidate(candidate.id)); }, [candidate.id]);
   const onToggleFollow = () => {
     if (!isPremium) { ouvrirEssaiPremium("suivre_candidat"); return; }
     const suit = toggleFollowCandidate({ id: candidate.id, slug: (candidate as any).slug, name: candidate.full_name, photo_url: (candidate as any).photo_url, party: candidate.party });
     setFollowing(suit);
-    // Membre Pro : le suivi alimente aussi ses alertes e-mail et son récap du samedi.
+    // Le suivi alimente aussi les alertes e-mail (Premium et Pro depuis le 28/12/2026).
     // (Uniquement après l'accord explicite donné dans l'espace : un suivi de candidat peut
     // révéler une opinion politique, RGPD art. 9.)
-    if (isPro) {
-      if (!suit) api.retirerSuivi("candidat", String(candidate.id)).catch(() => {});
-      else api.consentementSuivis().then(ok => { if (ok) api.ajouterSuivi("candidat", String(candidate.id), candidate.full_name).catch(() => {}); }).catch(() => {});
-    }
+    // L'inscription se fait dans AlertesCandidats, qui demande d'abord l'accord.
+    if (!suit) api.retirerSuivi("candidat", String(candidate.id)).catch(() => {});
   };
   const [news, setNews] = useState<any[] | null>(null);
   const [videos, setVideos] = useState<any[]>([]);              // vidéos YouTube officielles
@@ -324,6 +323,7 @@ function CandidateModal({ candidate, onClose, voisins = null, onOuvrir }: { cand
                 <Bell size={15} className={following ? "fill-slate-900" : ""} />{" "}
                 {following ? "Suivi ✓" : isPremium ? "Suivre ce candidat" : "Suivre (Premium)"}
               </button>
+              {following && <AlertesCandidats className="mt-3 max-w-md rounded-2xl bg-card p-4" />}
               {/* 15/12/2026 (audit conversion §6A) : l'alternative gratuite, la même pour tous les candidats. */}
               {!isPremium && (
                 <Link href="/mon-brief/?via=candidat" onClick={() => void mesurerAction("brief_cta:candidat")}
@@ -854,15 +854,6 @@ function CandidatesContent() {
     ? { precedent: filtered[(rang - 1 + filtered.length) % filtered.length], suivant: filtered[(rang + 1) % filtered.length] }
     : null;
 
-  // « Trouver un candidat » : le champ de recherche, juste sous l'en-tête, clavier ouvert. Le
-  // focus est donné tout de suite (dans le geste) : iOS n'ouvre pas le clavier après un délai.
-  const trouverCandidat = () => {
-    const champ = document.getElementById("recherche-elu") as HTMLInputElement | null;
-    if (!champ) return;
-    champ.focus({ preventScroll: true });
-    window.scrollTo({ top: champ.getBoundingClientRect().top + window.scrollY - 140, behavior: "smooth" });
-  };
-
   return (
     <div className="min-h-screen bg-background">
       {/* Hero */}
@@ -884,18 +875,24 @@ function CandidatesContent() {
           <p className="mx-auto mt-6 hidden max-w-2xl text-lg font-medium italic tracking-tight text-muted-foreground md:block md:text-xl">
             Tous les candidats officiellement déclarés, leur parcours détaillé et l'actualité de la campagne, actualisés automatiquement.
           </p>{" "}
-          {/* Quiz (22/12/2026) : demandé par les lecteurs, gratuit, sans compte, réponses jamais envoyées. */}
-          <Link href="/presidentielles-2027/quiz/" onClick={() => void mesurerAction("quiz_lien_presidentielle")}
-            className="mx-auto mt-4 flex max-w-md items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3 text-[14px] font-black uppercase tracking-wide text-primary-foreground shadow-sm transition hover:opacity-90 md:mt-6 md:inline-flex">
-            <HelpCircle size={17} /> Quiz : de quel candidat êtes-vous le plus proche&nbsp;? <ArrowRight size={16} />
-          </Link>{" "}
+          {/* Deux portes (28/12/2026) : le quiz, et les vrais chiffres sujet par sujet. Égales, au premier écran. */}
+          <div className="mx-auto mt-4 grid max-w-xl grid-cols-2 gap-2.5 text-left md:mt-8">
+            <Link href="/presidentielles-2027/quiz/" onClick={() => void mesurerAction("quiz_lien_presidentielle")}
+              className="flex min-h-[92px] flex-col justify-between rounded-2xl bg-primary p-3.5 text-primary-foreground transition hover:opacity-90">
+              <HelpCircle size={20} /><span className="mt-2 text-[15px] font-black leading-tight">De quel candidat êtes-vous proche&nbsp;?</span>
+            </Link>
+            <Link href="/presidentielles-2027/enjeux/" onClick={() => void mesurerAction("enjeux_lien_presidentielle")}
+              className="flex min-h-[92px] flex-col justify-between rounded-2xl border-2 border-primary bg-card p-3.5 text-foreground transition hover:bg-muted">
+              <TrendingUp size={20} /><span className="mt-2 text-[15px] font-black leading-tight">Les vrais chiffres, sujet par sujet</span>
+            </Link>
+          </div>{" "}
           {/* Onglets Candidats / Positions / Enjeux / Dynamiques */}
           <div className="mx-auto mt-5 grid max-w-md grid-cols-4 gap-1 rounded-2xl border border-border bg-card p-1 shadow-sm md:mt-8 md:inline-flex md:max-w-none md:rounded-full">
             {([["candidats", "Candidats"], ["positions", "Positions"], ["enjeux", "Enjeux"], ["dynamiques", "Dynamiques"]] as const).map(([key, label]) => (
               // « Dynamiques » est un outil de l'abonnement Pro : il porte donc les
               // couleurs du Pro, actif comme inactif, pour se distinguer des autres onglets.
               <button key={key} onClick={() => setView(key)} aria-pressed={view === key}
-                className={`min-h-[40px] rounded-xl px-1 text-[10.5px] font-black uppercase tracking-wide transition md:rounded-full md:px-6 md:py-2 md:text-sm md:tracking-widest ${
+                className={`min-h-[44px] rounded-xl px-0.5 text-[13px] font-bold tracking-tight transition md:rounded-full md:px-6 md:text-[15px] ${
                   key === "dynamiques"
                     ? view === key
                       ? "bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white shadow-[0_0_18px_-2px_rgba(217,70,239,0.7)]"
@@ -907,13 +904,7 @@ function CandidatesContent() {
                 {label}{" "}
               </button>
             ))}
-          </div>{" "}
-          {view === "candidats" && (
-            <button type="button" onClick={trouverCandidat}
-              className="mx-auto mt-4 flex min-h-[48px] w-full max-w-md items-center justify-center gap-2 rounded-2xl bg-slate-900 text-[15px] font-black text-white shadow-lg transition active:scale-[0.98] dark:bg-white dark:text-slate-900 md:hidden">
-              <Search size={18} /> Trouver un candidat
-            </button>
-          )}
+          </div>
         </div>
       </div>{" "}
 
@@ -921,7 +912,7 @@ function CandidatesContent() {
         // Sondages (ouverts à tous) puis veille presse, télé-radio et réseaux (Pro).
         <DynamiquesView candidates={candidates} />
       ) : view === "enjeux" ? (
-        <ThemesView />
+        <div id="enjeux" className="mx-auto max-w-3xl scroll-mt-24 px-4 pb-24"><HubEnjeux /></div>
       ) : view === "positions" ? (
         <PositionsView candidates={candidates} />
       ) : (
@@ -993,7 +984,7 @@ function CandidatesContent() {
                       </span>
                     )}
                     {c.category?.startsWith("Vainqueur") && (
-                      <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow-lg shadow-orange-500/40 ring-1 ring-white/50 backdrop-blur-sm">
+                      <span className="absolute left-2 top-9 inline-flex items-center gap-1 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow-lg shadow-orange-500/40 ring-1 ring-white/50 backdrop-blur-sm">
                         <Trophy size={10} strokeWidth={2.5} /> Vainqueur de primaire
                       </span>
                     )}

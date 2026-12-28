@@ -26,11 +26,19 @@ function comparer(questions: QuestionQuiz[], a: Resultat, b: Resultat, reponses:
   return { contre: L.filter(oppose), accord: L.filter((l) => l.a && l.b && !oppose(l)), seul: L.filter((l) => !l.a || !l.b) };
 }
 
-export default function FaceAFace({ questions, classes, reponses, importantes }: { questions: QuestionQuiz[]; classes: Resultat[]; reponses: Record<number, Reponse>; importantes: number[] }) {
+export default function FaceAFace({ questions, classes, reponses, importantes, sujet }: { questions: QuestionQuiz[]; classes: Resultat[]; reponses: Record<number, Reponse>; importantes: number[]; /** Page d'un sujet : « Santé ». Part des deux candidats que ce sujet oppose le plus. */ sujet?: string }) {
   const { isPremium, loading } = usePremium();
   const { ouvrir } = useEssaiPremium();
   // Par défaut : le premier du classement et le mieux classé des autres avec qui il a de vrais désaccords.
   const depart = useMemo(() => {
+    if (sujet) {
+      let mieux: [string | undefined, string | undefined] = [undefined, undefined], max = 0;
+      classes.forEach((x, i) => classes.slice(i + 1).forEach((y) => {
+        const { contre, accord } = comparer(questions, x, y, reponses, importantes), n = contre.length * 10 + accord.length;
+        if (contre.length && n > max) { max = n; mieux = [x.candidat.id, y.candidat.id]; }
+      }));
+      return mieux;
+    }
     const tete = classes.find((r) => r.fiable) ?? classes[0], autres = classes.filter((r) => r !== tete);
     const face = autres.find((r) => comparer(questions, tete, r, reponses, importantes).contre.length >= 3) ?? autres[0];
     return [tete?.candidat.id, face?.candidat.id];
@@ -79,19 +87,19 @@ export default function FaceAFace({ questions, classes, reponses, importantes }:
     </section>
   );
   return (
-    <section className="mx-auto mt-8 max-w-2xl rounded-3xl border border-border bg-card p-5 shadow-sm md:p-6">
+    <section className="mx-auto mt-8 max-w-2xl scroll-mt-32 rounded-3xl border border-border bg-card p-5 shadow-sm md:p-6">
       <div className="flex items-start justify-between gap-3">
         <h2 className="font-staatliches text-3xl uppercase leading-[0.95] tracking-tight text-foreground">Face-à-face</h2>
         <PastillePremium className="mt-1 shrink-0" />
       </div>
-      <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">Choisissez deux candidats et voyez ce qui les sépare vraiment, sources à l&apos;appui.</p>
+      <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{sujet ? <>Choisissez deux candidats et comparez-les sur ce sujet, sources à l&apos;appui.</> : <>Choisissez deux candidats et voyez ce qui les sépare vraiment, sources à l&apos;appui.</>}</p>
       <div className="mt-4 flex flex-col items-stretch gap-1.5 text-center sm:flex-row sm:items-center sm:gap-2">{choix(0)}<span className="font-staatliches text-xl leading-none text-muted-foreground">vs</span>{choix(1)}</div>
       <p className="mt-3 text-[14px] text-foreground"><b>{contre.length}</b> {contre.length > 1 ? "désaccords" : "désaccord"}, <b>{accord.length}</b> {accord.length > 1 ? "points communs" : "point commun"}, <b>{seul.length}</b> {seul.length > 1 ? "sujets" : "sujet"} où un seul s&apos;est prononcé.</p>
       {bloc("Là où ils s'opposent", montrees)}
       {isPremium && bloc("Là où ils sont d'accord", accord)}
       {isPremium && bloc("Un seul s'est prononcé", seul)}
       {!isPremium && cachees > 0 && (
-        <button onClick={() => ouvrir("face_a_face")} className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 to-yellow-500 px-4 text-center text-[15px] font-black text-amber-950 transition hover:brightness-105">
+        <button onClick={() => ouvrir(sujet ? "face_a_face_enjeu" : "face_a_face")} className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 to-yellow-500 px-4 text-center text-[15px] font-black text-amber-950 transition hover:brightness-105">
           <Lock size={16} className="shrink-0" /> Voir tout le face-à-face
         </button>
       )}

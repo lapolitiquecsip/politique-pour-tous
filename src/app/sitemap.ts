@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { api } from "@/lib/api";
 import { PARTY_SLUGS } from "@/lib/data/partySlugs";
 import { EP_GROUP_SLUGS } from "@/lib/data/epGroups";
+import { DOMAINES } from "@/lib/enjeux/domaines";
 import { INSTITUTION_GUIDES } from "@/lib/institutions-data";
 
 /**
@@ -15,7 +16,7 @@ export const dynamic = "force-static";
 const SITE = "https://lapolitiquecestsimple.fr";
 
 const RUBRIQUES = [
-  "", "lois", "deputes", "senateurs", "eurodeputes", "executif", "executif/plf", "local", "presidentielles-2027", "presidentielles-2027/quiz",
+  "", "lois", "deputes", "senateurs", "eurodeputes", "executif", "executif/plf", "local", "presidentielles-2027", "presidentielles-2027/quiz", "presidentielles-2027/enjeux", "presidentielles-2027/dossier",
   "promesses", "calendrier", "vocabulaire", "comparateur-parlementaires", "faq", "premium", "notre-mission", "mon-brief", "pro",
   "mentions-legales", "cgu", "cgv", "confidentialite", "contact",
 ];
@@ -49,6 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...RUBRIQUES.map(r => page(r, r === "" ? 1 : 0.8, "daily")),
+    ...DOMAINES.map(d => page(`presidentielles-2027/enjeux/${d.slug}`, 0.8, "daily")),
     ...deputes.filter(d => d.slug).map(d => page(`deputes/${d.slug}`, 0.7)),
     ...senateurs.filter(s => s.slug).map(s => page(`senateurs/${s.slug}`, 0.7)),
     ...eurodeputes.filter(m => m.slug).map(m => page(`eurodeputes/${m.slug}`, 0.6)),

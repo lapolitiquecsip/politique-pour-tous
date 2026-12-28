@@ -195,7 +195,7 @@ export default function TutorielPremium({ userId, ouvert, onFermer }: { userId: 
       setSuivis(s => { const n = new Set(s); if (suivi) n.add(cle); else n.delete(cle); return n; });
     }
   };
-  const basculerCandidat = (c: FollowedCandidate) => { toggleFollowCandidate(c); setCandidatsSuivis(getFollowedCandidates()); };
+  const basculerCandidat = (c: FollowedCandidate) => { if (!toggleFollowCandidate(c)) api.retirerSuivi("candidat", String(c.id)).catch(() => {}); setCandidatsSuivis(getFollowedCandidates()); };
 
   const profilSujets = useMemo(() => sujetsDuProfil(sujets, situation, age), [sujets, situation, age]);
   const concernes = useMemo(() => (actus ?? [])

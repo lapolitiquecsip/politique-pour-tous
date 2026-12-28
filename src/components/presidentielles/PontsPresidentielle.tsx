@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, Landmark, MapPin, ScrollText, Sparkles } from "lucide-react";
+import { ArrowRight, Bell, FileText, MapPin, Scale, ScrollText, Sparkles } from "lucide-react";
 import { mesurerAction } from "@/lib/mesure";
 import { usePremium } from "@/lib/hooks/usePremium";
 import VotreDepute from "@/components/deputies/VotreDepute";
@@ -63,9 +63,10 @@ export function OffreCampagne() {
   const { ouvrir } = useEssaiPremium();
   if (loading || isPremium) return null;
   const atouts = [
-    { Icone: Bell, texte: "Suivez vos candidats : leur actualité réunie dans votre espace" },
+    { Icone: Scale, texte: "Deux candidats face à face : tous leurs désaccords, avec les sources" },
+    { Icone: FileText, texte: "Votre dossier avant le vote : vos candidats, vos sujets, à garder en PDF" },
+    { Icone: Bell, texte: "Une alerte par e-mail quand vos candidats font l'actualité" },
     { Icone: Sparkles, texte: "Chaque loi analysée mesure par mesure : avant, après, qui est concerné" },
-    { Icone: Landmark, texte: "Un e-mail à chaque texte voté, avec le vote de chaque parti" },
   ];
   return (
     <section className="mt-10 overflow-hidden rounded-3xl border border-amber-300/40 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950/60 p-5 text-white shadow-xl md:p-8">

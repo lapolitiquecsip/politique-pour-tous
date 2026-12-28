@@ -21,6 +21,7 @@
  * Variables : NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
  */
 import { createClient } from "@supabase/supabase-js";
+import { collectAbstention, collectEnjeux, QUOI } from "./lib/enjeux-eurostat";
 
 const SDMX = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/";
 
@@ -952,6 +953,10 @@ const DELINQUANCE: { code: string; indicateur: string; label: string; unit: stri
   { code: "secu_intrafamiliales", indicateur: "Violences physiques intrafamiliales", label: "Violences intrafamiliales", unit: "victimes", ordre: 2 },
   { code: "secu_cambriolages", indicateur: "Cambriolages de logement", label: "Cambriolages de logement", unit: "infractions", ordre: 3 },
   { code: "secu_stupefiants", indicateur: "Trafic de stupéfiants", label: "Trafic de stupéfiants", unit: "personnes mises en cause", ordre: 4 },
+  { code: "secu_sexuelles", indicateur: "Violences sexuelles", label: "Violences sexuelles", unit: "victimes", ordre: 5 },
+  { code: "secu_coups", indicateur: "Violences physiques hors cadre familial", label: "Violences hors de la famille", unit: "victimes", ordre: 6 },
+  { code: "secu_vols_violents", indicateur: "Vols violents sans arme", label: "Vols violents", unit: "infractions", ordre: 7 },
+  { code: "secu_escroqueries", indicateur: "Escroqueries et fraudes aux moyens de paiement", label: "Escroqueries et fraudes", unit: "victimes", ordre: 8 },
 ];
 
 async function collectSecurite(): Promise<any[]> {
@@ -1209,7 +1214,7 @@ async function main() {
       continue;
     }
 
-    const keep = s.keep ?? 24;
+    const keep = s.keep ?? 120;
     const history = p.obs.slice(-keep);
     const last = history[history.length - 1];
     const prev = history[history.length - 2];
@@ -1265,6 +1270,8 @@ async function main() {
     ["Immigration (Eurostat)", collectImmigration],
     ["Sécurité (SSMSI)", collectSecurite],
     ["Retraites (DREES & Eurostat)", collectRetraites],
+    ["Tous les enjeux (Eurostat)", collectEnjeux],
+    ["Abstention", async () => collectAbstention()],
   ] as const) {
     console.log(`\n— ${titre} —`);
     try {
@@ -1300,6 +1307,8 @@ async function main() {
   for (const r of rows) {
     if (r.published_at && Date.now() - Date.parse(r.published_at) > 13 * 30.5 * 864e5) console.log(`::warning::Indicateur peut-être dépassé : ${r.code} (${r.period_label}, publié le ${r.published_at}, ${r.source}). Vérifier s'il existe une publication plus récente.`);
   }
+
+  for (const x of rows) { x.quoi ??= QUOI[x.code] ?? null; x.ue ??= null; }
 
   if (dryRun) { console.log("  (--dry-run : rien n'est écrit)"); return; }
 

@@ -57,8 +57,14 @@ const COMPARATIF: Groupe[] = [
       { t: "La liste complète et la carte des sénateurs", g: false, p: true, x: true },
       // components/quiz/FaceAFace (résultat du quiz)
       { t: "Présidentielle : le face-à-face complet de deux candidats", d: "Désaccords, points communs et sources, question par question, après le quiz", g: "2 désaccords", p: true, x: true, href: "/presidentielles-2027/quiz/", lien: "Faire le quiz" },
-      // presidentielles-2027 (cloche)
-      { t: "Suivre les candidats à la présidentielle", g: false, p: true, x: true },
+      // presidentielles-2027/dossier
+      { t: "Votre dossier avant le vote, à garder en PDF", d: "Deux ou trois candidats côte à côte sur vos sujets, avec les chiffres officiels et les sources", g: "1 sujet", p: true, x: true, href: "/presidentielles-2027/dossier/", lien: "Voir le dossier" },
+      // components/enjeux/CarteChiffre
+      { t: "Les vrais chiffres de la France sur 20 sujets", d: "Évolution sur dix ans, sources officielles, positions des candidats ; le classement complet des 27 pays est réservé aux abonnés", g: "Sans classement", p: true, x: true, href: "/presidentielles-2027/enjeux/", lien: "Choisir un sujet" },
+      // components/quiz/CeQuiAChange
+      { t: "Ce qui a changé dans les positions des candidats", d: "Depuis votre dernière visite, avec la source de chaque changement", g: "1 changement", p: true, x: true },
+      // presidentielles-2027 (cloche), AlertesCandidats
+      { t: "Suivre les candidats à la présidentielle", d: "Leur actualité dans votre espace et, si vous l'activez, par e-mail", g: false, p: true, x: true },
       // CommissionAuditions (Exécutif). Les auditions de commission (AuditionsParMois) sont
       // Pro seul depuis le 12/11/2026 : elles relèvent du suivi des commissions, plus bas.
       { t: "Les auditions des ministres résumées", g: false, p: true, x: true },
@@ -104,7 +110,8 @@ const ESSENTIEL: Groupe[] = [
   },
   {
     titre: "Suivre", icone: MapPin, lignes: [
-      { t: "Présidentielle : le face-à-face complet de deux candidats", g: "Extrait", p: true, x: true },
+      { t: "Présidentielle : face-à-face complet et dossier avant le vote en PDF", g: "Extrait", p: true, x: true, href: "/presidentielles-2027/dossier/", lien: "Voir le dossier" },
+      { t: "Vos candidats suivis, avec alertes par e-mail", g: false, p: true, x: true },
       { t: "Vos élus suivis, une alerte à chacun de leurs votes", g: false, p: true, x: true, demo: "notif", lien: "Voir le fil" },
       { t: "Les textes votés de votre parti et de vos thématiques, expliqués", g: false, p: true, x: true },
       { t: "Alertes sur votre territoire, aussi par e-mail", g: false, p: true, x: true },
@@ -468,9 +475,10 @@ function PageOffre() {
       <section className="px-4 pt-10 md:pt-16">
         <div className="mx-auto max-w-5xl">
           <h2 className="text-center font-staatliches text-3xl uppercase tracking-tight text-foreground md:text-5xl">Ce que Premium change</h2>{" "}
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
             {([
               { Icone: BellRing, titre: "Ne manquez aucun vote important", texte: "Une alerte par e-mail dès qu'un texte, un vote ou une décision touche vos sujets ou vos élus. Le jour même, pas le samedi.", demo: "Voir un exemple d'alertes", ouvrir: () => { void mesurerAction("offres_demo_alertes"); setNotifOpen(true); } },
+              { Icone: Vote, titre: "Votez en connaissance de cause", texte: "Vos candidats côte à côte, sujet par sujet, face aux chiffres officiels. Un dossier à garder en PDF, et une alerte quand un candidat que vous suivez fait l'actualité.", demo: "Composer un dossier", ouvrir: () => { void mesurerAction("offres_demo_dossier"); window.location.href = "/presidentielles-2027/dossier/"; } },
               { Icone: FileText, titre: "Comprenez chaque nouvelle loi", texte: "L'analyse détaillée de chaque texte : ce qui change, pour qui, à partir de quand, et qui a voté quoi.", demo: "Voir une analyse de loi", ouvrir: () => { void mesurerAction("offres_demo_loi"); setLawOpen(true); } },
               { Icone: Target, titre: "Une veille qui vous ressemble", texte: "Autant d'élus suivis que vous voulez (le compte gratuit en suit un), vos sujets, votre commune et ses budgets.", demo: "Comparer avec le gratuit", ouvrir: () => aller("tableau") },
             ] as const).map(({ Icone, titre, texte, demo, ouvrir }) => (
@@ -488,7 +496,7 @@ function PageOffre() {
             <h3 className="text-[17px] font-black text-foreground">Comment se passe l&apos;essai</h3>{" "}
             <ol className="mt-3 grid gap-3 text-[14px] leading-snug text-slate-700 dark:text-slate-300 md:grid-cols-3">
               <li><strong className="block text-foreground">Aujourd&apos;hui : 0 €</strong>Vous indiquez une carte, rien n&apos;est prélevé pendant 7 jours.</li>
-              <li><strong className="block text-foreground">Pendant 7 jours</strong>Tout Premium : alertes, analyses, élus illimités.</li>
+              <li><strong className="block text-foreground">Pendant 7 jours</strong>Tout Premium : alertes, analyses, dossier avant le vote, élus illimités.</li>
               <li><strong className="block text-foreground">Ensuite : {fmtPrice(PLANS.elite.monthly)} / mois</strong>Sauf si vous résiliez avant, en un clic depuis votre compte. Sans engagement.</li>
             </ol>
             {SALES_OPEN && !estPremium && (

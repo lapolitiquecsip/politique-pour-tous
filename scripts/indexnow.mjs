@@ -17,7 +17,7 @@ const CLE = "1971be05b8e4e50467f1e603da57a846";
 const HOTE = "lapolitiquecestsimple.fr";
 const SITE = `https://${HOTE}`;
 // Rubriques qui changent chaque jour : toujours signalées.
-const QUOTIDIENNES = ["/", "/lois/", "/deputes/", "/senateurs/", "/executif/", "/presidentielles-2027/", "/calendrier/", "/llms.txt", "/llms-full.txt"].map(c => `${SITE}${c}`);
+const QUOTIDIENNES = ["/", "/lois/", "/deputes/", "/senateurs/", "/executif/", "/presidentielles-2027/", "/presidentielles-2027/enjeux/", "/calendrier/", "/llms.txt", "/llms-full.txt"].map(c => `${SITE}${c}`);
 const MAX = 10000; // limite du protocole par envoi
 
 const arg = (nom) => process.argv.find(a => a.startsWith(`--${nom}=`))?.split("=").slice(1).join("=");

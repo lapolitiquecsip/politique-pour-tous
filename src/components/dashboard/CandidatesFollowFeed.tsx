@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, X, ArrowRight, Mic, Play } from "lucide-react";
 import { api } from "@/lib/api";
+import AlertesCandidats from "@/components/premium/AlertesCandidats";
 import DragScroller from "@/components/ui/DragScroller";
 import { getFollowedCandidates, toggleFollowCandidate, CANDIDATE_FOLLOWS_EVENT, type FollowedCandidate } from "@/lib/candidateFollows";
 import { vignetteWikimedia, cadragePortrait } from "@/lib/wikimedia";
@@ -100,7 +101,7 @@ export default function CandidatesFollowFeed() {
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-500"><Bell size={20} /></span>{" "}
         <div className="min-w-0 flex-1">
           <p className="font-black text-foreground">Suivez vos candidats à la présidentielle</p>{" "}
-          <p className="text-xs text-muted-foreground">Cliquez sur la <strong>cloche dorée</strong> d'un candidat pour recevoir son fil (actus + vidéos) directement ici.</p>
+          <p className="text-xs text-muted-foreground">Cliquez sur la <strong>cloche dorée</strong> d'un candidat pour retrouver son actualité ici et, si vous le souhaitez, par e-mail.</p>
         </div>{" "}
         <Link href="/presidentielles-2027" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-950 px-4 py-2.5 text-[11px] font-black uppercase tracking-widest text-white transition hover:bg-slate-800">
           Découvrir <ArrowRight size={13} />
@@ -118,6 +119,7 @@ export default function CandidatesFollowFeed() {
           <p className="text-[11px] text-muted-foreground">{cands.length} candidat{cands.length > 1 ? "s" : ""} · fil mis à jour chaque jour</p>
         </div>
       </div>{" "}
+      <div className="px-4 pt-4"><AlertesCandidats /></div>{" "}
       <div className="divide-y divide-slate-50 dark:divide-slate-800">
         {cands.map(c => (
           <div key={c.id} className="p-4">
@@ -130,7 +132,7 @@ export default function CandidatesFollowFeed() {
                 <p className="truncate text-sm font-black text-foreground">{c.name}</p>{" "}
                 {c.party && <p className="truncate text-[11px] text-slate-400">{c.party}</p>}
               </div>{" "}
-              <button onClick={() => toggleFollowCandidate(c)} title="Ne plus suivre"
+              <button onClick={() => { toggleFollowCandidate(c); api.retirerSuivi("candidat", String(c.id)).catch(() => {}); }} title="Ne plus suivre"
                 className="shrink-0 rounded-full border border-border p-1.5 text-slate-400 transition hover:border-rose-300 hover:text-rose-500"><X size={13} /></button>
             </div>{" "}
             {(news[c.id] || []).length + (debats[c.id] || []).length > 0 ? (

@@ -2,9 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /**
  * Outil de revente d'Hippolyte (28/12/2026).
- *   GET                                       → { offres, stock, cotes, reglages, sources, signaux }
+ *   GET                                       → { offres, stock, cotes, reglages, sources, signaux, recherches }
  *   POST { action: "offre", id, champs }      suivi, masque
- *   POST { action: "cote", offre?, stock?, prix, vendu?, ou? }   prix de revente observé ; recalcule les offres du même modèle
+ *   POST { action: "cote", offre? | stock? | signal? (adresse du bon plan), prix, vendu?, ou? }   prix de revente observé ; recalcule les offres du même modèle
  *   POST { action: "cote_suppr", id }
  *   POST { action: "stock", champs }          nouvel achat          POST { action: "stock", id, champs } modification
  *   POST { action: "stock_suppr", id }
@@ -43,9 +43,9 @@ Deno.serve(async (req) => {
   };
   try {
     if (req.method === "GET") {
-      const [offres, stock, cotes, sources, signaux, r] = await Promise.all([tout("rev_offres", "id"), tout("rev_stock", "id"), tout("rev_cotes", "id"), tout("rev_sources", "dom"), tout("rev_signaux", "url"), db.from("rev_reglages").select("valeurs").eq("id", 1).single()]);
+      const [offres, stock, cotes, sources, signaux, recherches, r] = await Promise.all([tout("rev_offres", "id"), tout("rev_stock", "id"), tout("rev_cotes", "id"), tout("rev_sources", "dom"), tout("rev_signaux", "url"), tout("rev_recherches", "cle"), db.from("rev_reglages").select("valeurs").eq("id", 1).single()]);
       if (r.error) throw r.error;
-      return json({ le: maintenant, offres, stock, cotes, sources, signaux, reglages: r.data.valeurs });
+      return json({ le: maintenant, offres, stock, cotes, sources, signaux, recherches, reglages: r.data.valeurs });
     }
     if (req.method !== "POST") return json({ erreur: "méthode inconnue" }, 405);
     const b = await req.json().catch(() => ({})), c = b.champs ?? {};
@@ -56,9 +56,9 @@ Deno.serve(async (req) => {
       return data ? json(data) : json({ erreur: "cette promo n'existe plus" }, 404);
     }
     if (b.action === "cote") {
-      const { data: x, error } = b.stock ? await db.from("rev_stock").select("titre,marque,type,modele,neuf").eq("id", String(b.stock)).maybeSingle() : await db.from("rev_offres").select("titre,marque,type,modele,neuf:barre").eq("id", String(b.offre)).maybeSingle();
+      const { data: x, error } = b.stock ? await db.from("rev_stock").select("titre,marque,type,modele,neuf").eq("id", String(b.stock)).maybeSingle() : b.signal ? await db.from("rev_signaux").select("titre,marque:recherche,modele").eq("url", String(b.signal)).maybeSingle() : await db.from("rev_offres").select("titre,marque,type,modele,neuf:barre").eq("id", String(b.offre)).maybeSingle();
       if (error) throw error; if (!x) return json({ erreur: "cet article n'existe plus" }, 404);
-      const { data, error: e } = await db.from("rev_cotes").insert({ ...(x as any), marque: (x as any).marque ?? "autre", type: (x as any).type ?? "autre", prix: montant(b.prix, "prix observé", 1), vendu: b.vendu === true, ou: texte(b.ou, 40) }).select("*").single(); if (e) throw e;
+      const { data, error: e } = await db.from("rev_cotes").insert({ ...(x as any), marque: (x as any).marque ?? "autre", type: b.signal ? "signal" : (x as any).type ?? "autre", modele: (x as any).modele ?? (b.signal ? ("offre:" + b.signal).slice(0, 200) : null), prix: montant(b.prix, "prix observé", 1), vendu: b.vendu === true, ou: texte(b.ou, 40) }).select("*").single(); if (e) throw e;
       await recalculer(data.modele); return json(data);
     }
     if (b.action === "cote_suppr") {

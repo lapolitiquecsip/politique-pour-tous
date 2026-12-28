@@ -55,6 +55,8 @@ const COMPARATIF: Groupe[] = [
       { t: "Comparateur de communes et radar des grands travaux", g: false, p: true, x: true },
       // SenatorClient
       { t: "La liste complète et la carte des sénateurs", g: false, p: true, x: true },
+      // components/quiz/FaceAFace (résultat du quiz)
+      { t: "Présidentielle : le face-à-face complet de deux candidats", d: "Désaccords, points communs et sources, question par question, après le quiz", g: "2 désaccords", p: true, x: true, href: "/presidentielles-2027/quiz/", lien: "Faire le quiz" },
       // presidentielles-2027 (cloche)
       { t: "Suivre les candidats à la présidentielle", g: false, p: true, x: true },
       // CommissionAuditions (Exécutif). Les auditions de commission (AuditionsParMois) sont
@@ -102,6 +104,7 @@ const ESSENTIEL: Groupe[] = [
   },
   {
     titre: "Suivre", icone: MapPin, lignes: [
+      { t: "Présidentielle : le face-à-face complet de deux candidats", g: "Extrait", p: true, x: true },
       { t: "Vos élus suivis, une alerte à chacun de leurs votes", g: false, p: true, x: true, demo: "notif", lien: "Voir le fil" },
       { t: "Les textes votés de votre parti et de vos thématiques, expliqués", g: false, p: true, x: true },
       { t: "Alertes sur votre territoire, aussi par e-mail", g: false, p: true, x: true },

@@ -140,7 +140,25 @@ async function envoyer(kind: "vue" | "action", name: string | null, path: string
   } catch { /* la mesure ne doit jamais gêner la navigation */ }
 }
 
-export function mesurerVue(path: string) { void envoyer("vue", null, path); }
+/**
+ * Robots qui se font passer pour un navigateur (28/12/2026 : ~1 200 fausses visites en trois jours, toutes sur ordinateur,
+ * sans provenance, une seule page, par rafales). Une première page dans ces conditions n'est comptée qu'au premier geste
+ * (souris, défilement, clavier, toucher). Un lecteur en fait un en quelques secondes ; un robot, jamais.
+ */
+let humain = false;
+const enAttente: string[] = [];
+const GESTES = ["pointermove", "pointerdown", "wheel", "keydown", "touchstart"] as const;
+function geste() {
+  humain = true;
+  for (const g of GESTES) window.removeEventListener(g, geste);
+  void enAttente.splice(0).reduce((p, x) => p.then(() => envoyer("vue", null, x)), Promise.resolve());
+}
+export function mesurerVue(path: string) {
+  if (typeof window === "undefined") return;
+  if (humain || appareil() !== "ordinateur" || provenance() || lire<string>(window.sessionStorage, CLE_VIA)) { void envoyer("vue", null, path); return; }
+  if (!enAttente.length) for (const g of GESTES) window.addEventListener(g, geste, { passive: true });
+  enAttente.push(path);
+}
 
 /** Une action qui compte : inscription, clic vers le paiement, partage…
  *  Renvoie la promesse de l'envoi : avant de quitter le site (Stripe), passer par

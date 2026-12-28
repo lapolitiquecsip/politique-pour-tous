@@ -8,6 +8,8 @@ import { supabase } from "@/lib/supabase";
 import { vignetteWikimedia } from "@/lib/wikimedia";
 import { codeParrain, mesurerAction } from "@/lib/mesure";
 import Confettis from "@/components/ui/Confettis";
+import FaceAFace from "@/components/quiz/FaceAFace";
+import BriefEnUnClic from "@/components/quiz/BriefEnUnClic";
 import { BoutonFournisseur, useFournisseurs } from "@/components/auth/ConnexionSociale";
 import { calculer, libelle, LIBELLES, minCommunes, questionsDuQuiz, type CandidatQuiz, type DonneesQuiz, type QuestionQuiz, type Reponse, type Resultat } from "@/lib/quiz";
 
@@ -387,6 +389,8 @@ function Resultats({ d, declares, e, questions, onVu, onRecommencer, onCommencer
         </p>
       )}
 
+      {classes.length > 1 && <FaceAFace questions={d.questions} classes={classes} reponses={e.reponses} importantes={e.importantes} />}
+
       {classes.length > 0 && <h2 className={`${TITRE} mt-10 text-3xl`}>Tous les candidats</h2>}
       {classes.some((r) => !r.fiable) && <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">Un score calculé sur peu de questions est marqué « fragile » : on connaît moins de positions publiques et sourcées de ce candidat.</p>}
       <ol className="mt-3 grid gap-3">
@@ -402,6 +406,7 @@ function Resultats({ d, declares, e, questions, onVu, onRecommencer, onCommencer
       {declares && declares > d.candidats.length && (
         <p className="mt-4 text-center text-[13px] text-muted-foreground">{declares - d.candidats.length} autres candidats déclarés ne sont pas encore dans le quiz : ils arrivent dès que leurs positions sont vérifiées.</p>
       )}
+      <BriefEnUnClic />
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <button onClick={partager} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-primary px-4 text-[14px] font-bold text-primary-foreground"><Share2 size={15} /> Partager le quiz</button>
         {e.format === 30 && <button onClick={() => onCommencer(100)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-4 text-[14px] font-bold text-foreground">Affiner avec le quiz complet (100)</button>}

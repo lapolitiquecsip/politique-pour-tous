@@ -38,7 +38,9 @@ Deno.serve(async (req) => {
   const recalculer = async (modele: string | null) => {
     if (!modele) return;
     const { data, error } = await db.from("rev_cotes").select("prix,vendu").eq("modele", modele); if (error) throw error;
-    const n = data.length, champs = n ? { base: "releve", revente: Math.round(mediane(data.map((c: any) => Number(c.prix) * (c.vendu ? 1 : .9)))), explication: `${n} prix relevé${n > 1 ? "s" : ""} sur ce modèle` } : { base: "estime", explication: "estimation à refaire au prochain relevé" };
+    // Plus aucun prix noté : estimation provisoire et basse, sans garder l'ancien prix. Le prochain relevé refait la vraie.
+    if (!data.length) { const { data: O, error: x } = await db.from("rev_offres").select("id,prix,barre").eq("modele", modele); if (x) throw x; for (const o of O) { const { error: y } = await db.from("rev_offres").update({ base: "estime", revente: Math.round(Math.min(o.barre * .5, o.prix * 1.4)), explication: "estimation provisoire, refaite au prochain relevé" }).eq("id", o.id); if (y) throw y; } return; }
+    const n = data.length, champs = { base: "releve", revente: Math.round(mediane(data.map((c: any) => Number(c.prix) * (c.vendu ? 1 : .9)))), explication: `${n} prix relevé${n > 1 ? "s" : ""} sur ce modèle` };
     const { error: e } = await db.from("rev_offres").update(champs).eq("modele", modele); if (e) throw e;
   };
   try {

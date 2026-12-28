@@ -67,7 +67,7 @@ export default function FaceAFace({ questions, classes, reponses, importantes, s
         <>
           <div className="mt-0.5 text-[13px] font-bold text-foreground">{libelle(x.p)}</div>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{sansNote(x.e) || `« ${x.x} »`}</p>
-          <a href={x.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold text-foreground underline">{TYPE[x.t]} <ExternalLink size={11} /></a>
+          <a href={x.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[40px] items-center gap-1 text-[13px] font-bold text-foreground underline">{TYPE[x.t]} <ExternalLink size={11} /></a>
         </>
       ) : <div className="mt-0.5 text-[13px] text-muted-foreground">Aucune position publique trouvée</div>}
     </div>

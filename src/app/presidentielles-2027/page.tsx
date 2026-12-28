@@ -934,7 +934,7 @@ function CandidatesContent() {
           <div className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mt-0 md:flex-wrap md:gap-2 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
             {sideTabs.map(tab => (
               <button key={tab} onClick={() => setSide(tab)} aria-pressed={side === tab}
-                className={`min-h-[36px] shrink-0 rounded-full px-3.5 text-[13px] font-bold transition md:px-4 md:py-2 md:text-sm ${side === tab ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "border border-border bg-card text-muted-foreground hover:bg-muted"}`}>
+                className={`min-h-[42px] shrink-0 rounded-full px-4 text-[14px] font-bold transition md:px-4 md:py-2 md:text-sm ${side === tab ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "border border-border bg-card text-muted-foreground hover:bg-muted"}`}>
                 {tab === "Tous" ? "Tous" : SIDES[tab].label}{" "}
               </button>
             ))}

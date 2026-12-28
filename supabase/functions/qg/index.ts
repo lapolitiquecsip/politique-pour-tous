@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { converser, reflechir, type Ctx } from "./cerveau.ts";
+import { commanderVideo } from "./commande-video.ts";
 
 /**
  * Le co-CEO (24/11/2026) — passerelle entre les agents et le WhatsApp d'Hippolyte.
@@ -684,6 +685,11 @@ async function recevoir(s: SupabaseClient, m: any) {
     await ecrireEtat(s, "avis_videos", { liste });
     await texte(`📝 Avis noté pour ${v.projet === "lpcs" ? "LPCS" : v.projet} · ${coupe(String(v.titre ?? v.video), 80)}. Je le rattache aux scènes avant la prochaine vidéo.`);
     return;
+  }
+  // « Je veux aujourd'hui une vidéo sur … », « vidéo 3 », « annule la vidéo » (28/12) : lu sans IA, fabriqué par le serveur.
+  if (!image && corps) {
+    const r = await commanderVideo(s, corps, (k) => lireEtat(s, k));
+    if (r) { await texte(r); return; }
   }
   // Consigne attendue après « Modifier » (pendant une heure) ; les images reçues entre-temps la suivent.
   const modif = await lireEtat(s, "modification");

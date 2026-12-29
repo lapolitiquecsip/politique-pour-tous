@@ -40,48 +40,48 @@ const getLawBackgroundImage = (law: LawDossier) => {
 
   // 1. SPECIFIC KEYWORD MATCHES
   if (title.includes("prison") || title.includes("pénitentiaire") || title.includes("détenu") || title.includes("cellule") || title.includes("détention") || title.includes("rétention")) {
-    return "/images/themes/securite_prison.png";
+    return "/images/themes/securite_prison.webp";
   }
   if (title.includes("terroris") || title.includes("antiterroris") || title.includes("sécurité")) {
-    return "/images/themes/securite_terrorisme.png";
+    return "/images/themes/securite_terrorisme.webp";
   }
   if (title.includes("cancer") || title.includes("thérapeut") || title.includes("recher") || title.includes("patholog")) {
-    return "/images/themes/sante_adn.png";
+    return "/images/themes/sante_adn.webp";
   }
   if (title.includes("santé") || title.includes("medic") || title.includes("hôpital") || title.includes("soins")) {
-    return "/images/themes/sante_hopital.png";
+    return "/images/themes/sante_hopital.webp";
   }
   if (title.includes("climat") || title.includes("carbone") || title.includes("énerg") || title.includes("renouvel") || title.includes("résili") || title.includes("inondation")) {
-    return "/images/themes/environnement_eolienne.png";
+    return "/images/themes/environnement_eolienne.webp";
   }
   if (title.includes("fraude") || title.includes("fisc") || title.includes("tax") || title.includes("impôt") || title.includes("économ") || title.includes("créance")) {
-    return "/images/themes/economie_argent.png";
+    return "/images/themes/economie_argent.webp";
   }
   if (title.includes("emploi") || title.includes("travail") || title.includes("chôm") || title.includes("salair") || title.includes("entreprise")) {
-    return "/images/themes/economie_entreprise.png";
+    return "/images/themes/economie_entreprise.webp";
   }
   
   // 2. CATEGORY FALLBACKS
   if (category.includes("éduc") || category.includes("educ")) {
-    return getHashIndex(id, 2) === 0 ? "/images/themes/education_ecole.png" : "/images/themes/education_diplome.png";
+    return getHashIndex(id, 2) === 0 ? "/images/themes/education_ecole.webp" : "/images/themes/education_diplome.webp";
   }
   if (category.includes("écol") || category.includes("envir") || category.includes("climat")) {
-    return getHashIndex(id, 2) === 0 ? "/images/themes/environnement_nature.png" : "/images/themes/environnement_eolienne.png";
+    return getHashIndex(id, 2) === 0 ? "/images/themes/environnement_nature.webp" : "/images/themes/environnement_eolienne.webp";
   }
   if (category.includes("écon") || category.includes("finance")) {
-    return getHashIndex(id, 2) === 0 ? "/images/themes/economie_argent.png" : "/images/themes/economie_entreprise.png";
+    return getHashIndex(id, 2) === 0 ? "/images/themes/economie_argent.webp" : "/images/themes/economie_entreprise.webp";
   }
   if (category.includes("sécu") || category.includes("défense") || category.includes("milit") || category.includes("justi")) {
-    return getHashIndex(id, 2) === 0 ? "/images/themes/securite_terrorisme.png" : "/images/themes/securite_prison.png";
+    return getHashIndex(id, 2) === 0 ? "/images/themes/securite_terrorisme.webp" : "/images/themes/securite_prison.webp";
   }
   if (category.includes("santé") || category.includes("medic") || category.includes("social")) {
-    return getHashIndex(id, 2) === 0 ? "/images/themes/sante_hopital.png" : "/images/themes/sante_adn.png";
+    return getHashIndex(id, 2) === 0 ? "/images/themes/sante_hopital.webp" : "/images/themes/sante_adn.webp";
   }
   if (category.includes("social") || category.includes("société")) {
-    return getHashIndex(id, 2) === 0 ? "/images/themes/social_famille.png" : "/images/themes/social_communaute.png";
+    return getHashIndex(id, 2) === 0 ? "/images/themes/social_famille.webp" : "/images/themes/social_communaute.webp";
   }
 
-  return "/images/themes/social_communaute.png"; // Fallback par défaut
+  return "/images/themes/social_communaute.webp"; // Fallback par défaut
 };
 
 export default function DetailedLawDossier({ law }: DetailedLawDossierProps) {

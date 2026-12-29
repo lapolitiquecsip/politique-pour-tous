@@ -97,13 +97,13 @@ export default function CandidatesFollowFeed() {
 
   if (cands.length === 0) {
     return (
-      <div className="flex items-center gap-4 rounded-[2rem] border border-border bg-card p-6">
+      <div className="flex flex-wrap items-center gap-4 rounded-[2rem] border border-border bg-card p-6 md:flex-nowrap">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-500"><Bell size={20} /></span>{" "}
         <div className="min-w-0 flex-1">
           <p className="font-black text-foreground">Suivez vos candidats à la présidentielle</p>{" "}
           <p className="text-xs text-muted-foreground">Cliquez sur la <strong>cloche dorée</strong> d'un candidat pour retrouver son actualité ici et, si vous le souhaitez, par e-mail.</p>
         </div>{" "}
-        <Link href="/presidentielles-2027" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-950 px-4 py-2.5 text-[11px] font-black uppercase tracking-widest text-white transition hover:bg-slate-800">
+        <Link href="/presidentielles-2027" className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-4 py-2.5 md:w-auto text-[11px] font-black uppercase tracking-widest text-white transition hover:bg-slate-800">
           Découvrir <ArrowRight size={13} />
         </Link>
       </div>

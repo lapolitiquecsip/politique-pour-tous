@@ -1,3 +1,4 @@
+import { phrasesEntieres } from "@/lib/phrases";
 import { supabase } from "@/lib/supabase";
 import { PARTY_SLUGS } from "@/lib/data/partySlugs";
 import { SITE, NOM_SITE, enBref } from "@/lib/geo";
@@ -87,7 +88,7 @@ export async function llmsComplet(): Promise<string> {
     tout<any>((de, a) => supabase.from("minister_profiles").select("slug, full_name, title, ministry_name").range(de, a)),
   ]);
   const titreDe = new Map(titres.map(t => [t.dossier_id, t.display_title]));
-  const impactDe = new Map(impacts.map(t => [t.dossier_id, t.impact]));
+  const impactDe = new Map(impacts.map(t => [t.dossier_id, phrasesEntieres(t.impact)]));
   // À défaut de « ce qui change pour vous », le résumé public du texte (une ou deux phrases).
   for (const r of resumes) if (!impactDe.has(r.dossier_id) && typeof r.summary === "string") impactDe.set(r.dossier_id, r.summary);
   const partisPublies = new Set(PARTY_SLUGS);

@@ -90,7 +90,7 @@ export default function MinisterFicheClient({ params, embedded, initial = null }
 
       <div className="mx-auto max-w-4xl px-4">
         {/* Faits clés */}
-        <div className="-mt-6 flex flex-wrap justify-center gap-2 md:justify-start">
+        <div className="relative z-10 -mt-6 flex flex-wrap justify-center gap-2 md:justify-start">
           {bio.profession && <span className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm"><Briefcase size={15} className="text-muted-foreground" />{" "}{bio.profession}</span>}{" "}
           {bio.formation && <span className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm"><GraduationCap size={16} className="text-muted-foreground" />{" "}{bio.formation}</span>}{" "}
           {bio.enfants && <span className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm"><Users size={15} className="text-muted-foreground" />{" "}{bio.enfants}</span>}

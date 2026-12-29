@@ -138,7 +138,7 @@ export default function MepClient({ mep, initialVotes, embedded }: { mep: any; i
   const legalPerson = { first_name: mep.full_name, last_name: "", legal_issues: mep.legal_issues, an_id: null, hatvp_url: null };
 
   return (
-    <main className="min-h-screen bg-muted dark:bg-slate-950 pb-20">
+    <main className="flex min-h-screen flex-col bg-muted pb-20 dark:bg-slate-950 md:block">
       {!embedded && (
       <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-amber-200 dark:border-slate-800 sticky top-0 z-40">
         <div className="container mx-auto px-4 h-16 flex items-center">
@@ -150,7 +150,7 @@ export default function MepClient({ mep, initialVotes, embedded }: { mep: any; i
       )}{" "}
 
       {/* Toutes les fonctions de la personne. */}
-      <div className="container mx-auto max-w-5xl px-4 pt-6">
+      <div className="order-2 container mx-auto w-full max-w-5xl px-4 pt-6 md:order-none">
         <InstitutionalRoleBanner kind="eurodepute" slug={mep.slug} />{" "}
         <FonctionsOfficielles kind="eurodepute" slug={mep.slug} />{" "}
         <ParallelRoles fullName={mep.full_name || `${mep.first_name} ${mep.last_name}`} selfHref={`/eurodeputes/${mep.slug}`} />
@@ -161,7 +161,7 @@ export default function MepClient({ mep, initialVotes, embedded }: { mep: any; i
           {/* Colonne identité */}
           <div className="md:col-span-1">
             <div className="rounded-[2.5rem] overflow-hidden border border-border dark:border-slate-800 bg-card dark:bg-slate-900 shadow-xl">
-              <div className={`relative aspect-[4/5] max-h-[28rem] bg-gradient-to-b ${grad} flex items-end`}>
+              <div className={`relative h-[340px] md:aspect-[4/5] md:h-auto md:max-h-[28rem] bg-gradient-to-b ${grad} flex items-end`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={mep.photo_url}
@@ -318,7 +318,7 @@ export default function MepClient({ mep, initialVotes, embedded }: { mep: any; i
 
               {/* Filtres par DOMAINE (catégories officielles) — éclaire les positions par thème. */}
               {cats.length > 1 && (
-                <div className="mb-6 flex flex-wrap gap-2">
+                <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:flex-wrap md:overflow-visible md:px-0 max-md:[&>button]:min-h-[40px] max-md:[&>button]:shrink-0">
                   <button onClick={() => selectCat(null)}
                     className={`rounded-full px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wide transition ${category === null ? "bg-amber-700 text-white shadow" : "bg-slate-100 dark:bg-slate-800 text-muted-foreground hover:text-amber-600"}`}>
                     Tous les domaines
@@ -342,14 +342,14 @@ export default function MepClient({ mep, initialVotes, embedded }: { mep: any; i
                     <button
                       key={v.vote_id}
                       onClick={() => openExplanation(v)}
-                      className="flex w-full items-center gap-4 rounded-2xl border border-border dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-4 text-left transition hover:border-amber-300 hover:bg-amber-50/40 dark:hover:bg-slate-800"
+                      className="flex w-full flex-wrap items-center gap-x-3 gap-y-2.5 rounded-2xl border border-border dark:border-slate-800 bg-slate-50/60 md:flex-nowrap md:gap-4 dark:bg-slate-800/40 p-4 text-left transition hover:border-amber-300 hover:bg-amber-50/40 dark:hover:bg-slate-800"
                     >
                       <BallotBox vote={POS[v.position] || "ABSTENTION"} size={32} />{" "}
                       <div className="min-w-0 flex-1">
                         <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                           {fmtDate(v.voted_at)}{v.reference ? ` · ${v.reference}` : ""}
                         </p>{" "}
-                        <p className="text-sm font-bold leading-snug text-foreground dark:text-white line-clamp-2">{v.title}</p>{" "}
+                        <p className="text-sm font-bold leading-snug text-foreground dark:text-white line-clamp-3 md:line-clamp-2">{v.title}</p>{" "}
                         {v.category && v.category !== "Autres" && (
                           <span className="mt-1 mr-2 inline-block rounded-full bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-muted-foreground dark:text-slate-300">{v.category}</span>
                         )}
@@ -357,7 +357,7 @@ export default function MepClient({ mep, initialVotes, embedded }: { mep: any; i
                           <Sparkles size={11} /> Comprendre ce vote
                         </span>
                       </div>{" "}
-                      <div className="shrink-0 flex flex-col items-end gap-1.5">
+                      <div className="flex w-full shrink-0 items-center gap-3 pl-11 md:w-auto md:flex-col md:items-end md:gap-1.5 md:pl-0">
                         <span className={`text-[11px] font-black uppercase tracking-widest ${posColor[v.position] || "text-muted-foreground"}`}>
                           {posLabel[v.position] || v.position}
                         </span>{" "}

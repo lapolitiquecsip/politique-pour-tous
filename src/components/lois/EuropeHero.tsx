@@ -30,7 +30,7 @@ function StarCrown() {
 export default function EuropeHero({ description, descriptionCourte, actions, links }: {
   description: string; descriptionCourte?: string; actions?: { label: string; href: string; focus?: string }[]; links: { label: string; href: string }[];
 }) {
-  const img = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/images/parlement_europeen_premium.jpg`;
+  const img = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/images/parlement_europeen_premium.webp`;
   return (
     <div className={`relative overflow-hidden bg-[#00133a] px-4 text-center ${actions ? "pt-24 pb-10 md:pt-28 md:pb-16" : "pt-28 pb-16"}`}>
       {/* Photo de l'hémicycle du Parlement européen + voile bleu pour la lisibilité. */}

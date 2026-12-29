@@ -244,26 +244,26 @@ function LigneTerritoire({ item, onSelect }: { item: any; onSelect: (t: any) => 
 
 // Featured cities shown by default (Top 20)
 const FEATURED_CITIES = [
-  { name: "Paris", code: "75056", mayor: "Emmanuel Grégoire", party: "PS", population: "2.1M", image: "/cities/paris_bg_1779624272735.png" },
-  { name: "Marseille", code: "13055", mayor: "Benoît Payan", party: "DVG", population: "870K", image: "/cities/marseille_bg_1779624285652.png" },
-  { name: "Lyon", code: "69123", mayor: "Grégory Doucet", party: "EELV", population: "522K", image: "/cities/lyon_bg_1779624298539.png" },
-  { name: "Toulouse", code: "31555", mayor: "Jean-Luc Moudenc", party: "LR", population: "498K", image: "/cities/toulouse_bg_1779624313174.png" },
-  { name: "Nice", code: "06088", mayor: "Eric Ciotti", party: "LR", population: "342K", image: "/cities/nice_bg_1779624331877.png" },
-  { name: "Nantes", code: "44109", mayor: "Johanna Rolland", party: "PS", population: "320K", image: "/cities/nantes_bg_1779624348520.png" },
-  { name: "Montpellier", code: "34172", mayor: "Michaël Delafosse", party: "PS", population: "300K", image: "/cities/montpellier_bg_1779624362702.png" },
-  { name: "Strasbourg", code: "67482", mayor: "Catherine Trautmann", party: "PS", population: "290K", image: "/cities/strasbourg_bg_1779624376756.png" },
-  { name: "Bordeaux", code: "33063", mayor: "Thomas Cazenave", party: "Horizons", population: "260K", image: "/cities/bordeaux_bg_1779624397748.png" },
-  { name: "Lille", code: "59350", mayor: "Arnaud Deslandes", party: "PS", population: "236K", image: "/cities/lille_bg_1779624410952.png" },
-  { name: "Rennes", code: "35238", mayor: "Nathalie Appéré", party: "PS", population: "225K", image: "/cities/rennes_bg_1779624423348.png" },
-  { name: "Reims", code: "51454", mayor: "Arnaud Robinet", party: "Horizons", population: "180K", image: "/cities/reims_bg_1779624439328.png" },
-  { name: "Toulon", code: "83137", mayor: "Josée Massi", party: "DVD", population: "180K", image: "/cities/toulon_bg_1779624460673.png" },
-  { name: "Saint-Étienne", code: "42218", mayor: "Régis Juanico", party: "PS", population: "174K", image: "/cities/saint_etienne_bg_1779624474559.png" },
-  { name: "Le Havre", code: "76351", mayor: "Édouard Philippe", party: "Horizons", population: "165K", image: "/cities/le_havre_bg_1779624488137.png" },
-  { name: "Grenoble", code: "38185", mayor: "Laurence Ruffin", party: "EELV", population: "158K", image: "/cities/grenoble_bg_1779624501302.png" },
-  { name: "Dijon", code: "21231", mayor: "Nathalie Koenders", party: "PS", population: "158K", image: "/cities/dijon_bg_1779624520804.png" },
-  { name: "Angers", code: "49007", mayor: "Christophe Béchu", party: "Horizons", population: "155K", image: "/cities/angers_bg.png" },
-  { name: "Nîmes", code: "30189", mayor: "Vincent Bouget", party: "DVG", population: "148K", image: "/cities/nimes_bg.png" },
-  { name: "Villeurbanne", code: "69266", mayor: "Cédric Van Styvendael", party: "PS", population: "154K", image: "/cities/villeurbanne_bg.png" },
+  { name: "Paris", code: "75056", mayor: "Emmanuel Grégoire", party: "PS", population: "2.1M", image: "/cities/paris_bg_1779624272735.webp" },
+  { name: "Marseille", code: "13055", mayor: "Benoît Payan", party: "DVG", population: "870K", image: "/cities/marseille_bg_1779624285652.webp" },
+  { name: "Lyon", code: "69123", mayor: "Grégory Doucet", party: "EELV", population: "522K", image: "/cities/lyon_bg_1779624298539.webp" },
+  { name: "Toulouse", code: "31555", mayor: "Jean-Luc Moudenc", party: "LR", population: "498K", image: "/cities/toulouse_bg_1779624313174.webp" },
+  { name: "Nice", code: "06088", mayor: "Eric Ciotti", party: "LR", population: "342K", image: "/cities/nice_bg_1779624331877.webp" },
+  { name: "Nantes", code: "44109", mayor: "Johanna Rolland", party: "PS", population: "320K", image: "/cities/nantes_bg_1779624348520.webp" },
+  { name: "Montpellier", code: "34172", mayor: "Michaël Delafosse", party: "PS", population: "300K", image: "/cities/montpellier_bg_1779624362702.webp" },
+  { name: "Strasbourg", code: "67482", mayor: "Catherine Trautmann", party: "PS", population: "290K", image: "/cities/strasbourg_bg_1779624376756.webp" },
+  { name: "Bordeaux", code: "33063", mayor: "Thomas Cazenave", party: "Horizons", population: "260K", image: "/cities/bordeaux_bg_1779624397748.webp" },
+  { name: "Lille", code: "59350", mayor: "Arnaud Deslandes", party: "PS", population: "236K", image: "/cities/lille_bg_1779624410952.webp" },
+  { name: "Rennes", code: "35238", mayor: "Nathalie Appéré", party: "PS", population: "225K", image: "/cities/rennes_bg_1779624423348.webp" },
+  { name: "Reims", code: "51454", mayor: "Arnaud Robinet", party: "Horizons", population: "180K", image: "/cities/reims_bg_1779624439328.webp" },
+  { name: "Toulon", code: "83137", mayor: "Josée Massi", party: "DVD", population: "180K", image: "/cities/toulon_bg_1779624460673.webp" },
+  { name: "Saint-Étienne", code: "42218", mayor: "Régis Juanico", party: "PS", population: "174K", image: "/cities/saint_etienne_bg_1779624474559.webp" },
+  { name: "Le Havre", code: "76351", mayor: "Édouard Philippe", party: "Horizons", population: "165K", image: "/cities/le_havre_bg_1779624488137.webp" },
+  { name: "Grenoble", code: "38185", mayor: "Laurence Ruffin", party: "EELV", population: "158K", image: "/cities/grenoble_bg_1779624501302.webp" },
+  { name: "Dijon", code: "21231", mayor: "Nathalie Koenders", party: "PS", population: "158K", image: "/cities/dijon_bg_1779624520804.webp" },
+  { name: "Angers", code: "49007", mayor: "Christophe Béchu", party: "Horizons", population: "155K", image: "/cities/angers_bg.webp" },
+  { name: "Nîmes", code: "30189", mayor: "Vincent Bouget", party: "DVG", population: "148K", image: "/cities/nimes_bg.webp" },
+  { name: "Villeurbanne", code: "69266", mayor: "Cédric Van Styvendael", party: "PS", population: "154K", image: "/cities/villeurbanne_bg.webp" },
 ];
 
 // Aperçu du comparateur : deux territoires réels et trois indicateurs officiels,
@@ -630,7 +630,7 @@ function LocalPoliticsContent() {
                               className="group relative w-[78vw] max-w-[21rem] shrink-0 bg-card rounded-[2.5rem] border border-border overflow-hidden hover:shadow-2xl transition-shadow duration-500 text-left sm:w-[19rem]"
                             >
                               <div className="h-40 overflow-hidden relative">
-                                <img src={city.image.startsWith('/') ? `${process.env.NEXT_PUBLIC_BASE_PATH || ''}${city.image}` : city.image} alt={city.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />{" "}
+                                <img src={city.image.startsWith('/') ? `${process.env.NEXT_PUBLIC_BASE_PATH || ''}${city.image}` : city.image} alt={city.name} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />{" "}
                                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/20 to-transparent" />{" "}
                                 <div className="absolute bottom-4 left-6 z-10 flex flex-col items-start gap-2">
                                   <span className={`${theme.badge} px-5 pt-2 pb-1 rounded-2xl shadow-lg font-staatliches uppercase tracking-wider text-2xl inline-block transform -rotate-2 hover:rotate-0 transition-transform`}>

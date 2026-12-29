@@ -30,7 +30,7 @@ const INSTITUTIONS: Institution[] = [
     dbInstitution: "AN",
     memberCount: 577,
     directoryUrl: "/deputes",
-    image: "https://savoirs.unistra.fr/fileadmin/upload/Savoirs/Societe/Assemblee_nationale.JPG",
+    image: "/images/assemblee_nationale_premium.webp",
     summary: "L'hémicycle examine les textes de loi et contrôle le gouvernement.",
     color: "from-blue-600",
     details: [
@@ -46,7 +46,7 @@ const INSTITUTIONS: Institution[] = [
     dbInstitution: "Sénat",
     memberCount: 348,
     directoryUrl: "/senateurs",
-    image: "/images/senat_luxembourg_premium.png",
+    image: "/images/senat_luxembourg_premium.webp",
     summary: "",
     color: "from-indigo-600",
     details: [
@@ -59,7 +59,7 @@ const INSTITUTIONS: Institution[] = [
     name: "Gouvernement",
     shortName: "Élysée",
     dbInstitution: "Élysée",
-    image: "https://upload.wikimedia.org/wikipedia/commons/d/db/Palais_de_l%27%C3%89lys%C3%A9e_2019.jpg",
+    image: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/db/Palais_de_l%27%C3%89lys%C3%A9e_2019.jpg/960px-Palais_de_l%27%C3%89lys%C3%A9e_2019.jpg",
     summary: "L'exécutif dirige la politique de la nation depuis l'Élysée.",
     color: "from-red-600",
     details: [

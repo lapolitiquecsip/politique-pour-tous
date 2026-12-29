@@ -46,7 +46,7 @@ export default async function DeputesPage() {
     <div className="min-h-screen bg-card dark:bg-slate-950">
       <ChamberHero
         color="green"
-        image="/images/assemblee_nationale_premium.jpg"
+        image="/images/assemblee_nationale_premium.webp"
         title="ASSEMBLÉE NATIONALE"
         eyebrow="Assemblée nationale · 577 sièges"
         description="Les députés, élus au suffrage direct dans les 577 circonscriptions, votent la loi, votent le budget, contrôlent le Gouvernement et peuvent le renverser. Sur cette page : trouvez votre député, consultez ses votes, son assiduité et ses initiatives, et suivez les textes examinés par l'Assemblée."

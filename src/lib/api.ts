@@ -1,3 +1,4 @@
+import { phrasesEntieres } from "@/lib/phrases";
 import type { FonctionElu } from "@/lib/data/institutionalRoles";
 import { mediaBanni } from './medias-bannis';
 import { supabase } from "./supabase";
@@ -1613,7 +1614,7 @@ export const api = {
   getLawCitizenImpacts: async (ids: string[]) => {
     if (!ids || ids.length === 0) return [] as { dossier_id: string; impact: string }[];
     const { data } = await supabase.from('law_citizen_impact').select('dossier_id, impact').in('dossier_id', ids);
-    return (data || []) as { dossier_id: string; impact: string }[];
+    return (data || []).flatMap(x => { const impact = phrasesEntieres(x.impact); return impact ? [{ dossier_id: x.dossier_id as string, impact }] : []; });
   },
 
   // Fil chronologique des derniers votes SOLENNELS (vote sur l'ensemble d'un texte + motions),

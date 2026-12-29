@@ -98,7 +98,7 @@ export default function ExecutifHero({ description, descriptionCourte, actions, 
         </nav>
       </div>{" "}
 
-      <p className="absolute bottom-1.5 right-3 text-[9px] text-white/40">
+      <p className="absolute inset-x-3 bottom-1 truncate text-right text-[9.2px] text-white/60">
         Photo : <a href="https://commons.wikimedia.org/wiki/File:Grande_cour_de_l%27H%C3%B4tel_Matignon_Sep_2017.jpg" target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">ScareCriterion12</a>, CC BY-SA 4.0, modifiée ·
         Portrait : <a href="https://commons.wikimedia.org/wiki/File:Emmanuel_Macron_2025_(cropped).jpg" target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">N. Tejić</a>, domaine public
       </p>

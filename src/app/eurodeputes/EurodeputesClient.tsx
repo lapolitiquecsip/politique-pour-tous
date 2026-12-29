@@ -46,6 +46,9 @@ const groupName = (code: string) => GROUP_NAME[cle(code)] || code;
  */
 const PAR_PAGE = 12;
 
+/** Les portraits officiels pèsent jusqu'à 400 Ko : on demande la version de la taille de la carte. */
+const vignette = (u: string | null | undefined) => u?.replace("/object/public/mep-photos/", "/render/image/public/mep-photos/").replace(/(\/render\/image\/.+)$/, "$1?width=360&resize=contain&quality=72");
+
 export default function EurodeputesClient({ meps }: { meps: any[] }) {
   const [q, setQ] = useState("");
   // Pré-filtre par groupe si l'URL le précise (ex. clic sur un secteur de l'hémicycle → ?group=CODE).
@@ -135,12 +138,12 @@ export default function EurodeputesClient({ meps }: { meps: any[] }) {
               <div className="relative aspect-square overflow-hidden bg-slate-100 dark:bg-slate-800">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={m.photo_url}
+                  src={vignette(m.photo_url)}
                   alt={m.full_name}
                   loading="lazy"
                   decoding="async"
                   className="h-full w-full object-cover object-top transition group-hover:scale-105"
-                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(m.full_name)}&background=003399&color=fff&size=256`; }}
+                  onError={(e) => { const i = e.currentTarget as HTMLImageElement; if (m.photo_url && i.src !== m.photo_url && !i.src.includes("ui-avatars")) { i.src = m.photo_url; return; } i.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(m.full_name)}&background=003399&color=fff&size=256`; }}
                 />
                 <span
                   title={groupName(m.ep_group_code)}

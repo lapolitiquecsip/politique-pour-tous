@@ -592,7 +592,7 @@ export default function DeputyDetailPage({ params, embedded, initialDeputy }: { 
                <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] mb-1">Intégrité & Transparence</p>{" "}
-                    <h4 className="text-lg font-bold text-foreground dark:text-white truncate">Situation Juridique</h4>{" "}
+                    <h4 className="text-lg font-bold text-foreground dark:text-white leading-tight">Situation Juridique</h4>{" "}
                     <div className="flex items-center gap-2 mt-1">
                       <div className={`w-1.5 h-1.5 rounded-full animate-pulse ${isLegalClean ? 'bg-emerald-500' : 'bg-amber-500'}`} />{" "}
                       <span className={`text-[10px] font-black uppercase tracking-widest ${isLegalClean ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700'}`}>
@@ -867,7 +867,7 @@ export default function DeputyDetailPage({ params, embedded, initialDeputy }: { 
                       className="w-full pl-10 pr-4 py-3 rounded-2xl bg-card dark:bg-slate-900 border border-border dark:border-slate-800 focus:ring-2 focus:ring-red-500 outline-none text-sm text-foreground dark:text-white"
                     />
                   </div>{" "}
-                  <div className="flex flex-wrap gap-2">
+                  <div className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:flex-wrap md:overflow-visible md:px-0 max-md:[&>button]:min-h-[40px] max-md:[&>button]:shrink-0">
                     <button onClick={() => setSelectedIssue(null)} className={issueChip(!selectedIssue)}>Tous les sujets</button>{" "}
                     {presentIssues.filter(i => issueMatches(i, issueQuery)).map(i => (
                       <button

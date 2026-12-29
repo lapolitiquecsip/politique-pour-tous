@@ -23,7 +23,7 @@ export function useEssaiPremium() {
 /** La pastille Premium, toujours la même partout : le visiteur apprend à la reconnaître. */
 export function PastillePremium({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-300 to-yellow-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-sm ${className}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-300 to-yellow-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-sm ${className}`}>
       ★ Premium
     </span>
   );

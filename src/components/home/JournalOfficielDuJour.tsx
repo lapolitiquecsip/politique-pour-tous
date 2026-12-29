@@ -127,7 +127,7 @@ export default function JournalOfficielDuJour({ direct = false }: { direct?: boo
 
   // La première rubrique s'ouvre d'office — c'est « Décrets, arrêtés, circulaires »,
   // celle qui porte le fond. Les autres restent repliées pour ne pas noyer le mobile.
-  useEffect(() => { setDeployees(new Set(sections?.[0] ? [sections[0].titre] : [])); }, [sectionsPour]);
+  useEffect(() => { setDeployees(new Set(sections?.[0] && window.innerWidth >= 768 ? [sections[0].titre] : [])); }, [sectionsPour]);
 
   const repartition = useMemo(() => {
     const c = edition?.counts ?? {};
@@ -463,17 +463,17 @@ export default function JournalOfficielDuJour({ direct = false }: { direct?: boo
                                     <a
                                       href={`https://www.legifrance.gouv.fr/jorf/id/${t.id}`}
                                       target="_blank" rel="noopener noreferrer"
-                                      className="group flex items-start gap-2 rounded-lg px-2 py-2 transition hover:bg-white/[0.06]"
+                                      className="group flex flex-wrap items-start gap-x-2 gap-y-1.5 md:flex-nowrap rounded-lg px-1 py-2.5 transition hover:bg-white/[0.06]"
                                     >
                                       <span className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${nat(t.nature).classe}`}>
                                         {nat(t.nature).un}
                                       </span>{" "}
-                                      <span className="min-w-0 flex-1">
-                                        <span className="block text-[12px] font-semibold leading-snug text-white/85 group-hover:text-white">
+                                      <span className="min-w-0 basis-full md:flex-1 md:basis-0">
+                                        <span className="block text-[14px] md:text-[12px] font-semibold leading-snug text-white/85 group-hover:text-white">
                                           {t.titre}
                                         </span>{" "}
                                         {t.explication && (
-                                          <span className={`mt-1 block text-[12px] leading-snug ${t.source_explication === "renvoi" ? "italic text-white/35" : "text-white/60"}`}>
+                                          <span className={`mt-1 block text-[13px] leading-snug md:text-[12px] ${t.source_explication === "renvoi" ? "italic text-white/35" : "text-white/60"}`}>
                                             {t.explication}
                                             {t.source_explication === "notice" && (
                                               <span className="ml-1.5 align-middle text-[8px] font-black uppercase tracking-widest text-emerald-300/80">Notice officielle</span>
@@ -485,7 +485,7 @@ export default function JournalOfficielDuJour({ direct = false }: { direct?: boo
                                           </span>
                                         )}
                                       </span>{" "}
-                                      <ExternalLink size={11} className="mt-0.5 shrink-0 text-white/25 group-hover:text-fuchsia-300" />
+                                      <ExternalLink size={11} className="mt-0.5 hidden shrink-0 md:block text-white/25 group-hover:text-fuchsia-300" />
                                     </a>{" "}
                                   </li>
                                 ))}

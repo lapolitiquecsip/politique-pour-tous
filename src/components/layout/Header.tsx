@@ -11,6 +11,7 @@ import {
   LogOut, 
   ShieldCheck, 
   Menu, 
+  CircleHelp,
   X,
   CreditCard,
   Settings,
@@ -26,6 +27,8 @@ import {
   Gift
 } from "lucide-react";
 import EuFlag from "@/components/icons/EuFlag";
+import { usePathname } from "next/navigation";
+import { aideMasquee } from "@/components/help/HelpBubble";
 import GlobalSearch from "@/components/layout/GlobalSearch";
 
 import { usePremium } from "@/lib/hooks/usePremium";
@@ -36,6 +39,7 @@ export default function Header() {
   // session précédente. Supabase restaure la sienne de façon asynchrone : sans cette
   // mémoire, l'en-tête affichait « Se connecter » une seconde à chaque page.
   const { connecteMemorise, courrielMemorise } = usePremium();
+  const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Administrateur du site : un accès direct aux statistiques. La page vérifie
@@ -217,6 +221,7 @@ export default function Header() {
           <div className="xl:hidden flex items-center gap-3">
             {/* 15/12/2026 (audit conversion §13) : le raccourci parrainage quitte la barre mobile ; il reste dans le menu. */}
             {/* Zones tactiles de 44 px : l'icône seule (22 px) se manquait au doigt. */}
+            {!aideMasquee(pathname || "/") && <button className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground active:bg-muted" onClick={() => window.dispatchEvent(new Event("lpcs:aide"))} aria-label="Aide : comprendre cette page"><CircleHelp size={22} /></button>}
             <button className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground active:bg-muted" onClick={() => setSearchOpen(true)} aria-label="Rechercher">
               <Search size={22} />
             </button>{" "}

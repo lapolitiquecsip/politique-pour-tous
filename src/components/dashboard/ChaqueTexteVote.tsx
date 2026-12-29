@@ -67,19 +67,15 @@ export default function ChaqueTexteVote({ userId, variante = "premium" }: { user
           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${pro ? "bg-white/10 text-fuchsia-200" : "bg-amber-400/15 text-amber-300"}`}><Vote size={18} /></span>{" "}
           <span>
             <span className="block font-bold text-white">Tous les textes votés, par e-mail</span>{" "}
-            <span className="mt-0.5 block text-[13px] leading-snug text-white/65">
-              Sans cocher cette case, vous recevez déjà, dans un e-mail chaque soir, <strong className="text-white">chaque texte voté où votre parti suivi a voté</strong> (son vote en tête, puis celui de chaque groupe)
-              et <strong className="text-white">chaque texte qui porte sur vos thématiques</strong>, avec ce qu&apos;il change pour vous d&apos;après votre profil.
-              Cochez pour recevoir <strong className="text-white">tous</strong> les textes votés à l&apos;Assemblée et au Sénat. Chaque texte arrive expliqué, avec le résultat, le vote de vos élus suivis
-              et <strong className="text-white">l&apos;analyse détaillée complète</strong>, mesure par mesure (si elle n&apos;est pas encore rédigée, elle suit dans un second e-mail).
-            </span>
+            <span className="mt-0.5 block text-[14px] leading-snug text-white/70">Chaque texte voté à l&apos;Assemblée et au Sénat, expliqué, avec le résultat, le vote de vos élus suivis et l&apos;analyse détaillée.</span>
           </span>
         </span>{" "}
         <button type="button" role="switch" aria-checked={actif} aria-label="Chaque texte voté, par e-mail" onClick={basculer}
           className={`relative h-6 w-11 shrink-0 rounded-full transition ${actif ? (pro ? "bg-fuchsia-500" : "bg-amber-500") : "bg-white/15"}`}>
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${actif ? "left-[22px]" : "left-0.5"}`} />
         </button>
-      </div>{" "}
+      </div>
+      <p className="mt-3 text-[13px] leading-snug text-white/60">Case décochée, vous recevez déjà chaque soir les textes où <strong className="text-white">votre parti suivi a voté</strong> et ceux qui portent sur <strong className="text-white">vos thématiques</strong>. Une analyse pas encore rédigée arrive dans un second e-mail.</p>{" "}
 
       {pro ? (
         <p className="mt-3 text-[12px] leading-snug text-white/55">Vos partis se choisissent plus bas, dans « Ce que je suis » ; vos élus, depuis leur fiche (bouton « Suivre »).</p>

@@ -111,7 +111,7 @@ function Ligne({ m }: { m: Reunion }) {
         </span>{" "}
         <span className="min-w-0 flex-1">
           {m.commission && (
-            <span className="block truncate text-[10px] font-black uppercase tracking-wider text-white/40">
+            <span className="block text-[10px] font-black uppercase tracking-wider text-white/50 md:truncate">
               {m.commission}
             </span>
           )}{" "}

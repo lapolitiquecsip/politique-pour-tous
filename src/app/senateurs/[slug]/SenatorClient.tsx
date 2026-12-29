@@ -307,7 +307,7 @@ export default function SenatorClient({ senator, embedded }: { senator: any; emb
                <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] mb-1">Intégrité & Transparence</p>{" "}
-                    <h4 className="text-lg font-bold text-foreground dark:text-white truncate">Historique Juridique</h4>{" "}
+                    <h4 className="text-lg font-bold text-foreground dark:text-white leading-tight">Historique Juridique</h4>{" "}
                     <div className="flex items-center gap-2 mt-1">
                       <div className={`w-1.5 h-1.5 rounded-full animate-pulse ${isLegalClean ? 'bg-emerald-500' : 'bg-amber-500'}`} />{" "}
                       <span className={`text-[10px] font-black uppercase tracking-widest ${isLegalClean ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700'}`}>

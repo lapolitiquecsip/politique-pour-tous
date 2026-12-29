@@ -80,7 +80,7 @@ export default function FaqSection() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   return (
-    <section id="faq" className="relative py-32 px-4 bg-muted overflow-hidden group border-t border-border">
+    <section id="faq" className="relative px-4 py-12 md:py-32 bg-muted overflow-hidden group border-t border-border">
       {/* Decorative background elements (subtle for light mode) */}
       <div className="absolute -top-40 -right-40 w-96 h-96 bg-red-600/5 rounded-full blur-[60px] z-10" />{" "}
       <div className="absolute top-40 -left-10 w-96 h-96 bg-blue-600/10 rounded-full blur-[60px] z-10" />{" "}
@@ -90,7 +90,7 @@ export default function FaqSection() {
 
       <div className="container mx-auto max-w-6xl relative z-10">
         {/* Poster Title (CLEAN BLACK STYLE) */}
-        <div className="relative mb-24 text-center">
+        <div className="relative text-center md:mb-24">
           <div className="relative z-10">
             <span className="text-foreground opacity-[0.06] absolute -top-12 left-1/2 -translate-x-1/2 select-none hidden md:block whitespace-nowrap text-9xl font-staatliches tracking-widest leading-none">
               QUESTIONS • RÉPONSES
@@ -104,7 +104,7 @@ export default function FaqSection() {
         </div>{" "}
 
         {/* Floating FAQ Bubbles Area */}
-        <div className="relative h-[600px] md:h-[500px] w-full mt-12">
+        <div className="relative mt-12 hidden h-[500px] w-full md:block">
           {faqData.map((item) => (
             <motion.div
               key={item.id}
@@ -188,7 +188,7 @@ export default function FaqSection() {
         </div>{" "}
 
         {/* Closing phrase inspired by poster design */}
-        <div className="text-center mt-12 text-white/40 font-staatliches tracking-[0.4em] uppercase text-xs">
+        <div className="mt-12 hidden text-center text-white/40 md:block font-staatliches tracking-[0.4em] uppercase text-xs">
           Comprendre • Décrypter • Agir
         </div>
       </div>

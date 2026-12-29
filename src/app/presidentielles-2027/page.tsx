@@ -984,8 +984,8 @@ function CandidatesContent() {
                       </span>
                     )}
                     {c.category?.startsWith("Vainqueur") && (
-                      <span className="absolute left-2 top-9 inline-flex items-center gap-1 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow-lg shadow-orange-500/40 ring-1 ring-white/50 backdrop-blur-sm">
-                        <Trophy size={10} strokeWidth={2.5} /> Vainqueur de primaire
+                      <span className="absolute bottom-2 left-2 inline-flex items-center whitespace-nowrap gap-1 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow-lg shadow-orange-500/40 ring-1 ring-white/50 backdrop-blur-sm">
+                        <Trophy size={10} strokeWidth={2.5} className="shrink-0" /> <span className="md:hidden">Primaire gagnée</span><span className="hidden md:inline">Vainqueur de primaire</span>
                       </span>
                     )}
                   </div>{" "}

@@ -16,6 +16,19 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
  * - Au clic : un PARCOURS ÉDUCATIF de la page (étapes illustrées expliquant le
  *   fonctionnement), plus une recherche sur l'ensemble du glossaire.
  */
+export function aideMasquee(pathname: string) {
+  // Masquée sur la page Premium (vitrine) ET sur les FICHES individuelles (élus, partis) : la bulle
+  // flottante recouvre le contenu détaillé et gêne la lecture. Elle reste sur les pages de liste et
+  // les pages thématiques (où le parcours pédagogique a du sens).
+  const isFiche = /^\/(deputes|senateurs|eurodeputes|ministres|maires|partis)\/[^/]+/.test(pathname);
+  // Ni sur la page d'offre, ni dans l'espace personnel : ce sont des pages où
+  // l'abonné vient gérer son compte, pas apprendre à lire le site.
+  return pathname === "/" || pathname.startsWith("/premium")
+    || pathname.startsWith("/dashboard") || pathname.startsWith("/success") || isFiche
+    // Les dossiers par sujet expliquent déjà tout : la bulle y recouvrait les cartes.
+    || /^\/presidentielles-2027\/(enjeux|dossier)/.test(pathname);
+}
+
 export default function HelpBubble() {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
@@ -24,16 +37,7 @@ export default function HelpBubble() {
   // Le glisser de la feuille ne part que de sa poignée (voir plus bas).
   const poignee = useDragControls();
 
-  // Masquée sur la page Premium (vitrine) ET sur les FICHES individuelles (élus, partis) : la bulle
-  // flottante recouvre le contenu détaillé et gêne la lecture. Elle reste sur les pages de liste et
-  // les pages thématiques (où le parcours pédagogique a du sens).
-  const isFiche = /^\/(deputes|senateurs|eurodeputes|ministres|maires|partis)\/[^/]+/.test(pathname);
-  // Ni sur la page d'offre, ni dans l'espace personnel : ce sont des pages où
-  // l'abonné vient gérer son compte, pas apprendre à lire le site.
-  const hidden = pathname === "/" || pathname.startsWith("/premium")
-    || pathname.startsWith("/dashboard") || pathname.startsWith("/success") || isFiche
-    // Les dossiers par sujet expliquent déjà tout : la bulle y recouvrait les cartes.
-    || /^\/presidentielles-2027\/(enjeux|dossier)/.test(pathname);
+  const hidden = aideMasquee(pathname);
   const parcours = useMemo(() => parcoursForPath(pathname), [pathname]);
 
   // La croix n'était pas la seule sortie — le fond réagissait déjà au clic — mais sur
@@ -66,6 +70,13 @@ export default function HelpBubble() {
     return NOTIONS.filter(n => norm(n.term).includes(s) || norm(n.def).includes(s));
   }, [q]);
 
+  // Sur téléphone, la bulle recouvrait le texte : l'aide s'ouvre depuis le bouton « ? » de l'en-tête (Header.tsx).
+  useEffect(() => {
+    const ouvrir = () => { setOpen(true); setTeaser(false); };
+    window.addEventListener("lpcs:aide", ouvrir);
+    return () => window.removeEventListener("lpcs:aide", ouvrir);
+  }, []);
+
   if (hidden) return null;   // pas de bulle d'aide sur la page Premium
 
   return (
@@ -93,7 +104,7 @@ export default function HelpBubble() {
 
       {/* Bouton flottant en forme de nuage. Réduit (~-32%) sur mobile pour prendre moins de place.
           `flottant` : effacé tant qu'une autre fenêtre est ouverte (globals.css). */}
-      <div className="flottant fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-3 sm:left-5 z-[60] origin-bottom-left scale-[.68] sm:scale-100">
+      <div className="flottant fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-5 z-[60] hidden md:block">
       <motion.button
         onClick={() => { setOpen(true); setTeaser(false); }}
         aria-label="Aide : comprendre cette page"

@@ -133,7 +133,7 @@ function Hemicycle({ title, total, groups, enExercice }: { title: string; total:
         <text x={cx} y={cy - 8} textAnchor="middle" className="fill-slate-400 font-black uppercase" fontSize={hg ? 11 : 13} letterSpacing={hg ? 1 : 2}>{hg ? clip(hg.label) : (enExercice != null ? "sièges" : title)}</text>
       </svg>{" "}
       {/* Légende (identité jamais portée par la seule couleur) — cliquable vers la fiche du parti. */}
-      <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1.5">
+      <div className="mt-2 flex flex-wrap justify-center gap-x-1 gap-y-0.5 md:gap-x-4 md:gap-y-1.5">
         {sorted.map((g, i) => {
           const isH = hovered === i, dim = hovered !== null && !isH;
           const inner = (
@@ -142,7 +142,7 @@ function Hemicycle({ title, total, groups, enExercice }: { title: string; total:
               {g.label} <span className="text-muted-foreground">· {g.seats}</span>
             </>
           );
-          const cls = "inline-flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground dark:text-slate-300 transition-all";
+          const cls = "inline-flex min-h-[44px] items-center gap-1.5 px-2 text-[13px] font-bold md:min-h-0 md:px-0 md:text-[11px] text-muted-foreground dark:text-slate-300 transition-all";
           const style = { opacity: dim ? 0.4 : 1, transform: isH ? "scale(1.08)" : "scale(1)" };
           const link = linkOf(g);
           return link ? (

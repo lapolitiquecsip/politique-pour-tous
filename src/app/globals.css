@@ -430,6 +430,17 @@ html, body { overflow-x: clip; }
   }
 }
 
+/* TÉLÉPHONE (29/12/2026). Lisible sans plisser les yeux : aucun texte sous 12 px, et des lettres moins espacées
+   pour que les étiquettes en capitales tiennent toujours. Champs à 16 px : en dessous, l'iPhone zoome la page. */
+@media (max-width: 767px) {
+  :is(.text-\[6px\], .text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\]) { font-size: 12px; }
+  :is(.text-\[6px\], .text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\]):is(.uppercase, .tracking-wider, .tracking-widest, [class*="tracking-["]) { letter-spacing: 0.02em; }
+  /* Zone tactile : un lien fin garde son dessin mais se touche sur 20 px de plus en hauteur. */
+  :is(a, button).inline-flex:not(.absolute, .fixed, .sticky, .sword-shine) { position: relative; }
+  :is(a, button).inline-flex:not(.absolute, .fixed, .sticky, .sword-shine)::after { content: ""; position: absolute; inset: -10px 0; }
+  :is(input, select, textarea):is(.text-xs, .text-sm, .text-\[12px\], .text-\[13px\], .text-\[14px\], .text-\[15px\], .text-\[11px\], .text-\[10px\]) { font-size: 16px; }
+}
+
 /* Les éléments flottants (couronne Premium, bulle d'aide) ne doivent jamais recouvrir une
    fenêtre ouverte : ils s'effacent tant qu'un dialogue modal est affiché. */
 body:has([aria-modal="true"]) .flottant { display: none !important; }

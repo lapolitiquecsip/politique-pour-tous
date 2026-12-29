@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { categoryLabel } from "@/lib/legislative";
 import { lawTypeMeta } from "@/components/lois/LawCard";
 import MentionIA from "@/components/shared/MentionIA";
-import { extrait } from "@/lib/seo-donnees";
+import { extrait } from "@/lib/seo-donnees"; import { phrasesEntieres } from "@/lib/phrases";
 import ResumeLoi, { resumeEnTexte } from "@/components/lois/ResumeLoi";
 import VotreDepute from "@/components/deputies/VotreDepute";
 import AnalyseApprofondie from "@/components/lois/AnalyseApprofondie";
@@ -63,7 +63,7 @@ const lireTexte = cache(async (id: string) => {
       amendements: Number(detail.amendments_total ?? 0),
       scrutins: Number(detail.scrutins_total ?? 0),
       titreCourt: (titre.data?.display_title as string | undefined) ?? null,
-      impact: (impact.data?.impact as string | undefined) ?? null,
+      impact: phrasesEntieres(impact.data?.impact as string | undefined),
     };
   } catch (e) {
     console.error(`Page de loi ${id} : lecture impossible`, e);

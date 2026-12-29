@@ -64,7 +64,7 @@ export function Essentiel({ d }: { d: DossierSujet }) {
 }
 
 export function Comprendre({ d }: { d: DossierSujet }) {
-  const [tout, setTout] = useState(false), n = 5, H = tout ? d.histoire : d.histoire.slice(-n);
+  const [tout, setTout] = useState(false), n = 3, H = tout ? d.histoire : d.histoire.slice(-n);
   return (
     <>
       <h2 className={H2}>Tout comprendre</h2>
@@ -74,9 +74,9 @@ export function Comprendre({ d }: { d: DossierSujet }) {
       {d.concret?.length > 0 && <><h3 id="concret" className={H3}>Ce que ça change pour vous</h3>
         <Cadre>{d.concret.map((x, i) => <Volet key={i} titre={x.titre} onOuvrir={() => void mesurerAction("enjeu_concret")}><Texte mots={d.mots}>{x.texte}</Texte><Source d={d} s={x.s} /></Volet>)}</Cadre></>}
       {d.acteurs.length > 0 && <><h3 id="acteurs" className={H3}>Qui décide quoi</h3>
-        <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{d.acteurs.map((x, i) => <div key={i} className="border-t-2 border-foreground pt-2.5"><dt className="text-[16px] font-black leading-snug text-foreground">{x.qui}</dt><dd className="mt-1"><Texte mots={d.mots} className="text-[15px] leading-relaxed text-foreground">{x.role}</Texte><Source d={d} s={x.s} /></dd></div>)}</dl></>}
+        <Cadre>{d.acteurs.map((x, i) => <Volet key={i} titre={x.qui}><Texte mots={d.mots}>{x.role}</Texte><Source d={d} s={x.s} /></Volet>)}</Cadre></>}
       {d.causes.length > 0 && <><h3 id="causes" className={H3}>Pourquoi on en est là</h3>
-        <Cadre>{d.causes.map((x, i) => <Volet key={i} titre={x.titre} ouvert={i === 0}><Texte mots={d.mots}>{x.texte}</Texte><Source d={d} s={x.s} /></Volet>)}</Cadre></>}
+        <Cadre>{d.causes.map((x, i) => <Volet key={i} titre={x.titre}><Texte mots={d.mots}>{x.texte}</Texte><Source d={d} s={x.s} /></Volet>)}</Cadre></>}
       {d.histoire.length > 0 && <><h3 id="histoire" className={H3}>Les dates qui ont tout changé</h3>
         {!tout && d.histoire.length > n && <button type="button" onClick={() => setTout(true)} className="mb-4 min-h-[48px] w-full rounded-2xl border border-border bg-card text-[15px] font-bold text-foreground">Remonter jusqu&apos;en {d.histoire[0].annee}</button>}
         <ol className="ml-1.5 border-l-2 border-border">{H.map((x) => (
@@ -91,7 +91,7 @@ export function Comprendre({ d }: { d: DossierSujet }) {
 export function Ailleurs({ d }: { d: DossierSujet }) {
   if (!d.ailleurs.length) return null;
   return <><h3 id="ailleurs" className={H3}>Comment font les autres pays</h3>
-    <Cadre>{d.ailleurs.map((x, i) => <Volet key={i} titre={x.pays} ouvert={i === 0}><Texte mots={d.mots}>{x.texte}</Texte><Source d={d} s={x.s} /></Volet>)}</Cadre></>;
+    <Cadre>{d.ailleurs.map((x, i) => <Volet key={i} titre={x.pays}><Texte mots={d.mots}>{x.texte}</Texte><Source d={d} s={x.s} /></Volet>)}</Cadre></>;
 }
 
 /** Ce qui est déjà fixé pour la suite ; une échéance passée disparaît d'elle-même. */
@@ -107,8 +107,8 @@ export function Questions({ d, ouverte }: { d: DossierSujet; ouverte: number | n
     <>
       <h2 className={H2}>Vos questions</h2>
       <div className="mt-4"><Cadre>{d.questions.map((x, i) => <Volet key={`${i}${ouverte === i}`} id={`question-${i + 1}`} titre={x.q} ouvert={ouverte === i} onOuvrir={() => void mesurerAction("enjeu_question")}><Texte mots={d.mots}>{x.r}</Texte><Source d={d} s={x.s} /></Volet>)}</Cadre></div>
-      {d.mots.length > 0 && <><h3 id="mots" className={H3}>Les mots à connaître</h3>
-        <dl className="divide-y divide-border">{d.mots.map((x, i) => <div key={i} className="py-3"><dt className="text-[16px] font-black text-foreground">{x.mot}</dt><dd className="mt-0.5 text-[15.5px] leading-relaxed text-foreground">{x.def} <a href={d.sources[x.s]?.url} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap py-2 text-[13px] text-muted-foreground underline underline-offset-4">{d.sources[x.s]?.nom}</a></dd></div>)}</dl></>}
+      {d.mots.length > 0 && <div id="mots" className="scroll-mt-36 mt-6"><Cadre><Volet titre={`Les ${d.mots.length} mots à connaître`}>
+        <dl className="divide-y divide-border">{d.mots.map((x, i) => <div key={i} className="py-3"><dt className="text-[16px] font-black text-foreground">{x.mot}</dt><dd className="mt-0.5 text-[15.5px] leading-relaxed text-foreground">{x.def} <a href={d.sources[x.s]?.url} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap py-2 text-[13px] text-muted-foreground underline underline-offset-4">{d.sources[x.s]?.nom}</a></dd></div>)}</dl></Volet></Cadre></div>}
     </>
   );
 }

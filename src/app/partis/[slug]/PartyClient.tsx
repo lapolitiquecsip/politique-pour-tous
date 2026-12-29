@@ -44,8 +44,8 @@ function eur(n?: number | null) {
 function StatBar({ label, value, display, color }: { label: string; value: number | null; display: string; color: string }) {
   return (
     <div className="rounded-2xl bg-white/5 p-4">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-black uppercase tracking-widest text-white/60">{label}</span>{" "}
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 text-[11px] font-black uppercase tracking-widest text-white/60">{label}</span>{" "}
         <span className="text-lg font-black text-white">{display}</span>
       </div>{" "}
       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
@@ -180,7 +180,7 @@ export default function PartyClient({ params, initialParty = null }: { params: P
           {hasDatan && (
             <div className="mt-8">
               <p className="mb-3 text-[11px] font-black uppercase tracking-widest text-white/50">Groupe à l'Assemblée nationale · données datan</p>{" "}
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5 max-md:[&>*:nth-child(n+4)]:col-span-2">
                 <div className="rounded-2xl bg-white/5 p-4">
                   <div className="flex items-center justify-between"><span className="text-[11px] font-black uppercase tracking-widest text-white/60">Députés</span>{" "}<span className="text-lg font-black text-white">{party.effectif}</span></div>
                 </div>{" "}

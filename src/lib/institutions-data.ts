@@ -14,7 +14,7 @@ export const INSTITUTION_GUIDES: Record<string, InstitutionGuide> = {
     slug: "assemblee",
     name: "Assemblée nationale",
     fullTitle: "L'institution garante du débat contradictoire et de la souveraineté populaire",
-    heroImage: "https://savoirs.unistra.fr/fileadmin/upload/Savoirs/Societe/Assemblee_nationale.JPG",
+    heroImage: "/images/assemblee_nationale_premium.webp",
     role: "L'Assemblée nationale est le poumon de la vie démocratique française. Composée de 577 députés, elle est actuellement dans sa 17ème législature. C'est ici que les lois sont forgées, débattues et votées. Elle dispose d'un pouvoir unique : celui d'engager la responsabilité du Gouvernement. Présidée par le Président de l'Assemblée (actuellement Yaël Braun-Pivet), elle assure l'équilibre des pouvoirs au sommet de l'État.",
     history: "Siégeant au Palais Bourbon depuis la Révolution française, l'Assemblée a vu naître les textes les plus fondamentaux de notre Histoire, de l'abolition de la peine de mort à la création de la Sécurité Sociale. Elle est le témoin permanent des mutations de la société française, transformant les aspirations des citoyens en normes juridiques.",
     keyPowers: [
@@ -68,7 +68,7 @@ export const INSTITUTION_GUIDES: Record<string, InstitutionGuide> = {
     slug: "gouvernement",
     name: "Gouvernement",
     fullTitle: "L'Action et l'Exécution des Lois",
-    heroImage: "https://upload.wikimedia.org/wikipedia/commons/d/db/Palais_de_l%27%C3%89lys%C3%A9e_2019.jpg",
+    heroImage: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/db/Palais_de_l%27%C3%89lys%C3%A9e_2019.jpg/960px-Palais_de_l%27%C3%89lys%C3%A9e_2019.jpg",
     role: "Le Gouvernement détermine et conduit la politique de la Nation. Sous l'autorité du Premier ministre, il dispose de l'administration et de la force armée pour mettre en oeuvre les lois votées par le Parlement.",
     history: "La structure actuelle du gouvernement est définie par la Constitution de la Ve République (1958). Il siège à l'Hôtel de Matignon (Premier ministre) et dans les différents ministères.",
     keyPowers: [

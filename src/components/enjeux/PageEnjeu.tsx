@@ -64,7 +64,7 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
     try { if (navigator.share) await navigator.share({ title: `${d.nom} : tout comprendre`, url }); else { await navigator.clipboard.writeText(url); setCopie(true); setTimeout(() => setCopie(false), 2500); } } catch { /* partage refermé */ }
   };
   const i = DOMAINES.indexOf(d), avant = DOMAINES[(i - 1 + DOMAINES.length) % DOMAINES.length], apres = DOMAINES[(i + 1) % DOMAINES.length];
-  const VUS = dossier ? 4 : 6, montres = tous ? liste : liste.slice(0, VUS);
+  const VUS = dossier ? 3 : 6, montres = tous ? liste : liste.slice(0, VUS);
   const page = (
     <div className={`mx-auto w-full max-w-3xl px-4 pb-20 pt-4 md:pt-10 ${dossier ? "lg:mx-0" : ""}`}>
       <Link href="/presidentielles-2027/enjeux/" className="inline-flex min-h-[40px] items-center gap-1.5 text-[14px] font-bold text-muted-foreground"><ArrowLeft size={16} /> Tous les sujets</Link>
@@ -108,8 +108,8 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
           <h2 className={H2}>{dossier ? "Le débat" : "Ce que disent les candidats"}</h2>
           {questions.length > 0 && <>
             <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Pour chaque idée : les chiffres, les arguments des deux côtés et la position des candidats. À vous de juger. Un candidat absent n&apos;a pas pris de position publique que nous ayons pu vérifier.</p>
-            <ul className="mt-4 grid gap-4">{(toutes ? questions : questions.slice(0, 3)).map((q, k) => <DebatSujet key={q.num} args={args[q.num]} deplie={k === 0} q={q} candidats={debat.candidats} chiffres={M} dansLaPage={d.codes} />)}</ul>
-            {!toutes && questions.length > 3 && <button type="button" onClick={() => setToutes(true)} className="mt-3 flex min-h-[50px] w-full items-center justify-center rounded-2xl border border-border bg-card text-[15px] font-bold text-foreground">Voir les {questions.length - 3} autres débats</button>}
+            <ul className="mt-4 grid gap-4">{(toutes ? questions : questions.slice(0, 2)).map((q, k) => <DebatSujet key={q.num} args={args[q.num]} deplie={k === 0} q={q} candidats={debat.candidats} chiffres={M} dansLaPage={d.codes} />)}</ul>
+            {!toutes && questions.length > 2 && <button type="button" onClick={() => setToutes(true)} className="mt-3 flex min-h-[50px] w-full items-center justify-center rounded-2xl border border-border bg-card text-[15px] font-bold text-foreground">Voir {questions.length > 3 ? `les ${questions.length - 2} autres débats` : "l'autre débat"}</button>}
           </>}
           {propositions.length > 0 && <><h3 className="mb-3 mt-9 text-[20px] font-black leading-tight text-foreground">Dans leurs programmes</h3><PropositionsSujet candidats={propositions} sujet={d.nom} /></>}
           {opposition && classes.length > 1 && <div id="face-a-face" className="scroll-mt-32"><FaceAFace key={slug} questions={debat.questions} classes={classes} reponses={{}} importantes={[]} sujet={d.nom} /></div>}

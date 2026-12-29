@@ -5,9 +5,9 @@ import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DOMAINES, GROUPES } from "@/lib/enjeux/domaines";
-import { evolution, valeur, type Chiffre } from "@/lib/enjeux/chiffres";
+import type { Chiffre } from "@/lib/enjeux/chiffres";
 import type { QuestionSujet } from "@/lib/enjeux/dossier";
-import IconeSujet from "./IconeSujet";
+import TuileSujet from "./TuileSujet";
 
 const plat = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 /** Mots que tapent les gens, rangés au bon endroit. */
@@ -26,10 +26,10 @@ export default function HubEnjeux({ initiaux, questions }: { initiaux?: Chiffre[
   const forts = mots.filter((m) => m.length > 2), reponses = forts.length ? (questions ?? []).filter((q) => forts.every((m) => plat(q.q).includes(m))).slice(0, 8) : [];
   return (
     <div>
-      <label className="relative block">
+      <label className="relative block max-w-2xl">
         <span className="sr-only">Chercher un sujet</span>
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input type="search" value={t} onChange={(e) => setT(e.target.value)} placeholder={questions?.length ? "Un sujet ou une question" : "Chômage, nucléaire, prison…"} enterKeyHint="search" className="min-h-[52px] w-full rounded-2xl border border-border bg-card pl-11 pr-4 text-[16px] text-foreground placeholder:text-muted-foreground" />
+        <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-foreground" />
+        <input type="search" value={t} onChange={(e) => setT(e.target.value)} placeholder={questions?.length ? "Un sujet ou une question" : "Chômage, nucléaire, prison…"} enterKeyHint="search" className="min-h-[58px] w-full rounded-2xl border-2 border-foreground bg-card pl-12 pr-4 text-[16px] text-foreground placeholder:text-muted-foreground" />
       </label>
       {reponses.length > 0 && (
         <section className="mt-6" aria-live="polite">
@@ -41,22 +41,11 @@ export default function HubEnjeux({ initiaux, questions }: { initiaux?: Chiffre[
       {GROUPES.map((g) => {
         const L = garde.filter((d) => d.groupe === g); if (!L.length) return null;
         return (
-          <section key={g} className="mt-7">
-            <h2 className="text-[17px] font-black text-foreground">{g}</h2>
-            <ul className="mt-2.5 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-              {L.map((d) => {
-                const c = M.get(d.codes[0]), v = c && valeur(c, c.value), e = c && evolution(c);
-                return (
-                  <li key={d.slug}>
-                    <Link href={`/presidentielles-2027/enjeux/${d.slug}/`} className="flex h-full min-h-[164px] flex-col rounded-2xl border border-border bg-card p-3.5 transition hover:border-foreground/40">
-                      <span className="flex items-center gap-2 text-[15px] font-black leading-tight text-foreground"><IconeSujet nom={d.icone} size={19} className="shrink-0 text-accent" />{d.nom}</span>
-                      <span className="mt-2 hidden text-[14px] leading-snug text-muted-foreground md:block">{d.accroche}</span>
-                      {c && v ? <span className="mt-auto pt-3"><span className="block font-staatliches text-[27px] leading-none tabular-nums text-foreground">{v.n}{/^%/.test(v.u) ? " %" : /^€$|^Mt/.test(v.u) ? ` ${v.u}` : /^millions/.test(v.u) ? " M" : ""}</span><span className="mt-1 block text-[13px] leading-snug text-muted-foreground">{c.label}{e ? `, ${e.texte.replace(/ \(.*\)$/, "")}` : ""}</span></span>
-                        : <span className="mt-2 text-[13px] leading-snug text-muted-foreground md:hidden">{d.accroche}</span>}
-                    </Link>
-                  </li>
-                );
-              })}
+          <section key={g} id={`groupe-${GROUPES.indexOf(g)}`} className="mt-9 scroll-mt-24 md:mt-14">
+            <h2 className="font-staatliches text-[32px] uppercase leading-none text-foreground md:text-5xl">{g}</h2>
+            {/* Les premières tuiles prennent deux colonnes, juste assez pour qu'aucune ligne ne reste incomplète. */}
+            <ul className="mt-3.5 grid grid-cols-2 gap-3 md:mt-5 md:gap-4 lg:grid-cols-4">
+              {L.map((d, i) => <TuileSujet key={d.slug} d={d} c={M.get(d.codes[0])} mobile={i < L.length % 2} pc={i < (4 - (L.length % 4)) % 4} />)}
             </ul>
           </section>
         );

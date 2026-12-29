@@ -60,7 +60,7 @@ const COMPARATIF: Groupe[] = [
       // presidentielles-2027/dossier
       { t: "Votre dossier avant le vote, à garder en PDF", d: "Deux ou trois candidats côte à côte sur vos sujets, avec les chiffres officiels et les sources", g: "1 sujet", p: true, x: true, href: "/presidentielles-2027/dossier/", lien: "Voir le dossier" },
       // components/enjeux/CarteChiffre
-      { t: "Les vrais chiffres de la France sur 20 sujets", d: "Évolution sur dix ans, sources officielles, positions des candidats ; le classement complet des 27 pays est réservé aux abonnés", g: "Sans classement", p: true, x: true, href: "/presidentielles-2027/enjeux/", lien: "Choisir un sujet" },
+      { t: "Tout comprendre sur 21 sujets", d: "Évolution sur dix ans, sources officielles, positions des candidats ; le classement complet des 27 pays est réservé aux abonnés", g: "Sans classement", p: true, x: true, href: "/presidentielles-2027/enjeux/", lien: "Choisir un sujet" },
       // components/quiz/CeQuiAChange
       { t: "Ce qui a changé dans les positions des candidats", d: "Depuis votre dernière visite, avec la source de chaque changement", g: "1 changement", p: true, x: true },
       // presidentielles-2027 (cloche), AlertesCandidats

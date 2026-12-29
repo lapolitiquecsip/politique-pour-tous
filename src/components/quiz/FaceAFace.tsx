@@ -79,7 +79,7 @@ export default function FaceAFace({ questions, classes, reponses, importantes, s
         {classes.filter((r) => r.candidat.id !== ids[cote ? 0 : 1]).map((r) => { const la = r.candidat.id === ids[cote]; return (
           <li key={r.candidat.id}><button type="button" aria-pressed={la} aria-label={r.candidat.nom} onClick={() => choisir(r.candidat.id)} className="flex w-full flex-col items-center gap-1.5 rounded-2xl px-0.5 py-2 hover:bg-card">
             <span className={`rounded-full ring-offset-2 ring-offset-muted ${la ? "ring-4 ring-[var(--sujet)]" : ""}`}><Tete c={r.candidat} taille={58} /></span>
-            <span className="-mx-1 whitespace-nowrap text-center text-[12px] font-semibold leading-tight tracking-tight text-foreground">{nomSeul(r.candidat.nom)}</span></button></li>); })}
+            <span className="-mx-1 text-center text-[12px] font-semibold leading-tight tracking-tight text-foreground">{nomSeul(r.candidat.nom)}</span></button></li>); })}
       </ul>
     </div>
   );

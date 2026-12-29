@@ -152,7 +152,6 @@ export default function LawsClient({ initialItems }: { initialItems: LoiListe[] 
       </div>{" "}
 
       {onglet === "votes" ? <IssuesVotesView /> : <>
-        {/* Recherche des lois */}
         <label className="relative mt-4 block">
           <span className="sr-only">Chercher une loi</span>
           <Search size={19} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />

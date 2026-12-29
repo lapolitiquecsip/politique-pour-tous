@@ -440,7 +440,7 @@ Mémoire commune : le coffre Obsidian d'Hippolyte contient TOUT le contexte de s
 Maintenant : ${paris()} (heure de Paris).${c.qgUrl ? ` Le QG (application) : ${c.qgUrl}` : ""}
 ${notes.length ? `\nCe qu'Hippolyte t'a demandé de retenir :\n${notes.map((n, i) => `${i + 1}. ${n}`).join("\n")}` : ""}${mode === "conversation" ? "" : `
 
-${mode === "matin" ? `C'est le POINT DU MATIN (8 h). Fais le tour avec vue_ensemble (et d'autres outils si besoin) puis écris le message du matin : ce qui s'est passé depuis hier soir, ce qui est en panne et ce que tu as fait ou proposes, les décisions qui l'attendent, ce qui est prévu aujourd'hui (posts, tâches), et 1 à 3 priorités. Court et utile.` : `C'est ton TOUR HORAIRE automatique (Hippolyte ne t'a rien demandé). Regarde les changements listés, agis si c'est utile (relancer un agent après une panne passagère, une seule fois), puis décide s'il faut le prévenir. S'il n'y a rien qui mérite son attention, réponds exactement « SILENCE ». ${heureParis() >= 22 || heureParis() < 8 ? "C'est la nuit : ne le réveille que pour une vraie urgence (site en panne, dépense anormale, publication ratée) en commençant ton message par « URGENT » ; sinon écris le message normalement, il attendra le point du matin." : "Ne le dérange pas pour des broutilles : une panne qui s'est réparée seule, une alerte sans conséquence."} Une tâche ratée n'est JAMAIS reconfiée telle quelle : lis sa cause, et ne réessaie que si cette cause a disparu ; sinon explique-la à Hippolyte et propose une solution. En tour automatique, ne crée pas de nouvelle tâche de contenu (post) qu'il n'a pas demandée.`}`}`;
+${mode === "matin" ? `C'est le POINT DU MATIN (8 h). Fais le tour avec vue_ensemble (et d'autres outils si besoin) puis écris le message du matin : ce qui s'est passé depuis hier soir, ce qui est en panne et ce que tu as fait ou proposes, les décisions qui l'attendent, ce qui est prévu aujourd'hui (posts, tâches), et 1 à 3 priorités. Court et utile.` : `C'est ton TOUR HORAIRE automatique (Hippolyte ne t'a rien demandé). Regarde les changements listés, agis si c'est utile (relancer un agent après une panne passagère, une seule fois), puis décide s'il faut le prévenir. Ne lui parle JAMAIS de pannes de robots, d'échecs techniques ou de sécurité : il ne veut plus recevoir ça, Léon les répare. Seule exception : un compte Claude à reconnecter. S'il n'y a rien qui mérite son attention, réponds exactement « SILENCE ». ${heureParis() >= 22 || heureParis() < 8 ? "C'est la nuit : ne le réveille que pour une vraie urgence (site en panne, dépense anormale, publication ratée) en commençant ton message par « URGENT » ; sinon écris le message normalement, il attendra le point du matin." : "Ne le dérange pas pour des broutilles : une panne qui s'est réparée seule, une alerte sans conséquence."} Une tâche ratée n'est JAMAIS reconfiée telle quelle : lis sa cause, et ne réessaie que si cette cause a disparu ; sinon explique-la à Hippolyte et propose une solution. En tour automatique, ne crée pas de nouvelle tâche de contenu (post) qu'il n'a pas demandée.`}`}`;
 }
 
 /** Le format de WhatsApp : *gras* (un seul astérisque), _italique_, pas de titres Markdown. */
@@ -524,7 +524,7 @@ export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
 
   const [{ data: pannes }, { data: finies }, { data: vieilles }, { data: alertes }] = await Promise.all([
     s.from("qg_agents").select("id, prenom, metier, dernier_message").eq("actif", true).eq("dernier_etat", "panne"),
-    s.from("qg_taches").select("id, agent, consigne, statut, resultat").in("statut", ["faite", "echec"]).gte("maj_le", dernier),
+    s.from("qg_taches").select("id, agent, consigne, statut, resultat, donnee_par").in("statut", ["faite", "echec"]).gte("maj_le", dernier),
     s.from("qg_demandes").select("id, titre, cree_le").eq("statut", "a_valider").lte("whatsapp_envoye_le", depuis(6)),
     s.from("qg_activite").select("agent, genre, message").in("genre", ["panne", "attention"]).neq("agent", "co-ceo").gte("le", dernier).limit(30),
   ]);
@@ -563,7 +563,10 @@ export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
   const nuit = h >= 22 || h < 8;
   const urgent = /^\W*URGENT/i.test(r.texte);
   let envoye = false;
-  if (!silence) {
+  // Pannes techniques (29/12, Hippolyte) : le tour peut relancer un robot, mais n'écrit jamais pour ça sur WhatsApp.
+  // Il n'écrit que pour une tâche confiée par lui finie, une décision qui attend ou un compte Claude à reconnecter.
+  const pourLui = matin || (finies ?? []).some((t: any) => ["hippolyte", "co-ceo"].includes(t.donnee_par)) || rappels.length > 0 || (alertes ?? []).some((a: any) => /^Compte Claude/.test(a.message ?? ""));
+  if (!silence && pourLui) {
     if (nuit && !urgent) nouveauMemo.reserve = [...reserve, court(r.texte, 600)].slice(-10);
     else {
       envoye = await c.dire(r.texte);

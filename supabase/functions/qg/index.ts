@@ -429,13 +429,12 @@ const nomAgent = (id: string, prenom?: string | null) => AGENTS_IA.find(a => a[0
  */
 async function texteNuit(s: SupabaseClient): Promise<string> {
   const depuis = new Date(Date.now() - 13 * 3600e3).toISOString();   // message à 9 h → depuis 20 h la veille
-  const [{ data: agents }, { data: act }, { data: taches }, { data: dem }, { data: posts }, { data: pannes }, { count: tournees }] = await Promise.all([
+  const [{ data: agents }, { data: act }, { data: taches }, { data: dem }, { data: posts }, { count: tournees }] = await Promise.all([
     s.from("qg_agents").select("id, prenom, dernier_passage, dernier_etat, dernier_message").in("id", AGENTS_IA.map(a => a[0])),
     s.from("qg_activite").select("agent, genre, message, le").gte("le", depuis).order("le"),
     s.from("qg_taches").select("agent, statut, consigne, resultat").in("statut", ["faite", "echec"]).gte("maj_le", depuis),
     s.from("qg_demandes").select("titre, equipe, agent").gte("cree_le", depuis).order("cree_le"),
     s.from("instagram_posts").select("format, legende").gte("publie_le", depuis),
-    s.from("qg_agents").select("id, prenom, dernier_message").eq("dernier_etat", "panne").like("id", "tache:%").limit(8),
     s.from("qg_agents").select("id", { count: "exact", head: true }).like("id", "tache:%").gte("dernier_passage", depuis).neq("dernier_etat", "panne"),
   ]);
   const s1 = (n: number) => (n > 1 ? "s" : "");
@@ -460,7 +459,7 @@ async function texteNuit(s: SupabaseClient): Promise<string> {
   if (absents.length) out.push(`⚠️ Pas passé${s1(absents.length)} : ${absents.join(", ")}`);
   const finies = (taches ?? []).filter(t => t.statut === "faite").length, ratees = (taches ?? []).filter(t => t.statut === "echec").length;
   if (finies || ratees) out.push(`🛠️ Tâches confiées : ${finies} faite${s1(finies)}${ratees ? `, ${ratees} ratée${s1(ratees)}` : ""}`);
-  out.push(`🌐 Site : ${tournees ?? 0} mises à jour automatiques${pannes?.length ? `, en panne : ${pannes.map(p => nomAgent(p.id, p.prenom)).join(", ")}` : ", aucune panne"}`);
+  out.push(`🌐 Site : ${tournees ?? 0} mises à jour automatiques`);
   if (posts?.length) out.push(`📱 Publié : ${posts.length} post${s1(posts.length)}`);
   const { count: attente } = await s.from("qg_demandes").select("id", { count: "exact", head: true }).eq("statut", "a_valider");
   if (attente) out.push(`👉 ${attente} décision${s1(attente)} t'attend${attente > 1 ? "ent" : ""} (écris « attente »)`);

@@ -15,6 +15,7 @@ import FaceAFace from "@/components/quiz/FaceAFace";
 import CarteChiffre from "./CarteChiffre";
 import { Ailleurs, Avenir, Comprendre, Essentiel, H2, Questions, Sommaire } from "./Comprendre";
 import DebatSujet from "./DebatSujet";
+import { Expert, TestNiveau, VraiFaux } from "./Expert";
 import IconeSujet from "./IconeSujet";
 import PremiumSujet from "./PremiumSujet";
 import PropositionsSujet from "./PropositionsSujet";
@@ -43,7 +44,7 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
   const questions = debat.questions.filter((q) => debat.candidats.some((c) => c.positions.some((p) => p.q === q.num)));
   const classes = useMemo(() => calculer(debat.questions, debat.candidats, {}, new Set()), [debat]);
   const opposition = questions.some((q) => { const P = debat.candidats.flatMap((c) => c.positions.filter((p) => p.q === q.num)); return P.some((p) => p.p > 0) && P.some((p) => p.p < 0); });
-  const rubriques = [...(dossier ? [["comprendre", "Comprendre"]] : []), ["chiffres", "Chiffres"], ...(questions.length || propositions.length ? [["candidats", "Débats"]] : []), ...(dossier ? [["questions", "Questions"]] : []), ...(lois.length ? [["lois", "Lois"]] : [])];
+  const rubriques = [...(dossier ? [["comprendre", "Comprendre"]] : []), ["chiffres", "Chiffres"], ...(dossier?.idees?.length ? [["vrai-faux", "Vrai ou faux"]] : []), ...(questions.length || propositions.length ? [["candidats", "Débats"]] : []), ...(dossier?.expert?.length ? [["expert", "Expert"]] : []), ...(dossier ? [["questions", "Questions"]] : []), ...(lois.length ? [["lois", "Lois"]] : [])];
   const cles = rubriques.map((r) => r[0]).join();
   useEffect(() => {
     const suivre = () => { let a = cles.split(",")[0]; for (const k of cles.split(",")) { const e = document.getElementById(k); if (e && e.getBoundingClientRect().top < 200) a = k; } setActif(a); };
@@ -55,6 +56,8 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
     const aller = () => { const k = window.location.hash.slice(1), n = /^question-(\d+)$/.exec(k); if (n) { setOuverte(Number(n[1]) - 1); for (const t of [80, 700]) setTimeout(() => document.getElementById(k)?.scrollIntoView({ block: "start", behavior: "instant" }), t); } if (d.codes.includes(k)) { setTous(true); setTimeout(() => document.getElementById(k)?.scrollIntoView({ block: "start" }), 60); } };
     aller(); window.addEventListener("hashchange", aller); return () => window.removeEventListener("hashchange", aller);
   }, [d.codes]);
+  // Sur téléphone, la barre des rubriques défile : celle qu'on lit reste visible.
+  useEffect(() => { const e = document.getElementById(`onglet-${actif}`), b = e?.parentElement; if (e && b) b.scrollTo({ left: e.offsetLeft - (b.clientWidth - e.offsetWidth) / 2, behavior: "smooth" }); }, [actif]);
   const partager = async () => {
     void mesurerAction("enjeu_partage");
     const url = `${window.location.origin}/presidentielles-2027/enjeux/${slug}/?via=partage`;
@@ -84,7 +87,7 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
       {dossier && <Essentiel d={dossier} />}
       {rubriques.length > 1 && (
         <nav aria-label="Dans cette page" className={`sticky top-16 z-20 -mx-4 mt-4 border-b border-border bg-background/95 px-4 backdrop-blur ${dossier ? "lg:hidden" : ""}`}>
-          <div className="flex">{rubriques.map(([k, t]) => <a key={k} href={`#${k}`} aria-current={actif === k ? "true" : undefined} className={`flex min-h-[48px] flex-auto items-center justify-center border-b-[3px] px-1 text-center text-[14px] min-[400px]:text-[15px] font-bold ${actif === k ? "border-accent text-foreground" : "border-transparent text-muted-foreground"}`}>{t}</a>)}</div>
+          <div className="scrollbar-hide relative -mx-4 flex overflow-x-auto px-4">{rubriques.map(([k, t]) => <a key={k} id={`onglet-${k}`} href={`#${k}`} aria-current={actif === k ? "true" : undefined} className={`flex min-h-[48px] flex-auto items-center justify-center whitespace-nowrap border-b-[3px] px-2 text-center text-[14px] min-[400px]:text-[15px] font-bold ${actif === k ? "border-accent text-foreground" : "border-transparent text-muted-foreground"}`}>{t}</a>)}</div>
         </nav>
       )}
 
@@ -97,6 +100,8 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
         {!tous && liste.length > VUS && <button type="button" onClick={() => setTous(true)} className="mt-3 flex min-h-[50px] w-full items-center justify-center rounded-2xl border border-border bg-card text-[15px] font-bold text-foreground">Voir les {liste.length - VUS} autres chiffres</button>}
         {dossier && <Ailleurs d={dossier} />}
       </section>
+
+      {dossier?.idees?.length ? <section id="vrai-faux" className="scroll-mt-32 pt-14"><VraiFaux d={dossier} /></section> : null}
 
       {(questions.length > 0 || propositions.length > 0) && (
         <section id="candidats" className="scroll-mt-32 pt-12">
@@ -111,7 +116,9 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
         </section>
       )}
 
-      {dossier && dossier.questions.length > 0 && <section id="questions" className="scroll-mt-32 pt-14"><Questions d={dossier} ouverte={ouverte} /></section>}
+      {dossier?.expert?.length ? <section id="expert" className="scroll-mt-32 pt-14"><Expert d={dossier} /></section> : null}
+
+      {dossier && dossier.questions.length > 0 && <section id="questions" className="scroll-mt-32 pt-14"><Questions d={dossier} ouverte={ouverte} /><TestNiveau d={dossier} sujet={d.nom} /></section>}
 
       {lois.length > 0 && (
         <section id="lois" className="scroll-mt-32 pt-12">

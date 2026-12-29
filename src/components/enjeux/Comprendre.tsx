@@ -118,7 +118,8 @@ export function Sommaire({ d, rubriques, actif }: { d: DossierSujet; rubriques: 
   const [auj] = useState(() => new Date().toISOString().slice(0, 10));
   const sous: Record<string, string[][]> = {
     comprendre: [["fonctionnement", "Comment ça marche", d.fonctionnement.length], ["concret", "Ce que ça change pour vous", d.concret?.length ?? 0], ["acteurs", "Qui décide quoi", d.acteurs.length], ["causes", "Pourquoi on en est là", d.causes.length], ["histoire", "Les dates", d.histoire.length]].filter((x) => x[2]) as string[][],
-    chiffres: d.ailleurs.length ? [["ailleurs", "Les autres pays"]] : [], questions: d.mots.length ? [["mots", "Les mots à connaître"]] : [], lois: d.avenir.some((x) => !x.fin || x.fin >= auj) ? [["avenir", "Ce qui est déjà prévu"]] : [],
+    chiffres: d.ailleurs.length ? [["ailleurs", "Les autres pays"]] : [], questions: [...(d.mots.length ? [["mots", "Les mots à connaître"]] : []), ...(d.quiz?.length ? [["test", "Testez votre niveau"]] : [])],
+    expert: [...(d.savoir?.length ? [["savoir", "Ce qu'on sait vraiment"]] : []), ...(d.reflexes?.length ? [["reflexes", "Les questions à poser"]] : [])], lois: d.avenir.some((x) => !x.fin || x.fin >= auj) ? [["avenir", "Ce qui est déjà prévu"]] : [],
   };
   return (
     <nav aria-label="Sommaire" className="sticky top-24 hidden max-h-[calc(100vh-7rem)] self-start overflow-y-auto pt-16 lg:block">

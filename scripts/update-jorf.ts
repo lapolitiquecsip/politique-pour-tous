@@ -426,7 +426,8 @@ async function expliquerTextes(
           // La notice officielle s'ouvre souvent sur « Publics concernés : … Objet : … ».
           // On garde la phrase d'objet, qui porte le fond, et on borne la longueur.
           const objet = notice.match(/Objet\s*:\s*([\s\S]*?)(?:\s*(?:Entr[ée]e en vigueur|Notice|R[ée]f[ée]rences)\s*:|$)/i)?.[1];
-          t.explication = abreger(objet?.trim() || notice, 320);
+          // 700 et non 320 : l'objet officiel tient souvent en une longue phrase, qui arrivait coupée dans les e-mails.
+          t.explication = abreger(objet?.trim() || notice, 700).replace(/^./, x => x.toUpperCase());
           t.source_explication = "notice";
           continue;
         }

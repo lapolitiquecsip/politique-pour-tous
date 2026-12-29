@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { annee, evolution, serieComplete, valeur, type Chiffre } from "@/lib/enjeux/chiffres";
+import { evolution, valeur, type Chiffre } from "@/lib/enjeux/chiffres";
 import type { Domaine } from "@/lib/enjeux/domaines";
-import IconeSujet from "./IconeSujet";
 
 /** Une couleur vive par sujet (texte blanc lisible partout). Elle distingue les sujets : jamais un parti, jamais « bien » ou « mal ». */
 const FONDS: Record<string, string> = {
@@ -14,20 +13,13 @@ const FONDS: Record<string, string> = {
   defense: "from-violet-700 to-purple-900", "union-europeenne": "from-blue-600 to-blue-800", "outre-mer": "from-cyan-700 to-teal-800",
 };
 
-/** La courbe du chiffre, tracée avec ses vraies valeurs. Elle a sa propre place : jamais derrière un texte. */
-function CourbeFond({ c, className }: { c: Chiffre; className: string }) {
-  const s = serieComplete(c); if (s.length < 3) return null;
-  const x0 = annee(s[0].period), x1 = annee(s[s.length - 1].period), v = s.map((p) => p.value), bas = Math.min(...v), haut = Math.max(...v);
-  if (x1 === x0 || haut === bas) return null;
-  const P = s.map((p) => [((annee(p.period) - x0) / (x1 - x0)) * 100, 90 - ((p.value - bas) / (haut - bas)) * 80] as const);
-  const ligne = P.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join(""), id = `fond-${c.code}`;
+/** L'objet du sujet, détouré (public/images/enjeux, dessiné par IA le 29/12/2026) : un décor, donc sans texte de remplacement. */
+function Objet({ slug, className, vite }: { slug: string; className: string; vite: boolean }) {
   return (
     <span aria-hidden className={`pointer-events-none ${className}`}>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-        <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.32" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
-        <path d={`${ligne}L100 100L0 100Z`} fill={`url(#${id})`} />
-        <path d={ligne} fill="none" stroke="#fff" strokeOpacity="0.9" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <span className="absolute inset-[8%] rounded-full bg-white/25 blur-2xl" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/images/enjeux/${slug}.webp`} alt="" width={520} height={520} loading={vite ? "eager" : "lazy"} decoding="async" className="relative h-full w-full object-contain drop-shadow-[0_14px_14px_rgba(0,0,0,0.35)] transition-transform duration-500 motion-safe:group-hover:-rotate-3 motion-safe:group-hover:scale-110" />
     </span>
   );
 }
@@ -37,25 +29,23 @@ const collee = (t: string) => t.replace(/ ([?!:;%])/g, "\u00a0$1");
 /** L'unité, en petit à côté du nombre (la police des titres n'a que des capitales : « Mt CO₂e » y serait faux). */
 const unite = (c: Chiffre, u: string) => (c.code === "jus_occupation" ? "pour 100 places" : /^%/.test(u) ? "%" : /^€$|^Mt|^Md€|^ans$/.test(u) ? u : /^millions/.test(u) ? "millions" : "");
 
-/** `large` : deux colonnes, sur téléphone (`mobile`) et sur ordinateur (`pc`) séparément, pour que chaque grille soit pleine. */
-export default function TuileSujet({ d, c, mobile, pc }: { d: Domaine; c?: Chiffre; mobile: boolean; pc: boolean }) {
-  const v = c && valeur(c, c.value), e = c && evolution(c);
+/** Large (deux colonnes) sur téléphone (`mobile`) et sur ordinateur (`pc`) séparément, pour que chaque grille soit pleine. */
+export default function TuileSujet({ d, c, mobile, pc, vite = false }: { d: Domaine; c?: Chiffre; mobile: boolean; pc: boolean; vite?: boolean }) {
+  const v = c && valeur(c, c.value), e = c && evolution(c), u = c && v ? unite(c, v.u) : "";
   return (
     <li className={`${mobile ? "col-span-2" : "col-span-1"} ${pc ? "lg:col-span-2" : "lg:col-span-1"}`}>
-      <Link href={`/presidentielles-2027/enjeux/${d.slug}/`} className={`group relative isolate flex h-full min-h-[208px] flex-col overflow-hidden rounded-3xl bg-gradient-to-br p-4 text-white shadow-md outline-offset-4 transition duration-300 hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-foreground active:scale-[0.98] motion-safe:hover:-translate-y-1 md:min-h-[256px] md:p-5 ${FONDS[d.slug] ?? "from-indigo-600 to-violet-800"}`}>
-        {c && pc && <CourbeFond c={c} className="absolute bottom-0 left-[50%] right-0 hidden h-[54%] [mask-image:linear-gradient(to_right,transparent,#000_35%)] lg:block" />}
-        <span className="relative flex items-start justify-between">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/20 md:h-12 md:w-12"><IconeSujet nom={d.icone} size={24} /></span>
-          <ArrowUpRight size={22} aria-hidden className="opacity-80 transition-transform duration-300 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" />
+      <Link href={`/presidentielles-2027/enjeux/${d.slug}/`} className={`group relative isolate flex h-full flex-col overflow-hidden rounded-3xl bg-gradient-to-br p-4 text-white shadow-md outline-offset-4 transition duration-300 hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-foreground active:scale-[0.98] motion-safe:hover:-translate-y-1 md:p-5 ${mobile ? "min-h-[280px]" : ""} ${pc ? "lg:min-h-[330px]" : ""} ${FONDS[d.slug] ?? "from-indigo-600 to-violet-800"}`}>
+        <span className="relative z-10 flex items-start justify-between gap-2">
+          <span className={`block font-staatliches uppercase leading-[0.92] ${mobile ? "text-[38px]" : "min-h-[44px] text-[22px] min-[390px]:text-[25px]"} ${pc ? "md:text-[50px]" : "md:min-h-[60px] md:text-[33px]"}`}>{d.nom}</span>
+          <ArrowUpRight size={22} aria-hidden className={`${mobile ? "" : "hidden md:block"} shrink-0 opacity-80 transition-transform duration-300 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5`} />
         </span>
-        <span className={`relative mt-3 block hyphens-auto font-staatliches uppercase leading-[0.92] ${mobile ? "text-[36px]" : "text-[25px]"} ${pc ? "md:text-[46px]" : "md:text-[32px]"}`}>{d.nom}</span>
-        {(mobile || pc) && <span className={`relative mt-1.5 max-w-[36ch] text-[15px] lg:max-w-[48%] leading-snug text-white ${mobile ? "" : "hidden"} ${pc ? "lg:block" : "lg:hidden"}`}>{collee(d.accroche)}</span>}
-        {c && <CourbeFond c={c} className={`relative -mx-4 mt-3 block h-14 md:-mx-5 md:h-[72px] ${pc ? "lg:hidden" : ""}`} />}
+        {(mobile || pc) && <span className={`relative z-10 mt-1.5 text-[15px] leading-snug text-white ${mobile ? "" : "hidden"} ${pc ? "lg:block lg:max-w-[46%]" : "lg:hidden"}`}>{collee(d.accroche)}</span>}
+        <Objet slug={d.slug} vite={vite} className={`${mobile ? "absolute bottom-3 right-2 h-[156px] w-[156px] md:h-[210px] md:w-[210px]" : "relative mx-auto my-2 block aspect-square w-full max-w-[136px] md:max-w-[176px]"} ${pc ? "lg:absolute lg:bottom-3 lg:right-3 lg:m-0 lg:h-[238px] lg:w-[238px] lg:max-w-none" : mobile ? "lg:relative lg:inset-auto lg:mx-auto lg:my-2 lg:block lg:h-[176px] lg:w-[176px]" : ""}`} />
         {c && v && (
-          <span className={`relative -mx-4 -mb-4 mt-auto block px-4 pb-4 pt-2 md:-mx-5 md:-mb-5 md:px-5 md:pb-5 ${pc ? "lg:max-w-[50%]" : ""}`}>
-            <span className="flex items-baseline gap-1.5">
+          <span className={`relative z-10 mt-auto block pt-1 ${mobile ? "max-w-[46%]" : ""} ${pc ? "lg:max-w-[46%]" : "lg:max-w-none"}`}>
+            <span className="flex flex-wrap items-baseline gap-x-1.5">
               <span className={`font-staatliches leading-none tabular-nums ${mobile ? "text-[52px]" : "text-[38px]"} ${pc ? "md:text-[64px]" : "md:text-[46px]"}`}>{v.n}</span>
-              {unite(c, v.u) && <span className="whitespace-nowrap text-[17px] font-extrabold md:text-[20px]">{unite(c, v.u)}</span>}
+              {u && <span className="whitespace-nowrap text-[17px] font-extrabold md:text-[20px]">{u}</span>}
             </span>
             <span className="mt-1 block text-[13px] font-semibold leading-snug text-white md:text-[14px]">{collee(`${c.label}${e ? `, ${e.texte.replace(/ \(.*\)$/, "")}` : ""}`)}</span>
           </span>

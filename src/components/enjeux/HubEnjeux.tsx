@@ -45,7 +45,7 @@ export default function HubEnjeux({ initiaux, questions }: { initiaux?: Chiffre[
             <h2 className="font-staatliches text-[32px] uppercase leading-none text-foreground md:text-5xl">{g}</h2>
             {/* Les premières tuiles prennent deux colonnes, juste assez pour qu'aucune ligne ne reste incomplète. */}
             <ul className="mt-3.5 grid grid-cols-2 gap-3 md:mt-5 md:gap-4 lg:grid-cols-4">
-              {L.map((d, i) => <TuileSujet key={d.slug} d={d} c={M.get(d.codes[0])} mobile={i < L.length % 2} pc={i < (4 - (L.length % 4)) % 4} />)}
+              {L.map((d, i) => <TuileSujet key={d.slug} d={d} c={M.get(d.codes[0])} mobile={i < L.length % 2} pc={i < (4 - (L.length % 4)) % 4} vite={g === GROUPES[0] && i < 3} />)}
             </ul>
           </section>
         );

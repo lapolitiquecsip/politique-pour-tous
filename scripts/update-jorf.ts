@@ -33,7 +33,7 @@
  * Voir scripts/lib/llm.ts, qui retombe sur DeepSeek si une clé payante existe.
  */
 import { createClient } from "@supabase/supabase-js";
-import { demanderJSON, llmDisponible, llmVoie } from "./lib/llm";
+import { demanderJSON, llmDisponible, llmEpuise, llmVoie } from "./lib/llm";
 import { gunzipSync } from "node:zlib";
 
 const DILA = "https://echanges.dila.gouv.fr/OPENDATA/JORF/";
@@ -467,7 +467,7 @@ async function expliquerTextes(
     }
   }
 
-  if (!aResumer.length || !llmDisponible()) return 0;
+  if (!aResumer.length || !llmDisponible() || epuise) return 0;
 
   const obtenues = new Map<string, string>();
   for (let i = 0; i < aResumer.length; i += LOT_EXPLICATION) {
@@ -490,6 +490,7 @@ async function expliquerTextes(
       }
     } catch (e) {
       console.warn(`    ⚠ explications ${i + 1}-${i + lot.length} : ${(e as Error).message}`);
+      if (llmEpuise(e)) { epuise = true; break; }
     }
   }
 
@@ -646,7 +647,7 @@ async function main() {
     console.log(`    corps lus : ${e.corps.size} — expliqués : ${par("notice")} par notice, ${par("ia")} par résumé, ${par("renvoi")} sans contenu, ${tous.filter(t => !t.explication).length} en attente`);
 
     let digest: string | null = null;
-    if (!SANS_RESUME && !dejaResumee.has(e.date)) {
+    if (!SANS_RESUME && !epuise && !dejaResumee.has(e.date)) {
       try {
         digest = await resumer(e);
         if (digest) console.log(`    résumé : ${digest.slice(0, 120)}…`);
@@ -751,17 +752,21 @@ async function rattraperExplications(supabase: any): Promise<void> {
 
   // Un seul inventaire pour toutes les éditions : les lots se remplissent ainsi
   // complètement, au lieu de finir chaque journée sur un lot de trois textes.
-  type Manquant = { date: string; id: string; titre: string };
+  type Manquant = { date: string; id: string; titre: string; nature: string };
   const manquants: Manquant[] = [];
   for (const e of editions ?? []) {
     for (const r of e.sections ?? []) {
       for (const g of r.groupes ?? []) {
         for (const t of g.textes ?? []) {
-          if (!String(t.explication ?? "").trim()) manquants.push({ date: e.date, id: t.id, titre: t.titre });
+          if (!String(t.explication ?? "").trim()) manquants.push({ date: e.date, id: t.id, titre: t.titre, nature: String(t.nature ?? "") });
         }
       }
     }
   }
+
+  // Lois, ordonnances et décrets d'abord : ce sont eux qui partent dans les e-mails.
+  const rang = (m: Manquant) => (/^(loi|ordonnance|decret|décret)/i.test(m.nature || m.titre) ? 0 : 1);
+  manquants.sort((a, b) => rang(a) - rang(b) || b.date.localeCompare(a.date));
 
   if (!manquants.length) { console.log("  Rien à reprendre : tous les textes ont leur explication."); return; }
   console.log(`  ${manquants.length} texte(s) sans explication, sur ${editions.length} édition(s)`);
@@ -829,6 +834,8 @@ async function rattraperExplications(supabase: any): Promise<void> {
     } catch (e) {
       console.warn(`  ⚠ lot ${i + 1}-${i + lot.length} : ${(e as Error).message}`);
       derniereErreurIA = (e as Error).message;
+      // Quota vidé : les lots suivants échoueraient tous (37 lots rejoués par passage en décembre).
+      if (llmEpuise(e)) { console.warn(`  ${manquants.length - i} texte(s) laissés au prochain passage.`); break; }
     }
     if (++depuisVersement >= VERSEMENT) { await verser(obtenues); depuisVersement = 0; }
   }
@@ -887,6 +894,7 @@ async function rattraperResumes(supabase: any) {
     } catch (e) {
       console.warn(`    ⚠ ${row.date} : ${(e as Error).message}`);
       derniereErreurIA = (e as Error).message;
+      if (llmEpuise(e)) break;
     }
   }
 
@@ -906,8 +914,10 @@ async function rattraperResumes(supabase: any) {
  * (clé refusée, interface changée) reste un échec.
  */
 let derniereErreurIA = "";
+/** Quota vidé pendant ce passage : plus aucun appel. */
+let epuise = false;
 function echecIA(constat: string) {
-  if (/\b429\b|quota|Aucun modèle|aucun modèle/i.test(derniereErreurIA)) {
+  if (/\b429\b|quota|aucun modèle|Comptes Claude/i.test(derniereErreurIA)) {
     console.log(`::warning::${constat} Quota gratuit du jour épuisé : le prochain passage reprendra.`);
     return;
   }

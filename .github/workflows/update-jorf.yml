@@ -17,8 +17,10 @@ on:
   # Horaires tenus par le LANCEUR du serveur (lpcs-serveur/lanceur.py, 14/12/2026) : GitHub ne lançait
   # que 23 % des passages planifiés. Le serveur lit les lignes « # lanceur: » ci-dessous (UTC) et lance
   # ce workflow à l'heure (workflow_dispatch). Modifier une ligne ici suffit, après push sur main.
-  # lanceur: '45 1 * * *'    # 03h45 Paris — après la livraison du petit matin
-  # lanceur: '30 22 * * *'   # 00h30 Paris — après la livraison du soir
+  # Depuis le 29/12/2026, le serveur passe AVANT avec l'abonnement Claude (lpcs-serveur/jo/jo.sh :
+  # 1 h 10, 5 h 15 et 22 h 10 UTC). Ce workflow est le filet : il ne rédige que ce qui manquerait.
+  # lanceur: '30 5 * * *'
+  # lanceur: '0 23 * * *'
   workflow_dispatch:
     inputs:
       days:

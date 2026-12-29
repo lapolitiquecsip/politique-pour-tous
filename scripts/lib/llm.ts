@@ -28,8 +28,14 @@
  *   LLM_SECOURS_PAYANT  « 1 » : secours payant bon marché si le gratuit sature (défaut : non)
  *   JORF_MODEL         modèle payant, défaut « deepseek-v4-flash » (v4-pro refusé sauf LLM_AUTORISER_PRO=1)
  *
+ *   LLM_CLAUDE         « 1 » : abonnement Claude du serveur (commande ~/bin/claude), sans facturation ni quota
+ *                      Gemini. Seulement sur le serveur ; passe avant toute autre voie (29/12/2026).
+ *
  * Vérification : npx tsx scripts/lib/llm.ts --test
  */
+
+import { spawn } from "node:child_process";
+import { homedir, tmpdir } from "node:os";
 
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -105,12 +111,18 @@ const MODELE_SECOURS = modeleAutorise(process.env.JORF_MODEL || "deepseek-v4-fla
  */
 const SECOURS_PAYANT = process.env.LLM_SECOURS_PAYANT === "1" && Boolean(CLE_SECOURS);
 
+const CLAUDE = process.env.LLM_CLAUDE === "1";
+const MODELE_CLAUDE = process.env.LLM_CLAUDE_MODELE || "claude-sonnet-5-6";
+
 /** Vrai si une voie, gratuite ou payante, est configurée. */
-export const llmDisponible = () => Boolean(CLE_GRATUITE || CLE_SECOURS);
+export const llmDisponible = () => Boolean(CLAUDE || CLE_GRATUITE || CLE_SECOURS);
+
+/** Plus rien à attendre dans ce passage : insister ne ferait que vider le quota des autres tâches. */
+export const llmEpuise = (e: unknown) => /\b429\b|quota|Comptes Claude indisponibles/i.test(String((e as Error)?.message ?? e));
 
 /** Nom de la voie retenue, pour que les journaux disent ce qui a servi. */
 export const llmVoie = () =>
-  CLE_GRATUITE ? `Google AI Studio (${modeleRetenu}, gratuit)${SECOURS_PAYANT ? `, secours ${MODELE_SECOURS}` : ""}`
+  CLAUDE ? `abonnement Claude (${MODELE_CLAUDE})` : CLE_GRATUITE ? `Google AI Studio (${modeleRetenu}, gratuit)${SECOURS_PAYANT ? `, secours ${MODELE_SECOURS}` : ""}`
     : CLE_SECOURS ? `DeepSeek (${MODELE_SECOURS}, payant)`
       : "aucune";
 
@@ -266,6 +278,32 @@ async function appelDeepSeek(systeme: string, utilisateur: string, maxJetons: nu
 }
 
 /**
+ * Un appel par l'abonnement Claude du serveur. `~/bin/claude` passe d'un compte à l'autre si une limite est
+ * atteinte. Aucun outil ; les clés d'API sont retirées de l'environnement, sinon l'appel serait facturé.
+ */
+function appelClaude(systeme: string, contenu: string): Promise<string> {
+  return new Promise((ok, non) => {
+    const env: NodeJS.ProcessEnv = { ...process.env, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR || `${homedir()}/.claude-c3` };
+    for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"]) delete env[k];
+    const p = spawn(`${homedir()}/bin/claude`, ["-p", "--model", MODELE_CLAUDE, "--tools", "", "--system-prompt", `${systeme}\n\nRéponds uniquement par l'objet JSON demandé, sans texte autour.`],
+      { env, cwd: tmpdir(), timeout: 600000 });
+    let sortie = "", erreur = "";
+    p.stdout.setEncoding("utf8").on("data", t => { sortie += t; });
+    p.stderr.setEncoding("utf8").on("data", t => { erreur += t; });
+    p.stdin.on("error", () => {});
+    p.on("error", non);
+    p.on("close", code => {
+      if (sortie.length < 600 && /hit your .*limit|usage limit|out of (extra )?usage|limit reached|can.t use your Claude|plan has ended|past due|run \/login|Invalid API key|OAuth token|not logged in|authentication_error/i.test(sortie + erreur))
+        return non(new ErreurLLM(`Comptes Claude indisponibles : ${sortie.trim().slice(0, 160)}`, false));
+      if (code !== 0) return non(new ErreurLLM(`claude a rendu ${code} : ${(erreur || sortie).trim().slice(0, 200)}`, true));
+      const json = sortie.match(/\{[\s\S]*\}/)?.[0];
+      return json ? ok(json) : non(new ErreurLLM("réponse sans JSON", true));
+    });
+    p.stdin.end(contenu);
+  });
+}
+
+/**
  * Pose une question et rend l'objet JSON de la réponse.
  *
  * `maxJetons` est un plafond, pas une réservation : le rogner n'économise rien et
@@ -286,7 +324,8 @@ export async function demanderJSON<T = any>(
   for (let essai = 1; essai <= essais; essai++) {
     try {
       let brut: string;
-      if (!CLE_GRATUITE) brut = await appelDeepSeek(systeme, utilisateur, maxJetons);
+      if (CLAUDE) brut = await appelClaude(systeme, utilisateur);
+      else if (!CLE_GRATUITE) brut = await appelDeepSeek(systeme, utilisateur, maxJetons);
       else {
         try {
           brut = await appelGoogle(systeme, utilisateur, maxJetons);

@@ -9,6 +9,9 @@ export interface CalendarEvent {
   short_title?: string;
   displayTitle?: string;
   time?: string;
+  lieu?: string;
+  ouverte_presse?: boolean;
+  filmee?: boolean;
 }
 
 export default function EventItem({ event }: { event: CalendarEvent }) {

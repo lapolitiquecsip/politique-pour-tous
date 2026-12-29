@@ -69,7 +69,7 @@ export default function ProchainsEvenements({ events }: { events: CalendarEvent[
                           <span className="block text-[15px] font-semibold leading-snug text-foreground">{titrePropre(e)}</span>{" "}
                           <span className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                             <span className={`h-2 w-2 rounded-full ${COULEUR[e.institution] ?? "bg-slate-400"}`} />{" "}
-                            {e.institution === "Élection" ? "Élection" : e.institution}
+                            {e.institution}{e.ouverte_presse ? " · ouverte à la presse" : ""}{e.filmee ? " · filmée" : ""}
                           </span>
                         </span>{" "}
                         {(e.description || e.source_url) && <ChevronDown size={18} className="mt-0.5 shrink-0 text-muted-foreground transition group-open:rotate-180" />}
@@ -77,6 +77,7 @@ export default function ProchainsEvenements({ events }: { events: CalendarEvent[
                       {(e.description || e.source_url) && (
                         <div className="mt-3 border-t border-border pt-3 pl-[3.75rem] text-[14px] leading-relaxed text-slate-700 dark:text-slate-300">
                           {e.description && <p className="whitespace-pre-line">{e.description}</p>}{" "}
+                          {e.lieu && <p className="mt-2 text-[13px] text-muted-foreground">Lieu : {e.lieu}</p>}{" "}
                           {e.source_url && !/\/agenda\/?$/.test(e.source_url) && (
                             <a href={e.source_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:underline dark:text-blue-300">
                               Page officielle <ExternalLink size={14} />

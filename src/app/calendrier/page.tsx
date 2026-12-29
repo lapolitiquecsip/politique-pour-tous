@@ -31,6 +31,9 @@ export default async function CalendarPage() {
       category: e.category || '',
       source_url: e.source_url || '',
       short_title: e.short_title || undefined,
+      lieu: e.lieu || undefined,
+      ouverte_presse: e.ouverte_presse ?? undefined,
+      filmee: e.filmee ?? undefined,
     }));
 
   return <CalendarClient initialEvents={events} />;

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BarChart3, Bell, Check, FileText, Landmark, MapPin, UserRound } from "lucide-react";
+import { Bell, ChartPie, Check, MapPin, ScrollText, Star, Vote } from "lucide-react";
 import { api } from "@/lib/api";
 
 /**
@@ -22,10 +22,10 @@ type Famille = "textes" | "votes" | "suivis" | "territoire";
 type LigneAlerte = { cle: string; famille: Famille; titre: string; detail: string | null; origine: string; date: string; url: string | null; lu: boolean; votes: { elu?: Elu; position: string; nom: string }[] };
 
 const FAMILLES: { id: Famille; label: string; Icone: typeof Bell; ton: string }[] = [
-  { id: "textes", label: "Textes", Icone: FileText, ton: "bg-violet-500/15 text-violet-300" },
-  { id: "votes", label: "Votes", Icone: Landmark, ton: "bg-sky-500/15 text-sky-300" },
-  { id: "suivis", label: "Suivis", Icone: UserRound, ton: "bg-fuchsia-500/15 text-fuchsia-300" },
-  { id: "territoire", label: "Territoire", Icone: MapPin, ton: "bg-emerald-500/15 text-emerald-300" },
+  { id: "textes", label: "Textes", Icone: ScrollText, ton: "bg-violet-600 text-white" },
+  { id: "votes", label: "Votes", Icone: Vote, ton: "bg-sky-600 text-white" },
+  { id: "suivis", label: "Suivis", Icone: Star, ton: "bg-blue-600 text-white" },
+  { id: "territoire", label: "Territoire", Icone: MapPin, ton: "bg-emerald-700 text-white" },
 ];
 const familleDe = (t: string): Famille => t === "vote" ? "votes" : t === "local" ? "territoire" : t.startsWith("suivi_") || t === "sondage" ? "suivis" : "textes";
 const VOTE: Record<string, [string, string]> = {
@@ -88,7 +88,7 @@ export default function AlertesListe({ userId, surNonLues }: { userId: string; s
   const onglets = [
     { id: "toutes" as const, label: "Toutes", n: lignes.length },
     { id: "nonlues" as const, label: "Non lues", n: lignes.filter(l => !l.lu).length },
-    ...FAMILLES.map(f => ({ id: f.id, label: f.label, n: lignes.filter(l => l.famille === f.id).length })),
+    ...FAMILLES.map(f => ({ id: f.id, label: f.label, Icone: f.Icone, n: lignes.filter(l => l.famille === f.id).length })),
   ].filter(o => o.id === "toutes" || o.n > 0);
 
   return (
@@ -101,8 +101,8 @@ export default function AlertesListe({ userId, surNonLues }: { userId: string; s
         <div className="flex gap-1 overflow-x-auto border-b border-white/[0.08] px-3 pt-2 [scrollbar-width:none] md:px-4 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Filtrer les alertes">
           {onglets.map(o => (
             <button key={o.id} type="button" aria-pressed={filtre === o.id} onClick={() => { setFiltre(o.id); setVisibles(PAS); }}
-              className={`min-h-[40px] shrink-0 border-b-2 px-2 text-[13px] font-semibold transition ${filtre === o.id ? "border-fuchsia-400 text-white" : "border-transparent text-white/60 hover:text-white"}`}>
-              {o.label} <span className="tabular-nums text-white/50">{o.n}</span>
+              className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 border-b-2 px-2 text-[13px] font-semibold transition ${filtre === o.id ? "border-fuchsia-400 text-white" : "border-transparent text-white/60 hover:text-white"}`}>
+              {"Icone" in o && <o.Icone size={15} />} {o.label} <span className="tabular-nums text-white/50">{o.n}</span>
             </button>
           ))}
         </div>
@@ -125,7 +125,7 @@ export default function AlertesListe({ userId, surNonLues }: { userId: string; s
             const titre = <span className="text-[14.5px] font-semibold leading-snug text-white">{l.titre}</span>;
             return (
               <li key={l.cle} className={`flex gap-3 px-4 py-3.5 transition hover:bg-white/[0.03] md:px-5 ${l.lu ? "" : "bg-fuchsia-500/[0.05]"}`}>
-                <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${f.ton}`}>{l.origine === "Sondage" ? <BarChart3 size={16} /> : <f.Icone size={16} />}</span>{" "}
+                <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${f.ton}`}>{l.origine === "Sondage" ? <ChartPie size={16} /> : <f.Icone size={16} />}</span>{" "}
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-[12.5px] text-white/60">
                     {!l.lu && <span className="h-2 w-2 shrink-0 rounded-full bg-fuchsia-400"><span className="sr-only">Non lue</span></span>}

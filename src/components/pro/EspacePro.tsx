@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { CalendarDays, CircleHelp, Menu, UserRound, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { api } from "@/lib/api";
 import PremiumPreferences from "@/components/dashboard/PremiumPreferences";
 import AlertesPro from "@/components/dashboard/AlertesPro";
 import CommuneFeedCard from "@/components/dashboard/CommuneFeedCard";
@@ -20,6 +21,7 @@ import DebatsSeance from "@/components/pro/DebatsSeance";
 import Cartographie from "@/components/pro/Cartographie";
 import Explorer from "@/components/pro/Explorer";
 import TableauDeBord from "@/components/pro/TableauDeBord";
+import PastilleRubrique from "@/components/pro/PastilleRubrique";
 import RecherchePro from "@/components/pro/RecherchePro";
 import { GROUPES, RUBRIQUES, ongletDeLAncre, type IdOnglet } from "@/components/pro/rubriques";
 
@@ -45,6 +47,7 @@ export default function EspacePro({ userId, nbSuivis, suivis, onTutoriel }: {
   // Le sujet venu de la recherche commune ; « n » remonte l'outil à chaque nouvelle demande.
   const [demande, setDemande] = useState<{ id: IdOnglet; q: string; n: number } | null>(null);
   const [menu, setMenu] = useState(false);
+  const [nonLues, setNonLues] = useState(0);
   const [prenom, setPrenom] = useState("");
   const barre = useRef<HTMLDivElement>(null);
 
@@ -52,6 +55,7 @@ export default function EspacePro({ userId, nbSuivis, suivis, onTutoriel }: {
     let vivant = true;
     supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle()
       .then(({ data }) => { if (vivant) setPrenom(String(data?.display_name || "").split(" ")[0]); });
+    api.getUnreadNotificationCount(userId).then(n => { if (vivant) setNonLues(n); }).catch(() => {});
     return () => { vivant = false; };
   }, [userId]);
 
@@ -103,13 +107,15 @@ export default function EspacePro({ userId, nbSuivis, suivis, onTutoriel }: {
         <div key={i} className={i ? "mt-4" : ""}>
           {g.titre && <p className="mb-1 px-3 text-[12.5px] font-semibold text-white/50">{g.titre}</p>}{" "}
           <ul className={grand ? "grid grid-cols-2 gap-1.5" : "space-y-0.5"}>
-            {g.rubriques.map(({ id, label, Icone }) => {
+            {g.rubriques.map(({ id, label, mini }) => {
               const actif = onglet === id;
               return (
                 <li key={id}>
-                  <button type="button" onClick={() => ouvrir(id)} aria-current={actif ? "page" : undefined}
-                    className={`flex w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-semibold leading-tight transition ${grand ? "min-h-[50px] bg-white/[0.05]" : "min-h-[37px]"} ${actif ? "!bg-fuchsia-500/20 text-white" : "text-white/70 hover:bg-white/[0.06] hover:text-white"}`}>
-                    <Icone size={17} className={`shrink-0 ${actif ? "text-fuchsia-300" : "text-white/55"}`} /> <span>{label}</span>
+                  <button type="button" onClick={() => ouvrir(id)} aria-current={actif ? "page" : undefined} title={grand ? undefined : mini}
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] font-semibold leading-tight transition ${grand ? "min-h-[62px] bg-white/[0.05]" : "min-h-[37px]"} ${actif ? "!bg-fuchsia-500/20 text-white" : "text-white/80 hover:bg-white/[0.06] hover:text-white"}`}>
+                    <PastilleRubrique id={id} taille={grand ? 34 : 26} />{" "}
+                    <span className="min-w-0 flex-1">{label}{grand && <>{" "}<span className="mt-0.5 block text-[12px] font-normal leading-tight text-white/60">{mini}</span></>}</span>
+                    {id === "aujourdhui" && nonLues > 0 && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[12px] font-bold tabular-nums text-white">{nonLues > 99 ? "99+" : nonLues}<span className="sr-only"> alertes non lues</span></span>}
                   </button>
                 </li>
               );
@@ -142,7 +148,7 @@ export default function EspacePro({ userId, nbSuivis, suivis, onTutoriel }: {
         <nav ref={barre} aria-label="Rubriques" className="relative flex gap-1 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {RUBRIQUES.map(({ id, court }) => (
             <button key={id} type="button" data-onglet={id} onClick={() => ouvrir(id)} aria-current={onglet === id ? "page" : undefined}
-              className={`min-h-[48px] shrink-0 border-b-2 px-2.5 text-[14px] font-semibold transition ${onglet === id ? "border-fuchsia-400 text-white" : "border-transparent text-white/60"}`}>{court}</button>
+              className={`inline-flex min-h-[50px] shrink-0 items-center gap-2 border-b-2 px-2 text-[14px] font-semibold transition ${onglet === id ? "border-fuchsia-400 text-white" : "border-transparent text-white/70"}`}><PastilleRubrique id={id} taille={24} /> {court}</button>
           ))}
         </nav>
       </div>{" "}
@@ -161,8 +167,9 @@ export default function EspacePro({ userId, nbSuivis, suivis, onTutoriel }: {
         <div className="mx-auto max-w-[1240px]">
           <header className="mb-5 flex flex-col gap-4 lg:mb-6 lg:flex-row lg:items-start lg:justify-between lg:gap-10">
             <div className="min-w-0">
-              <h1 className="font-staatliches text-[34px] uppercase leading-none tracking-tight text-white lg:text-[42px]">
-                {onglet === "aujourdhui" ? (prenom ? `Bonjour ${prenom}` : "Le point du jour") : r.label}
+              <h1 className="flex items-center gap-3 font-staatliches text-[34px] uppercase leading-none tracking-tight text-white lg:text-[42px]">
+                {onglet !== "aujourdhui" && <PastilleRubrique id={onglet} taille={40} />}{" "}
+                <span className="pt-1">{onglet === "aujourdhui" ? (prenom ? `Bonjour ${prenom}` : "Le point du jour") : r.label}</span>
               </h1>{" "}
               <p className="mt-1.5 max-w-[80ch] text-[14.5px] leading-relaxed text-white/70">{r.aide}</p>
             </div>{" "}
@@ -171,7 +178,7 @@ export default function EspacePro({ userId, nbSuivis, suivis, onTutoriel }: {
           </header>{" "}
 
           <div key={cle} className="apparait-pro">
-            {onglet === "aujourdhui" && <TableauDeBord userId={userId} nbSuivis={nbSuivis} ouvrir={ouvrir} lancer={lancer} />}
+            {onglet === "aujourdhui" && <TableauDeBord userId={userId} nbSuivis={nbSuivis} ouvrir={ouvrir} lancer={lancer} surNonLues={setNonLues} />}
             {onglet === "dossier" && <TopicBrief initial={q} />}
             {onglet === "explorer" && <Explorer initial={q} />}
             {onglet === "veilles" && <Veilles initial={q} />}

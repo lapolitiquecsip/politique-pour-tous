@@ -808,7 +808,7 @@ export default function EspacePersonnel({ mode = "tout" }: { mode?: ModeEspace }
         </div>
       )}{" "}
 
-      {premiumVerifie && userId && <BandeauFinAbonnement />}{" "}
+      {premiumVerifie && userId && <div className={vueOnglets && isPro ? "empty:hidden pt-4" : ""}><BandeauFinAbonnement /></div>}{" "}
       {vueOnglets && (isPro && proVerifie && userId
         ? <EspacePro userId={userId} nbSuivis={followedDeputies.length} suivis={panneau} onTutoriel={() => setTutoriel(true)} />
         : !isPro && premiumVerifie && userId

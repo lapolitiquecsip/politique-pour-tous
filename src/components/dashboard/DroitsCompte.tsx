@@ -198,11 +198,11 @@ export function BandeauFinAbonnement() {
   // Essai gratuit en cours : sa fin et la résiliation en un clic, toujours sous les yeux (07/12/2026).
   if (!fins.length && essais.length) return (
     <div className="container relative z-20 mx-auto mb-4 max-w-6xl px-4">
-      <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-fuchsia-400/40 bg-fuchsia-400/10 px-4 py-3 text-[14px] leading-snug text-slate-900 dark:text-white">
+      <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-fuchsia-400/40 bg-fuchsia-400/10 px-3.5 py-2.5 text-[13.5px] leading-snug text-slate-900 dark:text-white">
         <CalendarClock size={17} className="shrink-0 text-fuchsia-600 dark:text-fuchsia-300" />{" "}
         {essais[0].sans_carte ? <>
-          <span><strong>Essai gratuit {essais[0].nom} jusqu&apos;au {essais[0].essai_fin_texte}.</strong> Sans carte : rien ne vous sera prélevé, l&apos;accès s&apos;arrête ce jour-là.</span>{" "}
-          <Link href="/premium/?commande=pro" className="ml-auto rounded-xl border border-slate-900/20 px-3 py-1.5 text-[12px] font-bold hover:bg-slate-900/5 dark:border-white/25 dark:hover:bg-white/10">Continuer après l&apos;essai</Link>
+          <span className="min-w-0 flex-1"><strong>Essai gratuit {essais[0].nom} jusqu&apos;au {essais[0].essai_fin_texte}.</strong> <span className="hidden sm:inline">Sans carte : rien ne vous sera prélevé, l&apos;accès s&apos;arrête ce jour-là.</span><span className="sm:hidden">Rien à payer.</span></span>{" "}
+          <Link href="/premium/?commande=pro" className="shrink-0 rounded-xl border border-slate-900/20 px-3 py-1.5 text-[12px] font-bold hover:bg-slate-900/5 dark:border-white/25 dark:hover:bg-white/10"><span className="sm:hidden">Continuer</span><span className="hidden sm:inline">Continuer après l&apos;essai</span></Link>
         </> : <>
           <span><strong>Essai gratuit {essais[0].nom} jusqu&apos;au {essais[0].essai_fin_texte}.</strong> Ensuite {essais[0].montant} par {essais[0].periode}, sauf si vous résiliez avant : rien ne sera prélevé.</span>{" "}
           <Link href={LIEN_RESILIER} className="ml-auto rounded-xl border border-slate-900/20 px-3 py-1.5 text-[12px] font-bold hover:bg-slate-900/5 dark:border-white/25 dark:hover:bg-white/10">Résilier en un clic</Link>

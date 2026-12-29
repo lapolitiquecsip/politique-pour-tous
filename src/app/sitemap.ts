@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { PARTY_SLUGS } from "@/lib/data/partySlugs";
 import { EP_GROUP_SLUGS } from "@/lib/data/epGroups";
 import { DOMAINES } from "@/lib/enjeux/domaines";
+import { METIERS_PRO } from "@/lib/pro-metiers";
 import { INSTITUTION_GUIDES } from "@/lib/institutions-data";
 
 /**
@@ -50,6 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...RUBRIQUES.map(r => page(r, r === "" ? 1 : 0.8, "daily")),
+    ...METIERS_PRO.map(m => page(`pro/${m.slug}`, 0.8)),
     ...DOMAINES.map(d => page(`presidentielles-2027/enjeux/${d.slug}`, 0.8, "daily")),
     ...deputes.filter(d => d.slug).map(d => page(`deputes/${d.slug}`, 0.7)),
     ...senateurs.filter(s => s.slug).map(s => page(`senateurs/${s.slug}`, 0.7)),

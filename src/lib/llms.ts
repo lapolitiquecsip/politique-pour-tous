@@ -2,6 +2,7 @@ import { phrasesEntieres } from "@/lib/phrases";
 import { supabase } from "@/lib/supabase";
 import { PARTY_SLUGS } from "@/lib/data/partySlugs";
 import { SITE, NOM_SITE, enBref } from "@/lib/geo";
+import { METIERS_PRO, QUESTIONS_PRO } from "@/lib/pro-metiers";
 
 /**
  * /llms.txt et /llms-full.txt (format proposé sur llmstxt.org), écrits à la construction du site.
@@ -64,6 +65,10 @@ export function llmsCourt(): string {
     PRESENTATION,
     "## Rubriques",
     ...RUBRIQUES.map(([t, c, d]) => `- [${t}](${SITE}${c}): ${d}`),
+    "## Veille parlementaire pour les professionnels (LPCS Pro)",
+    `- [LPCS Pro](${SITE}/pro/): veille parlementaire et réglementaire française, alertes par e-mail, sources officielles.`,
+    ...METIERS_PRO.map(m => `- [${m.titre}](${SITE}/pro/${m.slug}/): ${m.description}`),
+    ...QUESTIONS_PRO.map(([q, r]) => `**${q}** ${r}`),
     "## Fiches détaillées",
     `- [Liste complète des fiches (lois, élus, partis, ministres)](${SITE}/llms-full.txt): toutes les pages de référence du site, avec leur adresse.`,
     `- [Plan du site](${SITE}/sitemap.xml)`,

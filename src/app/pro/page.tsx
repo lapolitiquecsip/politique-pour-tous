@@ -5,6 +5,10 @@ import Link from "next/link";
 import { ArrowRight, Bell, Calculator, FileSearch, Gavel, LineChart, Mail, ScrollText, ShieldCheck, Table2 } from "lucide-react";
 import { PLANS, SALES_OPEN } from "@/lib/constants";
 import { mesurerAction } from "@/lib/mesure";
+import DonneesStructurees from "@/components/seo/DonneesStructurees";
+import QuestionsPro from "@/components/pro/QuestionsPro";
+import { METIERS_PRO, QUESTIONS_PRO, donneesPro } from "@/lib/pro-metiers";
+import { SITE, filAriane } from "@/lib/geo";
 
 /**
  * Page de vente Pro, séparée du Premium (audit conversion §8 et §12, 15/12/2026) : un professionnel n'achète pas
@@ -17,7 +21,7 @@ const OUTILS = [
   { Icone: Bell, titre: "Les amendements, relevés toutes les heures", texte: "Auteur, groupe, article visé, sort. Classés par article, avec « Qui pèse » sur chaque texte.", gain: "Réagir le jour même" },
   { Icone: ScrollText, titre: "Le Journal officiel du jour, expliqué", texte: "Les textes du jour triés et expliqués, cherchables, et le suivi des décrets d'application loi par loi.", gain: "Le JO lu pour vous chaque matin" },
   { Icone: FileSearch, titre: "« Tout sur un sujet »", texte: "Tapez « apprentissage » : montants en vigueur, textes précis avec leur lien Légifrance, aides, débats en cours.", gain: "Une note de synthèse en une recherche" },
-  { Icone: Mail, titre: "Des e-mails à la carte", texte: "Chaque jour ou chaque semaine, sur vos sujets, vos partis, vos commissions. Vérifiés contre leurs sources.", gain: "La veille vient à vous" },
+  { Icone: Mail, titre: "Des e-mails à la carte", texte: "Le matin à 7 h ou le dimanche : vos sujets d'abord, puis vos élus, vos commissions, vos ministères.", gain: "La veille vient à vous" },
   { Icone: Table2, titre: "Recherche plein texte et export CSV", texte: "Votes, amendements, décrets : exportez pour vos notes et vos tableaux.", gain: "Réutilisable dans votre travail" },
 ];
 const fmt = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -35,6 +39,7 @@ export default function PagePro() {
 
   return (
     <main className="pb-20">
+      <DonneesStructurees donnees={[...donneesPro(`${SITE}/pro/`, "LPCS Pro : votre veille parlementaire, automatisée", "Amendements, commissions, débats, votes, Journal officiel et décrets d'application, surveillés pour les professionnels.", QUESTIONS_PRO, "/pro-apercu/espace.jpg"), filAriane([["Accueil", "/"], ["LPCS Pro", "/pro/"]])]} />
       <section className="bg-gradient-to-br from-slate-950 via-purple-950 to-fuchsia-950 px-4 pb-14 pt-12 text-white md:pt-20">
         <div className="mx-auto max-w-3xl text-center">
           <p className="text-xs font-black uppercase tracking-[0.2em] text-fuchsia-300">LPCS Pro · pour les professionnels</p>{" "}
@@ -60,6 +65,17 @@ export default function PagePro() {
       </section>{" "}
 
       <section className="mx-auto max-w-5xl px-4 pt-12">
+        <h2 className="text-center text-[22px] font-black text-foreground">Vous êtes</h2>{" "}
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {METIERS_PRO.map(m => (
+            <Link key={m.slug} href={`/pro/${m.slug}/`} className="flex min-h-[64px] items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-3 text-[16px] font-bold text-foreground shadow-sm transition hover:border-fuchsia-500">
+              {m.court} <ArrowRight size={18} className="shrink-0 text-fuchsia-600 dark:text-fuchsia-300" />{" "}
+            </Link>
+          ))}
+        </div>
+      </section>{" "}
+
+      <section className="mx-auto max-w-5xl px-4 pt-14">
         <h2 className="text-center font-staatliches text-3xl uppercase tracking-tight text-foreground md:text-5xl">Ce que Pro fait à votre place</h2>{" "}
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {OUTILS.map(({ Icone, titre, texte, gain }) => (
@@ -98,6 +114,8 @@ export default function PagePro() {
           <p className="mt-3 text-[12px] text-muted-foreground">Temps mensuel = heures par semaine × 52 / 12. Valeur = temps mensuel × coût horaire. Hors taxes et frais.</p>
         </div>
       </section>{" "}
+
+      <QuestionsPro questions={QUESTIONS_PRO} />{" "}
 
       <section className="mx-auto max-w-3xl px-4 pt-12 text-center">
         <LineChart size={26} className="mx-auto text-fuchsia-600" />{" "}

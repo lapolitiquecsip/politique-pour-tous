@@ -59,7 +59,14 @@ jobs:
         continue-on-error: true
         run: curl -fsS --max-time 60 https://lapolitiquecestsimple.fr/sitemap.xml -o ancien-sitemap.xml || true
       - name: Build with Next.js
-        run: npm run build
+        # Next télécharge les polices chez Google à chaque construction : un raté réseau y faisait tomber
+        # la publication (5 fois du 26 au 29/12/2026). Trois essais, puis l'échec est réel.
+        run: |
+          for i in 1 2 3; do
+            npm run build && exit 0
+            echo "::warning::Construction ratée (essai $i sur 3)"; rm -rf .next out; sleep $((i * 20))
+          done
+          exit 1
         env:
           # Domaine personnalisé lapolitiquecestsimple.fr → le site est servi à la RACINE,
           # donc plus de basePath. (Le fichier public/CNAME configure le domaine côté GitHub Pages.)

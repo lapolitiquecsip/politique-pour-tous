@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { converser, reflechir, type Ctx } from "./cerveau.ts";
 import { commanderVideo } from "./commande-video.ts";
+import { enregistrerOrdre, lireOrdre } from "./commande-ordre.ts";
 
 /**
  * Le co-CEO (24/11/2026) — passerelle entre les agents et le WhatsApp d'Hippolyte.
@@ -690,6 +691,11 @@ async function recevoir(s: SupabaseClient, m: any) {
     const r = await commanderVideo(s, corps, (k) => lireEtat(s, k));
     if (r) { await texte(r); return; }
   }
+  // « ordre : … », « claude, … », « annule ce changement » (29/12) : lu sans IA, exécuté par le serveur (~/lpcs/ordres).
+  if (corps) {
+    const o = lireOrdre(corps);
+    if (o) { await texte((await enregistrerOrdre(s, o.ordre, o.projet, o.action, image ?? "")).message); return; }
+  }
   // Consigne attendue après « Modifier » (pendant une heure) ; les images reçues entre-temps la suivent.
   const modif = await lireEtat(s, "modification");
   if (modif?.demande && Date.now() - Date.parse(modif.depuis) < 3600e3) {
@@ -703,6 +709,12 @@ async function recevoir(s: SupabaseClient, m: any) {
     const consigne = [corps, ...images.map((u) => `📎 ${u}`)].join("\n");
     const d = await decider(s, modif.demande, "a_modifier", consigne);
     await texte(d ? `Noté. L'agent reprend avec ta consigne : « ${coupe(corps, 200)} »${images.length ? ` (+ ${images.length} image${images.length > 1 ? "s" : ""})` : ""}` : await pasDecidee(s, modif.demande));
+    return;
+  }
+  // Une capture avec une phrase (29/12) : l'assistant la lit et la joint à l'ordre.
+  if (image && corps.length > 12) {
+    const r = await converser(contexte(s), `${corps}\n[capture jointe : ${image}]`).catch((e) => { console.error("cerveau", e); return null; });
+    await texte(r ?? "🧠 Mon IA gratuite est à sa limite. Renvoie ta capture en commençant la phrase par « ordre : », ça partira sans elle.");
     return;
   }
   // Rose attend une illustration pour un post (28/11) : une image envoyée seule va à sa demande la plus
@@ -863,7 +875,9 @@ Deno.serve(async (req) => {
     if (action === "converser") {
       const { texte: t } = await req.json().catch(() => ({}));
       if (!t) return json({ erreur: "texte manquant" }, 400);
-      return json({ reponse: await converser(contexte(s), String(t), false) });
+      const essai: unknown[] = [];
+      const reponse = await converser({ ...contexte(s), essai }, String(t), false);
+      return json({ reponse, actions: essai });
     }
     if (action === "treg" || action === "soldes") return json({ envoye: await soldeTreg(s, await fenetreOuverte(s)) });
     if (action === "creer_modeles") return json(await creerModeles());

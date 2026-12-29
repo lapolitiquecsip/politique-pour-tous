@@ -221,7 +221,7 @@ export default function NotificationsFeed({ userId }: { userId: string }) {
         </div>{" "}
         <div className="min-w-0">
           <p className="font-bold">Aucune alerte pour l&apos;instant</p>{" "}
-          <p className="mt-0.5 text-[12px] leading-snug text-white/50">Complétez votre profil (centres d&apos;intérêt, localisation) et suivez des élus : vos alertes personnalisées apparaîtront ici.</p>
+          <p className="mt-0.5 text-[12px] leading-snug text-white/50">Vos alertes apparaîtront ici dès qu&apos;un texte, un vote ou une annonce touchera vos thèmes, votre commune ou les élus que vous suivez.</p>
         </div>
       </div>
     );

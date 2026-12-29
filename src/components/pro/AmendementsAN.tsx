@@ -211,7 +211,7 @@ export default function AmendementsAN() {
             {senat
               ? "Les amendements déposés au Sénat, en séance et en commission, avec leur sort et le vote quand il y a eu un scrutin public. Relevés chaque jour dans la base officielle du Sénat."
               : <>Tous les amendements déposés à l&apos;Assemblée sur les textes en discussion, en séance et en commission, avec leur sort. Relevés toutes les heures.</>}
-            {derniere && <span className="text-white/50"> Dernier relevé : {quand(derniere)}.</span>}
+            {derniere && <span className="text-white/50"> Amendement le plus récent : {quand(derniere)}.</span>}
           </p>
         </div>
       </div>{" "}

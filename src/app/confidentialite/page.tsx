@@ -12,7 +12,7 @@ export const metadata = {
 const TRAITEMENTS: [string, string, string, string][] = [
   ["Compte : adresse e-mail, mot de passe (stocké chiffré), dates de création et de connexion",
     "Vous connecter, sécuriser le compte", "Exécution du contrat (RGPD art. 6.1.b)", "Jusqu'à la suppression du compte"],
-  ["Profil facultatif : tranche d'âge, catégorie socioprofessionnelle, secteur, logement, enfants, commune ou département, centres d'intérêt, rythme et périmètre des alertes",
+  ["Profil facultatif : métier (offre Pro), tranche d'âge, catégorie socioprofessionnelle, secteur, logement, enfants, commune ou département, centres d'intérêt, rythme et périmètre des alertes",
     "Choisir les alertes et le récapitulatif qui vous concernent", "Exécution du contrat (service demandé)", "Jusqu'à modification ou suppression du compte"],
   ["Élus suivis (députés, sénateurs, eurodéputés), ministères et commissions suivis",
     "Vous informer de leurs votes et de leur actualité", "Exécution du contrat", "Jusqu'à ce que vous cessiez de les suivre"],

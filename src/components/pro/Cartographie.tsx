@@ -102,7 +102,7 @@ export default function Cartographie() {
       </div>{" "}
 
       {q.length < 3 ? <p className="mt-6 rounded-2xl bg-muted p-6 text-center text-sm text-muted-foreground">Tapez un sujet pour voir qui le porte au Parlement.</p>
-        : charge ? <div className="flex justify-center py-10"><Loader2 className="animate-spin text-violet-600" /></div>
+        : charge ? <div role="status" className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground"><Loader2 className="animate-spin text-violet-600" /> <span>Lecture des débats, questions et amendements… quelques secondes sur un sujet large.</span></div>
         : erreur ? <p className="mt-6 rounded-2xl bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-200">Le calcul n&apos;a pas abouti. Vérifiez la formulation et réessayez.</p>
         : acteurs && !acteurs.length ? <p className="mt-6 rounded-2xl bg-muted p-6 text-center text-sm text-muted-foreground">Aucun parlementaire n&apos;a agi sur ce sujet pendant la période.</p>
         : acteurs && (

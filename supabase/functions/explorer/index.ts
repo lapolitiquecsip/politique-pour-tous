@@ -74,7 +74,7 @@ async function modele(admin: any, systeme: string, utilisateur: string, json_: b
   return { texte: d?.choices?.[0]?.message?.content ?? "", modele: "deepseek-chat", cout };
 }
 
-const PLAN = `Tu prépares une recherche dans une base parlementaire française (débats en séance, questions au Gouvernement, amendements, lobbying déclaré, textes de loi).
+const PLAN = `Tu prépares une recherche dans une base parlementaire française (débats en séance, votes, questions au Gouvernement, amendements, lobbying déclaré, textes de loi).
 À partir de la question, réponds en JSON : {"requete": "mots-clés pour une recherche plein texte, syntaxe websearch : expressions entre guillemets, « or » entre synonymes ; 2 à 6 termes, au singulier", "depuis": "AAAA-MM-JJ ou null (si la question vise une période : « cette année », « depuis 2025 »…)", "qui": true si la question porte sur des personnes, groupes ou acteurs}
 Aujourd'hui : ${new Date().toISOString().slice(0, 10)}.`;
 
@@ -138,29 +138,35 @@ serve(async (req) => {
       const p = await modele(admin, PLAN, question, true, etat); cout += p.cout; nomModele = p.modele;
       plan = JSON.parse(p.texte.match(/\{[\s\S]*\}/)?.[0] ?? "{}");
     } catch (e) {
-      if ((e as Error).message === "satur") return json({ error: "Les modèles d'IA sont saturés pour le moment. Réessayez dans quelques minutes." }, 503);
-      throw e;
+      // Modèles saturés : on cherche avec les mots de la question, et on donnera les documents trouvés.
+      if ((e as Error).message !== "satur" && !(e instanceof SyntaxError)) throw e;
+      const mots = question.replace(/[?!.,;:«»"()]/g, " ").replace(/\b[ldnsjmtcLDNSJMTC]['’]/g, "").replace(/\bqu['’]/gi, "").split(/\s+/)
+        .filter(m => m.length > 3 && !/^(quels?|quelles?|comment|pourquoi|combien|disent|dise|proposent?|parlent?|parle|dans|avec|pour|votes?|vot[ée]s?|sont|leurs?|derni[eè]re?s?|r[ée]cents?|r[ée]centes?|d[ée]put[ée]e?s?|s[ée]nateurs?|assembl[ée]e|s[ée]nat|d[ée]bats?|gouvernement|sujet|cette|ann[ée]e|entre|contre|apr[eè]s|avant|plus|moins|quoi|celui|cela|avoir|[êe]tre|fait|faire|propos)$/i.test(m));
+      plan = { requete: mots.slice(0, 3).join(" ") || question };
     }
     const requete = String(plan.requete || question).slice(0, 200);
     const depuis = /^\d{4}-\d{2}-\d{2}$/.test(String(plan.depuis)) ? String(plan.depuis) : null;
 
     const lots = await Promise.all([
       D.debats(admin, requete, depuis, 8).catch(() => []), D.questions(admin, requete, depuis, null, 5).catch(() => []),
-      D.amendements(admin, requete, depuis, 5).catch(() => []), D.lois(admin, requete, 4).catch(() => []),
+      D.votes(admin, requete, depuis, 6).catch(() => []), D.amendements(admin, requete, depuis, 5).catch(() => []), D.lois(admin, requete, 4).catch(() => []),
       plan.qui ? D.quiPese(admin, requete, depuis, 8).catch(() => []) : Promise.resolve([]),
       plan.qui ? D.lobbying(admin, requete, 5).catch(() => []) : Promise.resolve([]),
     ]);
-    const sources = lots.flat().slice(0, 32);
+    const sources = lots.flat().slice(0, 40);
     if (!sources.length) {
       await admin.from("explorer_questions").insert({ user_id: user.id, question, reponse: null, sources: [], modele: nomModele, cout_usd: cout });
-      return json({ reponse: "Nos données (débats, questions, amendements, lobbying, textes) ne contiennent rien sur ce sujet. Essayez un autre mot, plus courant ou plus précis.", sources: [], requete, reste: QUOTA_JOUR - (posees ?? 0) - 1 });
+      return json({ reponse: "Nos données (débats, votes, questions, amendements, lobbying, textes) ne contiennent rien sur ce sujet. Essayez un autre mot, plus courant ou plus précis.", sources: [], requete, reste: QUOTA_JOUR - (posees ?? 0) - 1 });
     }
 
     let reponse = "";
     try {
       const r = await modele(admin, REDACTION, `Question : ${question}\n\nSources :\n${D.enSources(sources)}`, false, etat); cout += r.cout; nomModele = r.modele;
       reponse = r.texte.trim();
-    } catch { return json({ error: "Les modèles d'IA sont saturés pour le moment. Réessayez dans quelques minutes." }, 503); }
+    } catch {
+      // Pas de rédaction possible : les documents valent mieux qu'une erreur, et la question n'est pas décomptée.
+      return json({ reponse: "La rédaction automatique est très demandée en ce moment. Voici déjà les documents officiels trouvés sur votre question ; reposez-la dans quelques minutes pour obtenir une réponse rédigée.", sources, requete, reste: QUOTA_JOUR - (posees ?? 0) });
+    }
     // Garde-fou : un renvoi vers une source qui n'existe pas est retiré.
     reponse = reponse.replace(/\[(\d+)\]/g, (m, n) => (Number(n) >= 1 && Number(n) <= sources.length ? m : ""));
 

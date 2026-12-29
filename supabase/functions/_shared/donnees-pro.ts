@@ -24,7 +24,9 @@ export async function questions(c: Client, requete: string, depuis?: string | nu
 }
 
 export async function amendements(c: Client, requete: string, depuis?: string | null, n = 6): Promise<Element[]> {
-  const q = requete.split(/\s+or\s+/i).map(m => `"${plat(m).replace(/"/g, " ").trim()}"`).join(" or ");
+  // Une requête déjà écrite avec des guillemets garde sa logique (« "budget" "sécurité sociale" » = les deux) ;
+  // la remettre entre guillemets en faisait une seule expression introuvable.
+  const q = /"/.test(requete) ? plat(requete) : requete.split(/\s+or\s+/i).map(m => `"${plat(m).trim()}"`).join(" or ");
   const lire = (table: string, chambre: string) => {
     let r = c.from(table).select("numero, auteur, groupe, texte_titre, division, sort, dispositif, expose, url, vu_le").textSearch("recherche", q, { type: "websearch", config: "french" }).order("vu_le", { ascending: false }).limit(n);
     if (depuis) r = r.gte("vu_le", depuis);
@@ -32,6 +34,28 @@ export async function amendements(c: Client, requete: string, depuis?: string | 
   };
   const [an, sen] = await Promise.all([lire("amendements_an", "Assemblée"), lire("amendements_senat", "Sénat")]);
   return [...an, ...sen];
+}
+
+/** Scrutins publics (Assemblée, Sénat) dont l'intitulé cite le sujet : d'abord les votes sur les textes, puis sur les amendements. */
+export async function votes(c: Client, requete: string, depuis?: string | null, n = 6): Promise<Element[]> {
+  const entre = [...requete.matchAll(/"([^"]+)"/g)].map(m => m[1]);
+  const termes = [...new Set([...entre, ...requete.replace(/"[^"]*"/g, " or ").split(/\s+or\s+/i)].map(t => t.replace(/[,()*%"\\]/g, " ").replace(/\s+/g, " ").trim()).filter(t => t.length > 3))].slice(0, 6);
+  // Une suite de mots sans guillemets (« financement sécurité sociale ») : tous les mots, dans n'importe quel ordre.
+  const VIDES = /^(votes?|scrutins?|assembl[ée]e|s[ée]nat|nationale?|r[ée]cents?|derni[eè]re?s?|projet|proposition|dans|pour|avec|sur|les|des|une|aux|par|loi|lois)$/i;
+  const filtres = termes.map(t => { const m = t.split(" ").filter(x => x.length > 2 && !VIDES.test(x)); return m.length ? `and(${m.map(x => `objet.ilike."%${x}%"`).join(",")})` : ""; }).filter(Boolean);
+  if (!filtres.length) return [];
+  const lire = (amendements: boolean, k: number) => {
+    let r = c.from("scrutins").select("numero, date_scrutin, objet, institution, status_detail, resultat, pour, contre, abstention, summary, group_results")
+      .or(filtres.join(",")).order("date_scrutin", { ascending: false }).limit(k);
+    r = amendements ? r.eq("type", "AMENDEMENT") : r.neq("type", "AMENDEMENT");
+    if (depuis) r = r.gte("date_scrutin", depuis);
+    return r.then(({ data }: any) => data || []);
+  };
+  const [textes, amdts] = await Promise.all([lire(false, n), lire(true, Math.ceil(n / 2))]);
+  return [...textes, ...amdts].map((s: any) => ({
+    type: `Vote en scrutin public (${/sen/i.test(s.institution ?? "") ? "Sénat" : "Assemblée"})`, titre: `Scrutin n° ${s.numero} sur ${propre(s.objet, 260)} — ${s.status_detail ?? s.resultat ?? ""}`, date: s.date_scrutin,
+    texte: `${s.pour ?? "?"} pour, ${s.contre ?? "?"} contre, ${s.abstention ?? "?"} abstention(s). ${propre(s.summary, 400)}`,
+    url: /sen/i.test(s.institution ?? "") ? `${SITE}/lois/` : `https://www.assemblee-nationale.fr/dyn/17/scrutins/${s.numero}` }));
 }
 
 export async function quiPese(c: Client, sujet: string, depuis?: string | null, n = 10): Promise<Element[]> {

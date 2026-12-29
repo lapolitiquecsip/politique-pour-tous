@@ -152,21 +152,30 @@ serve(async (req) => {
       if (!mots.length) return json({ error: "au moins un mot-clé" }, 400);
       const depuis = new Date(Date.now() - 30 * 864e5).toISOString();
       const ou = (champs: string[]) => mots.flatMap(m => champs.map(c => `${c}.imatch.${regexBase(m)}`)).join(",");
-      const res: Record<string, { n: number; approche?: boolean; plus?: boolean; exemples: { titre: string; extrait: string; url: string | null }[] }> = {};
+      const res: Record<string, { n: number; approche?: boolean; plus?: boolean; erreur?: boolean; exemples: { titre: string; extrait: string; url: string | null }[] }> = {};
       const garder = (cle: string, lignes: { titre: string; texte: string; url: string | null }[]) => {
         const ok = lignes.map(l => ({ l, t: trouve(l.texte, mots, excl) })).filter(x => x.t);
         res[cle] = { n: ok.length, exemples: ok.slice(0, 3).map(x => ({ titre: x.l.titre, extrait: x.t!.extrait, url: x.l.url })) };
       };
+      const plat = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/"/g, " ");
+      const requete = mots.map(m => `"${plat(m)}"`).join(" or ");
+      // Une source qui ne répond pas est dite comme telle : un « 0 » ferait croire qu'il n'y a rien.
+      const rate = (cle: string) => (e: unknown) => { console.warn("aperçu", cle, (e as Error)?.message); res[cle] = { n: 0, erreur: true, exemples: [] }; };
       await Promise.all([
         sources.includes("amendements") && (async () => {
+          // Index plein texte (sans accents) : relire mot à mot les 46 000 amendements d'un mois de budget
+          // dépassait le délai de la base, et l'aperçu annonçait 0.
+          const lire = (table: string, champs: string) => admin.from(table).select(champs, { count: "exact" }).gte("vu_le", depuis)
+            .textSearch("recherche", requete, { type: "websearch", config: "french" }).order("vu_le", { ascending: false }).limit(60);
           const [an, sen] = await Promise.all([
-            admin.from("amendements_an").select("numero, texte_titre, auteur, groupe, dispositif, expose").gte("vu_le", depuis).or(ou(["dispositif", "expose"])).limit(400),
-            admin.from("amendements_senat").select("numero, texte_titre, auteur, groupe, dispositif, expose, url").gte("vu_le", depuis).or(ou(["dispositif", "expose"])).limit(400),
+            lire("amendements_an", "numero, texte_titre, auteur, groupe, dispositif, expose"),
+            lire("amendements_senat", "numero, texte_titre, auteur, groupe, dispositif, expose, url"),
           ]);
+          if (an.error || sen.error) throw an.error || sen.error;
           garder("amendements", [...(an.data || []), ...(sen.data || [])].map((a: any) => ({ titre: `N° ${a.numero} · ${a.auteur}${a.groupe ? ` (${a.groupe})` : ""} · ${a.texte_titre ?? ""}`, texte: sansBalises(`${a.dispositif ?? ""} ${a.expose ?? ""}`), url: a.url ?? null })));
-          // Lecture plafonnée à 400 par chambre : au plafond, le vrai nombre est plus élevé.
-          if ((an.data || []).length >= 400 || (sen.data || []).length >= 400) res.amendements.plus = true;
-        })(),
+          const total = (an.count ?? 0) + (sen.count ?? 0);
+          if (total > res.amendements.n && total > 60) { res.amendements.n = total; res.amendements.approche = true; }
+        })().catch(rate("amendements")),
         sources.includes("comptes_rendus") && (async () => {
           // Les comptes rendus intégraux sont très longs : la base repère ceux qui contiennent un des
           // mots (filtre large), et seuls les plus récents sont lus en entier pour vérifier et citer.
@@ -183,36 +192,38 @@ serve(async (req) => {
           // Au-delà des huit lus en entier, le décompte vient du filtre de la base (même règle) : il est
           // exact, sauf s'il y a des exclusions, que la base n'applique pas.
           if (candidats.length > 8) { res.comptes_rendus.n += candidats.length - 8; res.comptes_rendus.approche = excl.length > 0; }
-        })(),
+        })().catch(rate("comptes_rendus")),
         sources.includes("debats") && (async () => {
           // Index plein texte des interventions en séance (sans accents) : « mot1 » or « mot2 »…
-          const plat = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/"/g, " ");
-          const requete = mots.map(m => `"${plat(m)}"`).join(" or ");
-          const { data, count } = await admin.from("seance_interventions").select("orateur, qualite, point, texte, seance_uid, date_seance", { count: "exact" })
+          const { data, count, error } = await admin.from("seance_interventions").select("orateur, qualite, point, texte, seance_uid, date_seance", { count: "exact" })
             .gte("date_seance", depuis).textSearch("recherche", requete, { type: "websearch", config: "french" }).order("date_seance", { ascending: false }).limit(60);
+          if (error) throw error;
           garder("debats", (data || []).map((i: any) => ({ titre: `${i.orateur ?? ""}${i.qualite ? `, ${i.qualite}` : ""} · ${i.point ?? ""}`, texte: i.texte ?? "", url: `https://www.assemblee-nationale.fr/dyn/17/comptes-rendus/seance/${i.seance_uid}` })));
           // Le décompte vient de l'index ; les exemples sont vérifiés mot pour mot.
           if ((count ?? 0) > res.debats.n) { res.debats.n = count ?? res.debats.n; res.debats.approche = excl.length > 0; }
-        })(),
+        })().catch(rate("debats")),
         sources.includes("questions") && (async () => {
-          const plat = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/"/g, " ");
-          const { data, count } = await admin.from("questions_parlement").select("type, numero, objet, groupe, ministere, texte_question, url", { count: "exact" })
-            .gte("date_question", depuis.slice(0, 10)).textSearch("recherche", mots.map(m => `"${plat(m)}"`).join(" or "), { type: "websearch", config: "french" }).order("date_question", { ascending: false }).limit(60);
+          const { data, count, error } = await admin.from("questions_parlement").select("type, numero, objet, groupe, ministere, texte_question, url", { count: "exact" })
+            .gte("date_question", depuis.slice(0, 10)).textSearch("recherche", requete, { type: "websearch", config: "french" }).order("date_question", { ascending: false }).limit(60);
+          if (error) throw error;
           garder("questions", (data || []).map((x: any) => ({ titre: `${x.type === "QG" ? "Question au Gouvernement" : `Question écrite n° ${x.numero}`}${x.groupe ? ` (${x.groupe})` : ""} · ${x.objet ?? ""} · ${x.ministere ?? ""}`, texte: `${x.objet ?? ""}. ${x.texte_question ?? ""}`, url: x.url })));
           if ((count ?? 0) > res.questions.n) { res.questions.n = count ?? res.questions.n; res.questions.approche = excl.length > 0; }
-        })(),
+        })().catch(rate("questions")),
         sources.includes("journal_officiel") && (async () => {
-          const { data } = await admin.from("jorf_texts").select("id, titre, explication").gte("edition_date", depuis.slice(0, 10)).or(ou(["titre", "explication"])).limit(500);
+          const { data, error } = await admin.from("jorf_texts").select("id, titre, explication").gte("edition_date", depuis.slice(0, 10)).or(ou(["titre", "explication"])).limit(500);
+          if (error) throw error;
           garder("journal_officiel", (data || []).map((j: any) => ({ titre: j.titre, texte: `${j.titre ?? ""}. ${j.explication ?? ""}`, url: `https://www.legifrance.gouv.fr/jorf/id/${j.id}` })));
-        })(),
+        })().catch(rate("journal_officiel")),
         sources.includes("agenda") && (async () => {
-          const { data } = await admin.from("events").select("title, description, source_url").gte("date", depuis.slice(0, 10)).in("institution", ["AN", "Assemblée nationale", "Sénat"]).or(ou(["title", "description"])).limit(400);
+          const { data, error } = await admin.from("events").select("title, description, source_url").gte("date", depuis.slice(0, 10)).in("institution", ["AN", "Assemblée nationale", "Sénat"]).or(ou(["title", "description"])).limit(400);
+          if (error) throw error;
           garder("agenda", (data || []).map((e: any) => ({ titre: e.title, texte: `${e.title ?? ""}. ${e.description ?? ""}`, url: e.source_url ?? null })));
-        })(),
+        })().catch(rate("agenda")),
         sources.includes("textes") && (async () => {
-          const { data } = await admin.from("legislative_dossiers").select("id, title").gte("deposited_at", depuis.slice(0, 10)).or(ou(["title"])).limit(300);
+          const { data, error } = await admin.from("legislative_dossiers").select("id, title").gte("deposited_at", depuis.slice(0, 10)).or(ou(["title"])).limit(300);
+          if (error) throw error;
           garder("textes", (data || []).map((d: any) => ({ titre: d.title, texte: d.title ?? "", url: `https://lapolitiquecestsimple.fr/lois/?dossier=${d.id}` })));
-        })(),
+        })().catch(rate("textes")),
       ].filter(Boolean));
       return json({ jours: 30, sources: res });
     }

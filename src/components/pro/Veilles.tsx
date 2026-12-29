@@ -14,13 +14,13 @@ import { supabase } from "@/lib/supabase";
 
 type Rythme = "immediat" | "quotidien" | "hebdo";
 type Veille = { id: number; intitule: string; mots_cles: string[]; exclusions: string[]; sources: string[]; rythme: Rythme; actif: boolean; cree_le: string };
-type Apercu = { jours: number; sources: Record<string, { n: number; approche?: boolean; plus?: boolean; exemples: { titre: string; extrait: string; url: string | null }[] }> };
+type Apercu = { jours: number; sources: Record<string, { n: number; approche?: boolean; plus?: boolean; erreur?: boolean; exemples: { titre: string; extrait: string; url: string | null }[] }> };
 
 const SOURCES: [string, string][] = [
   ["amendements", "Amendements (Assemblée, Sénat)"], ["comptes_rendus", "Commissions (comptes rendus intégraux)"], ["debats", "Débats en séance (Assemblée)"], ["questions", "Questions au Gouvernement et réponses"],
   ["journal_officiel", "Journal officiel"], ["agenda", "Agenda des deux chambres"], ["textes", "Nouveaux textes déposés"],
 ];
-const RYTHMES: [Rythme, string][] = [["immediat", "Dès que ça sort"], ["quotidien", "Chaque soir"], ["hebdo", "Chaque dimanche"]];
+const RYTHMES: [Rythme, string][] = [["immediat", "Dès que ça sort"], ["quotidien", "Chaque matin"], ["hebdo", "Chaque dimanche"]];
 const champ = "w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-cyan-500 focus:outline-none";
 
 function Pastilles({ valeurs, onChange, ton, placeholder }: { valeurs: string[]; onChange: (v: string[]) => void; ton: "cle" | "exclu"; placeholder: string }) {
@@ -161,7 +161,7 @@ export default function Veilles() {
                 </p>{" "}
                 {SOURCES.filter(([id]) => apercu.sources[id]).map(([id, label]) => (
                   <div key={id}>
-                    <p className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">{label} · {apercu.sources[id].plus ? "plus de " : apercu.sources[id].approche ? "environ " : ""}{apercu.sources[id].n}</p>{" "}
+                    <p className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">{label} · {apercu.sources[id].erreur ? "recherche trop longue, la veille la fera" : <>{apercu.sources[id].plus ? "plus de " : apercu.sources[id].approche ? "environ " : ""}{apercu.sources[id].n}</>}</p>{" "}
                     {apercu.sources[id].exemples.map((x, i) => (
                       <div key={i} className="mt-1.5 rounded-xl bg-background p-3 text-[12.5px] leading-snug">
                         <p className="font-bold text-foreground">{x.url ? <a href={x.url} target="_blank" rel="noopener noreferrer" className="hover:underline">{x.titre} <ExternalLink size={11} className="inline" /></a> : x.titre}</p>{" "}

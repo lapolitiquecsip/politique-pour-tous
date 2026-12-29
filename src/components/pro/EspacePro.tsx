@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Bell, Check, MessageSquareQuote, Network, Search, Sparkles, FileCheck2, FilePenLine, Landmark, LayoutDashboard, Mail, MapPin, Newspaper, Rss, Settings, Star, Users } from "lucide-react";
+import { ArrowRight, Bell, Check, MessageSquareQuote, Network, Search, Sparkles, FileCheck2, FilePenLine, Landmark, LayoutDashboard, Mail, MapPin, Newspaper, Rss, Settings, Star, Users, BellRing } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { api } from "@/lib/api";
 import NotificationsFeed from "@/components/dashboard/NotificationsFeed";
@@ -153,7 +153,7 @@ export default function EspacePro({ userId, nbSuivis, suivis, onTutoriel }: {
 
 function Aujourdhui({ userId, nbSuivis, ouvrir }: { userId: string; nbSuivis: number; ouvrir: (id: IdOnglet) => void }) {
   const [prenom, setPrenom] = useState("");
-  const [prefs, setPrefs] = useState<{ emails: number; ville: boolean } | null>(null);
+  const [prefs, setPrefs] = useState<{ emails: number; ville: boolean; veilles: number } | null>(null);
   const [jo, setJo] = useState<{ date: string; n: number } | null>(null);
   const [com, setCom] = useState<{ date: string; n: number } | null>(null);
   const [amdt, setAmdt] = useState<{ n: number; depuis: string | null } | null>(null);
@@ -162,8 +162,10 @@ function Aujourdhui({ userId, nbSuivis, ouvrir }: { userId: string; nbSuivis: nu
     let vivant = true;
     supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle()
       .then(({ data }) => { if (vivant) setPrenom(String(data?.display_name || "").split(" ")[0]); });
-    supabase.from("user_preferences").select("abonnements_pro, city").eq("user_id", userId).maybeSingle()
-      .then(({ data }) => { if (vivant) setPrefs({ emails: Object.values((data?.abonnements_pro as Record<string, string>) || {}).filter(v => v && v !== "aucun").length, ville: !!data?.city }); });
+    Promise.all([
+      supabase.from("user_preferences").select("abonnements_pro, city").eq("user_id", userId).maybeSingle(),
+      supabase.from("veilles").select("id", { count: "exact", head: true }).eq("user_id", userId),
+    ]).then(([{ data }, { count }]) => { if (vivant) setPrefs({ emails: Object.values((data?.abonnements_pro as Record<string, string>) || {}).filter(v => v && v !== "aucun").length, ville: !!data?.city, veilles: count ?? 0 }); });
     api.getJorfEditions(1).then((r: any[]) => { if (vivant && r?.[0]) setJo({ date: r[0].date, n: r[0].text_count }); }).catch(() => {});
     api.getCommissionDays(80).then(r => { if (vivant && r[0]) setCom({ date: r[0].date, n: r[0].total }); }).catch(() => {});
     let visite: string | null = null;
@@ -175,6 +177,7 @@ function Aujourdhui({ userId, nbSuivis, ouvrir }: { userId: string; nbSuivis: nu
   }, [userId]);
 
   const etapes = prefs ? [
+    { fait: prefs.veilles > 0, titre: "Créez votre première veille", texte: "Une phrase suffit : amendements, commissions, débats et Journal officiel sont surveillés chaque heure.", action: "Créer", Icone: BellRing, aller: () => ouvrir("veilles") },
     { fait: prefs.emails > 0, titre: "Choisissez vos e-mails", texte: "Commissions, lois, JO, élus, Europe, territoire : chaque jour ou chaque semaine.", action: "Choisir", Icone: Mail, aller: () => { ouvrir("preferences"); setTimeout(() => document.getElementById("emails-pro")?.scrollIntoView({ block: "start" }), 450); } },
     { fait: nbSuivis > 0, titre: "Suivez vos élus", texte: "Leurs votes arrivent dans vos alertes et vos e-mails.", action: "Trouver un élu", Icone: Users, href: "/deputes" },
     { fait: prefs.ville, titre: "Indiquez votre commune", texte: "Pour l'actualité de votre territoire et les textes qui vous concernent.", action: "Renseigner", Icone: MapPin, aller: () => { ouvrir("preferences"); setTimeout(() => document.getElementById("profil")?.scrollIntoView({ block: "start" }), 450); } },

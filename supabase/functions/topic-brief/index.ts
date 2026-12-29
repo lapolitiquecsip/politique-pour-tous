@@ -91,7 +91,9 @@ const MODELES = (Deno.env.get("LLM_FREE_MODELS") ??
   .split(",").map(m => m.trim()).filter(Boolean);
 
 /** Temps laissé à chaque modèle avant de passer au suivant. */
-const DELAI_MODELE_MS = Number(Deno.env.get("TOPIC_BRIEF_MODEL_TIMEOUT_MS") ?? 75000);
+const DELAI_MODELE_MS = Number(Deno.env.get("TOPIC_BRIEF_MODEL_TIMEOUT_MS") ?? 45000);
+/** Temps laissé à toute la cascade : la fonction est coupée vers 150 s, il faut garder de quoi répondre. */
+const DELAI_TOTAL_MS = 95000;
 
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -138,11 +140,13 @@ async function demander(systeme: string, utilisateur: string): Promise<{ texte: 
   );
 
   let derniere = "";
+  const debut = Date.now();
   let aRejouer = MODELES;
   for (let passage = 0; passage < 2 && aRejouer.length; passage++) {
     if (passage) await pause(2500);
     const surcharges: string[] = [];
     for (const modele of aRejouer) {
+      if (Date.now() - debut > DELAI_TOTAL_MS) break;
       try {
         let r = await appeler(modele, true);
         if (r.status === 400) r = await appeler(modele, false);
@@ -730,20 +734,34 @@ serve(async (req) => {
         : `${entete}\n    ${note.replace(/\s+/g, " ")}`;
     }).join("\n\n");
 
-    const { texte, modele } = await demander(
+    // Modèles gratuits saturés : l'abonné ne doit jamais recevoir une erreur. On sert la
+    // dernière synthèse connue en le disant, sinon les documents officiels, sans résumé.
+    // Rien n'est conservé dans ce cas : la prochaine demande retentera la synthèse.
+    const secours = () => {
+      if (connu && (connu.brief as { format?: number })?.format === FORMAT) return json({ ...connu, cached: true, verifie_le: verifieLe, secours: "ancienne" });
+      return json({
+        slug, keyword: mot, cached: false, verifie_le: verifieLe, generated_at: new Date().toISOString(), secours: "documents",
+        counts: { ...counts, ...coverage, total_trouves: sources.length },
+        brief: { format: FORMAT, sujet: mot, chiffres_cles: [], textes_cles: [], regles: [], aides: [], en_cours: [], a_savoir: [], outils },
+        sources: retenues.map(s => ({ kind: s.kind, groupe: s.groupe, title: s.title, date: s.date, url: s.url, note: s.groupe === "texte" ? (s.note ?? null) : null, en_vigueur: s.en_vigueur ?? false })),
+      });
+    };
+    let reponse: { texte: string; modele: string };
+    try { reponse = await demander(
       SYSTEME,
       `DATE DU JOUR : ${aujourdhui}\n`
       + `Sujet demandé : « ${mot} »\n`
       + `\nPérimètre : les fiches pratiques décrivent le droit en vigueur à leur date de mise à jour. `
       + `Le Journal officiel conservé ici ne commence que le ${coverage.jorf_depuis ?? "?"} : il dit ce qui a changé récemment, pas tout le droit.\n`
       + `\nDOCUMENTS DISPONIBLES (${retenues.length} sur ${sources.length} trouvés) :\n\n${dossier}`,
-    );
+    ); } catch (e) { console.warn("topic-brief, secours :", (e as Error).message); return secours(); }
+    const { texte, modele } = reponse;
 
     let brut: Record<string, unknown>;
     try {
       brut = JSON.parse(texte.replace(/^```json\s*|\s*```$/g, ""));
     } catch {
-      return json({ error: "synthèse illisible, réessayez" }, 502);
+      return secours();
     }
 
     // Les renvois du modèle sont vérifiés un par un : un numéro qui ne désigne

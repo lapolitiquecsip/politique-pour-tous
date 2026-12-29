@@ -59,6 +59,8 @@ type Reponse = {
   /** Moment où les sources ont été revérifiées — à chaque demande, cache ou non. */
   verifie_le?: string;
   empty?: boolean; message?: string; error?: string;
+  /** Modèle de synthèse saturé : synthèse précédente, ou documents officiels seuls. */
+  secours?: "ancienne" | "documents";
 };
 
 const EXEMPLES = ["apprentissage", "panneau solaire", "prêt à taux zéro", "zone à faibles émissions", "rupture conventionnelle"];
@@ -276,6 +278,7 @@ export default function TopicBrief() {
       if (error) throw error;
       if (data?.error) { setErreur(data.error); return; }
       setRes(data ?? null);
+      if (data?.secours === "documents") setDocsOuverts(true);
     } catch (e) {
       // La fonction peut ne pas être déployée : le dire clairement plutôt que
       // de laisser un panneau muet.
@@ -438,7 +441,14 @@ export default function TopicBrief() {
                   {/* La garantie de fraîcheur, dite au lecteur : les sources sont
                       revérifiées à chaque demande, et la synthèse est refaite dès
                       qu'une fiche, un décret ou une loi a bougé. */}
-                  {res.verifie_le && (
+                  {res.secours && (
+                    <p className="mt-3 rounded-2xl bg-amber-500/10 p-3.5 text-[13px] leading-snug text-amber-100">
+                      {res.secours === "ancienne"
+                        ? `Le résumé automatique est très demandé en ce moment : voici la synthèse du ${dateCourte(res.generated_at)}. Relancez dans quelques minutes pour l'actualiser.`
+                        : "Le résumé automatique est très demandé en ce moment. Voici déjà tous les documents officiels sur ce sujet ; relancez dans quelques minutes pour la synthèse."}
+                    </p>
+                  )}{" "}
+                  {res.verifie_le && !res.secours && (
                     <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-3 py-1 text-[11px] font-bold text-emerald-200 ring-1 ring-inset ring-emerald-400/20">
                       <ShieldCheck size={12} className="shrink-0" />{" "}
                       Droit en vigueur vérifié le {dateCourte(res.verifie_le)} à {heure(res.verifie_le)}

@@ -21,6 +21,8 @@ const OUTILS = [
     inputSchema: { type: "object", properties: { requete: { type: "string" }, depuis, statut: { type: "string", enum: ["repondue", "attente"] } }, required: ["requete"] } },
   { name: "chercher_amendements", description: "Amendements déposés à l'Assemblée et au Sénat sur les textes en cours : auteur, groupe, article, sort, dispositif et exposé.",
     inputSchema: { type: "object", properties: { requete: { type: "string" }, depuis }, required: ["requete"] } },
+  { name: "chercher_votes", description: "Scrutins publics de l'Assemblée et du Sénat dont l'intitulé cite le sujet : résultat, décompte pour, contre, abstention.",
+    inputSchema: { type: "object", properties: { requete: { type: "string" }, depuis }, required: ["requete"] } },
   { name: "qui_pese", description: "Parlementaires les plus actifs sur un sujet : interventions en séance, questions, amendements déposés et adoptés, avec un score (1/1/2/5).",
     inputSchema: { type: "object", properties: { sujet: { type: "string" }, depuis }, required: ["sujet"] } },
   { name: "lobbying", description: "Représentants d'intérêts actifs sur un sujet d'après le répertoire de la HATVP : organisations, objets de leurs actions, décideurs publics ciblés.",
@@ -71,6 +73,7 @@ serve(async (req) => {
         nom === "chercher_debats" ? await D.debats(admin, a.requete, d, 10)
         : nom === "chercher_questions" ? await D.questions(admin, a.requete, d, a.statut || null, 10)
         : nom === "chercher_amendements" ? await D.amendements(admin, a.requete, d, 8)
+        : nom === "chercher_votes" ? await D.votes(admin, a.requete, d, 10)
         : nom === "qui_pese" ? await D.quiPese(admin, a.sujet, d, 15)
         : nom === "lobbying" ? await D.lobbying(admin, a.sujet, 10)
         : nom === "chercher_lois" ? await D.lois(admin, a.requete, 8)

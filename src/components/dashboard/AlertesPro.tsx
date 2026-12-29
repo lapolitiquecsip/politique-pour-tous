@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BellRing, Check, Loader2, MapPin, Plus, Search, X, Newspaper, Scale, ShieldCheck, UserRound, Mail, Mic, ScrollText, BookOpen, Star, Globe2, Vote, type LucideIcon } from "lucide-react";
+import { BellRing, Check, Loader2, MapPin, Plus, Search, X, Newspaper, Scale, ShieldCheck, UserRound, Mail, Mic, ScrollText, BookOpen, Star, Globe2, Vote, CalendarDays, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import ChaqueTexteVote from "@/components/dashboard/ChaqueTexteVote";
 
@@ -11,7 +11,7 @@ import ChaqueTexteVote from "@/components/dashboard/ChaqueTexteVote";
  * Une seule alerte « sur le moment » : un texte (vote final d'une loi, loi ou décret au
  * Journal officiel) qui peut vous concerner d'après votre profil. Le récap du samedi trie
  * l'important de la semaine. S'y ajoutent les e-mails à la carte : rubrique par rubrique,
- * le membre choisit de la recevoir chaque jour (19 h), chaque semaine (dimanche 18 h)
+ * le membre choisit de la recevoir chaque jour (7 h), chaque semaine (dimanche 18 h)
  * ou pas du tout — rien n'est coché d'office (user_preferences.abonnements_pro).
  */
 
@@ -35,6 +35,7 @@ const SENSIBLES: Kind[] = ["parti", "candidat", "amdt_groupe"];
 type Rythme = "aucun" | "quotidien" | "hebdo";
 const RUBRIQUES: { code: string; Icone: LucideIcon; titre: string; texte: string }[] = [
   { code: "commissions", Icone: Mic, titre: "Auditions et commissions", texte: "Le résumé de chaque audition et réunion de commission, Assemblée et Sénat." },
+  { code: "agenda", Icone: CalendarDays, titre: "Au Parlement", texte: "Les séances et réunions de commission à venir, à l'Assemblée et au Sénat." },
   { code: "textes", Icone: ScrollText, titre: "Lois, projets et propositions de loi", texte: "Les lois promulguées et chaque nouveau projet ou proposition de loi déposé." },
   { code: "jo", Icone: BookOpen, titre: "Journal officiel", texte: "La synthèse de chaque numéro, puis les lois, ordonnances et décrets expliqués." },
   { code: "elus", Icone: Star, titre: "Mes élus suivis", texte: "Leurs votes et l'actualité qui les cite, avec vos partis, ministères et candidats suivis." },
@@ -161,7 +162,7 @@ export default function AlertesPro({ userId }: { userId: string }) {
       <div id="emails-pro" className="mt-7 scroll-mt-32">
         <h3 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-white/60"><Mail size={13} /> Les rubriques, à la carte</h3>{" "}
         <p className="mt-1 text-[13px] leading-relaxed text-white/65">
-          Cochez ce que vous voulez recevoir. « Chaque jour » : un e-mail à 19 h ; « chaque semaine » : le dimanche à 18 h. Les rubriques au même rythme arrivent ensemble, et rien ne part s&apos;il n&apos;y a rien de nouveau.
+          Cochez ce que vous voulez recevoir. « Chaque jour » : un seul e-mail, à 7 h, vos sujets en premier ; « chaque semaine » : le dimanche à 18 h. Les rubriques au même rythme arrivent ensemble, et rien ne part s&apos;il n&apos;y a rien de nouveau.
           {nbChoisis > 0 && <strong className="font-bold text-white"> {nbChoisis} rubrique{nbChoisis > 1 ? "s" : ""} choisie{nbChoisis > 1 ? "s" : ""}.</strong>}
         </p>{" "}
         <ul className="mt-3 divide-y divide-white/[0.07] overflow-hidden rounded-3xl border border-white/10 bg-black/20">

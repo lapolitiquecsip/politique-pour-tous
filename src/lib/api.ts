@@ -1428,7 +1428,7 @@ export const api = {
     department?: string | null; city?: string | null; postal_code?: string | null;
     interests?: string[]; notify_email?: boolean; email_min_importance?: number;
     recap_hebdo?: boolean; perimetre?: string; rythmes?: Record<string, string>;
-    secteur?: string | null; logement?: string | null; enfants?: string | null; alertes_textes?: boolean; consentement_suivis?: string | null;
+    metier?: string | null; secteur?: string | null; logement?: string | null; enfants?: string | null; alertes_textes?: boolean; consentement_suivis?: string | null;
     abonnements_pro?: Record<string, string>;
   }) => {
     const { error } = await supabase.from('user_preferences').upsert(

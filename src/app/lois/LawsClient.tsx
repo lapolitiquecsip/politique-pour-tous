@@ -198,7 +198,7 @@ export default function LawsClient({ initialItems }: { initialItems: LoiListe[] 
 
             {chiffres && !recherche && (
               <Link href={`/presidentielles-2027/enjeux/${chiffres.slug}/`} className="mt-6 flex min-h-[56px] items-center gap-3 rounded-2xl bg-muted px-4 py-3 text-[15px] font-bold leading-snug text-foreground">
-                <span className="flex-1">{chiffres.nom} : les vrais chiffres et ce que disent les candidats</span>{" "}<ArrowRight size={19} className="shrink-0" />
+                <span className="flex-1">{chiffres.nom} : tout comprendre, chiffres et candidats</span>{" "}<ArrowRight size={19} className="shrink-0" />
               </Link>
             )}{" "}
             {!recherche && lois.length > 0 && <AlerteDomaine domaine={domaine ? categoryLabel(domaine) : null} />}{" "}

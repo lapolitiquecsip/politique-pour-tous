@@ -3,6 +3,7 @@ import type { CandidatQuiz, DonneesQuiz, QuestionQuiz } from "@/lib/quiz";
 import type { LegislativeListItem } from "@/lib/legislative";
 import { COLONNES, type Chiffre } from "./chiffres";
 import type { Domaine } from "./domaines";
+import type { ArgumentsDebat, DossierSujet, QuestionSujet } from "./dossier";
 
 /**
  * Lectures faites À LA CONSTRUCTION du site (une seule fois par processus : la promesse est gardée). Tout arrive donc
@@ -69,4 +70,25 @@ export async function debatDe(d: Domaine): Promise<Debat> {
   const z = await lireQuiz(), nums = new Set(d.questions);
   const questions = d.questions.map((n) => z.questions.find((q) => q.num === n)).filter((q): q is QuestionQuiz => !!q);
   return { questions, candidats: z.candidats.map((c) => ({ ...c, positions: c.positions.filter((p) => nums.has(p.q)) })).filter((c) => c.positions.length) };
+}
+
+/** Espaces insécables avant « ? : ; ! » et les unités : jamais un signe seul en début de ligne. */
+const typo = <T,>(x: T): T => (typeof x === "string" ? (/^https?:/.test(x) ? x : x.replace(/ (?=[?!:;»%€])/g, "\u00a0").replace(/« /g, "«\u00a0").replace(/(\d) (?=\d{3}(?!\d)|milliard|million|euro)/g, "$1\u00a0")) : Array.isArray(x) ? x.map(typo) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typo(v)])) : x) as T;
+const lireDossiers = garder(async () => {
+  const { data, error } = await supabase.from("enjeux_dossiers").select("slug, contenu, maj_le");
+  if (error) throw error;
+  return new Map((data as { slug: string; contenu: DossierSujet; maj_le: string }[]).map((x) => [x.slug, { ...x, contenu: typo(x.contenu) }]));
+});
+export async function dossierDe(d: Domaine): Promise<{ dossier: DossierSujet | null; maj: string | null; args: Record<number, ArgumentsDebat> }> {
+  const M = await lireDossiers(), args: Record<number, ArgumentsDebat> = {};
+  for (const { contenu: c } of M.values()) for (const a of c.arguments ?? []) if (d.questions.includes(a.num)) {
+    const plein = (L: typeof a.pour) => L.map((x) => ({ qui: x.qui, texte: x.texte, ...c.sources[x.s] }));
+    args[a.num] = { pour: plein(a.pour), contre: plein(a.contre) };
+  }
+  const x = M.get(d.slug);
+  return { dossier: x?.contenu ?? null, maj: x?.maj_le ?? null, args };
+}
+/** Toutes les questions expliquées, pour la recherche du sommaire. */
+export async function toutesLesQuestions(): Promise<QuestionSujet[]> {
+  return [...(await lireDossiers())].flatMap(([slug, x]) => x.contenu.questions.map((q, i) => ({ slug, i, q: q.q })));
 }

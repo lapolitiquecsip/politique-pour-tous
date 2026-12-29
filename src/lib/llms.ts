@@ -48,7 +48,7 @@ const RUBRIQUES: [string, string, string][] = [
   ["Le gouvernement et l'exécutif", "/executif/", "Le président de la République, le Premier ministre, les ministres et leurs ministères."],
   ["Le budget de l'État (PLF 2027)", "/executif/plf/", "Le projet de loi de finances pour 2027 décrypté, comparé aux budgets 2024, 2025 et 2026."],
   ["Politique locale", "/local/", "Communes, départements, régions : élus locaux, budgets et fiscalité."],
-  ["Les vrais chiffres de la France, sujet par sujet", "/presidentielles-2027/enjeux/", "20 sujets (pouvoir d'achat, santé, climat, immigration, dette…) : chiffres officiels datés et sourcés, évolution, comparaison européenne et positions des candidats à la présidentielle."],
+  ["Tout comprendre avant la présidentielle, sujet par sujet", "/presidentielles-2027/enjeux/", "20 sujets (pouvoir d'achat, santé, climat, immigration, dette…) : fonctionnement, histoire, chiffres officiels sourcés, comparaison européenne, arguments pour et contre, questions fréquentes et positions des candidats à la présidentielle."],
   ["Présidentielle 2027", "/presidentielles-2027/", "Les candidats, leurs programmes comparés enjeu par enjeu, les sondages et la campagne."],
   ["Promesses tenues ou non", "/promesses/", "Le suivi des engagements de campagne."],
   ["Calendrier parlementaire", "/calendrier/", "Les séances, votes et échéances à venir."],

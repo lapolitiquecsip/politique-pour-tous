@@ -883,7 +883,7 @@ function CandidatesContent() {
             </Link>
             <Link href="/presidentielles-2027/enjeux/" onClick={() => void mesurerAction("enjeux_lien_presidentielle")}
               className="flex min-h-[92px] flex-col justify-between rounded-2xl border-2 border-primary bg-card p-3.5 text-foreground transition hover:bg-muted">
-              <TrendingUp size={20} /><span className="mt-2 text-[15px] font-black leading-tight">Les vrais chiffres, sujet par sujet</span>
+              <TrendingUp size={20} /><span className="mt-2 text-[15px] font-black leading-tight">Tout comprendre, sujet par sujet</span>
             </Link>
           </div>{" "}
           {/* Onglets Candidats / Positions / Enjeux / Dynamiques */}

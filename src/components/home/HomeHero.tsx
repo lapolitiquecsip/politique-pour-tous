@@ -21,7 +21,7 @@ import { lienPaiementStripe } from "@/lib/utils";
 const ACTIONS: { href: string; Icone: LucideIcon; titre: string; texte: string; ton: string }[] = [
   // 14/12/2026 : « Trouver mon député » est devenu le champ code postal juste au-dessus (VotreDepute) ;
   // sa case revient à la présidentielle, la rubrique la plus lue après l'accueil (14 % des vues).
-  { href: "/presidentielles-2027", Icone: Vote, titre: "Présidentielle 2027", texte: "Les candidats face aux vrais chiffres, sujet par sujet",
+  { href: "/presidentielles-2027", Icone: Vote, titre: "Présidentielle 2027", texte: "Tout comprendre avant de voter, sujet par sujet",
     ton: "from-violet-500 to-fuchsia-600" },
   // 29/12/2026 : retour vers /lois, refaite pour le téléphone (domaines, liste verticale).
   { href: "/lois/", Icone: ScrollText, titre: "Comprendre une loi", texte: "Les dernières lois votées, domaine par domaine",

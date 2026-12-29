@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, X } from "lucide-react";
 import { mesurerAction } from "@/lib/mesure";
 import type { DossierSujet, IdeeRecue } from "@/lib/enjeux/dossier";
-import { H2, H3, Source, Texte, Volet } from "./Comprendre";
+import { H2, H3, Lecture, Source, Texte, Volet } from "./Comprendre";
 
 /**
  * Le niveau avancé d'un sujet (29/12/2026) : idées reçues vérifiées, mécanismes de spécialiste, état des connaissances,
@@ -47,7 +47,7 @@ export function Expert({ d }: { d: DossierSujet }) {
     <>
       <h2 className={H2}>Niveau expert</h2>
       <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Ce que les spécialistes regardent, et que les slogans oublient.</p>
-      <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">{(d.expert ?? []).map((x, i) => <Volet key={i} titre={x.titre} ouvert={i === 0} onOuvrir={() => void mesurerAction("enjeu_expert")}><Texte mots={d.mots}>{x.texte}</Texte><Source d={d} s={x.s} /></Volet>)}</div>
+      <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">{(d.expert ?? []).map((x, i) => <Volet key={i} titre={x.titre} ouvert={i === 0} onOuvrir={() => void mesurerAction("enjeu_expert")}><Lecture mots={d.mots}>{x.texte}</Lecture><Source d={d} s={x.s} /></Volet>)}</div>
       {savoir.length > 0 && <><h3 id="savoir" className={H3}>Ce qu&apos;on sait vraiment</h3>
         <div className="space-y-6">{ETATS.map(([k, titre, trait]) => { const L = savoir.filter((x) => x.statut === k); return L.length > 0 && (
           <div key={k}><h4 className="text-[17px] font-black text-foreground">{titre}</h4>

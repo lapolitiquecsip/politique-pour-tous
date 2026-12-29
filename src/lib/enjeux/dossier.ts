@@ -19,6 +19,8 @@ export type DossierSujet = {
   avenir: (S & { quand: string; fin?: string; texte: string })[];
   arguments: Arguments[];
   /** Le niveau avancé, ajouté sujet par sujet : absent tant qu'il n'est pas vérifié. */
+  enjeux?: (S & { titre: string; texte: string })[];
+  monde?: (S & { pays: string; texte: string })[];
   idees?: IdeeRecue[];
   expert?: (S & { titre: string; texte: string })[];
   savoir?: (S & { statut: "etabli" | "debattu" | "inconnu"; texte: string })[];

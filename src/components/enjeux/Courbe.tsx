@@ -40,7 +40,7 @@ export default function Courbe({ c }: { c: Chiffre }) {
   return (
     <figure className="mt-3">
       <div className="flex min-h-[20px] flex-wrap items-center gap-x-4 gap-y-1 text-[13px]" aria-live="polite">
-        <span className="inline-flex items-center gap-1.5 text-foreground"><i className="h-[3px] w-4 rounded bg-primary" /><b>{c.code.startsWith("om_") ? "" : "France "}{enTexte(c, pt.value)}</b><span className="text-muted-foreground">{pt.period === c.period ? c.period_label ?? periode(pt.period) : periode(pt.period)}</span></span>
+        <span className="inline-flex items-center gap-1.5 text-foreground"><i className="h-[3px] w-4 rounded bg-[var(--sujet)]" /><b>{c.code.startsWith("om_") ? "" : "France "}{enTexte(c, pt.value)}</b><span className="text-muted-foreground">{pt.period === c.period ? c.period_label ?? periode(pt.period) : periode(pt.period)}</span></span>
         {g.ue.length > 1 && <span className="inline-flex items-center gap-1.5 text-muted-foreground"><i className="h-[3px] w-4 rounded bg-slate-400" />Moyenne UE{ueIci ? <b className="text-foreground">{nombre(ueIci.value)}</b> : null}</span>}
       </div>
       <div ref={boite} className="relative mt-1 touch-pan-y select-none" tabIndex={0} role="group" aria-labelledby={titre}
@@ -51,11 +51,13 @@ export default function Courbe({ c }: { c: Chiffre }) {
           {[g.maxi, g.mini].map((v, k) => <line key={k} x1={0} x2={W} y1={y(v)} y2={y(v)} className="stroke-border" strokeWidth={1} />)}
           {zero && <line x1={0} x2={W} y1={y(0)} y2={y(0)} className="stroke-muted-foreground/50" strokeWidth={1} />}
           {g.but && <line x1={0} x2={W} y1={y(g.but.valeur)} y2={y(g.but.valeur)} className="stroke-amber-600 dark:stroke-amber-400" strokeWidth={1.5} strokeDasharray="5 4" />}
+          <defs><linearGradient id={`${titre}a`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--sujet)" stopOpacity={0.32} /><stop offset="1" stopColor="var(--sujet)" stopOpacity={0} /></linearGradient></defs>
+          {!zero && <path d={`${trace(g.fr)}L${x(g.fr[der].period).toFixed(1)} ${y(g.mini).toFixed(1)}L${x(g.fr[0].period).toFixed(1)} ${y(g.mini).toFixed(1)}Z`} fill={`url(#${titre}a)`} className="aire-courbe" />}
           {g.ue.length > 1 && <path d={trace(g.ue)} fill="none" className="stroke-slate-400" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
-          <path d={trace(g.fr)} fill="none" className="stroke-primary" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-          {g.fr.length <= 6 && g.fr.map((p) => <circle key={p.period} cx={x(p.period)} cy={y(p.value)} r={3} className="fill-primary" />)}
+          <path d={trace(g.fr)} fill="none" className="trace-courbe stroke-[var(--sujet)]" pathLength={1} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+          {g.fr.length <= 6 && g.fr.map((p) => <circle key={p.period} cx={x(p.period)} cy={y(p.value)} r={3} className="fill-[var(--sujet)]" />)}
           {vu !== null && <line x1={x(pt.period)} x2={x(pt.period)} y1={HAUT} y2={H - BAS} className="stroke-foreground/40" strokeWidth={1} />}
-          <circle cx={x(pt.period)} cy={y(pt.value)} r={5} className="fill-primary stroke-card" strokeWidth={2} />
+          <circle cx={x(pt.period)} cy={y(pt.value)} r={5} className="fill-[var(--sujet)] stroke-card" strokeWidth={2} />
         </svg>
         <span className="pointer-events-none absolute left-0 top-0 bg-card/80 pr-1 text-[12px] leading-none text-muted-foreground">{nombre(g.maxi, Math.abs(g.maxi) < 10 ? 1 : 0)}</span>
         <span className="pointer-events-none absolute left-0 bg-card/80 pr-1 text-[12px] leading-none text-muted-foreground" style={{ top: y(g.mini) - 14 }}>{nombre(g.mini, Math.abs(g.mini) < 10 ? 1 : 0)}</span>

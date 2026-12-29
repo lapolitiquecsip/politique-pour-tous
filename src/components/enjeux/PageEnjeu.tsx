@@ -8,17 +8,20 @@ import { supabase } from "@/lib/supabase";
 import { mesurerAction } from "@/lib/mesure";
 import { calculer } from "@/lib/quiz";
 import { DOMAINES, GROUPES, domaineDe } from "@/lib/enjeux/domaines";
-import { COLONNES, type Chiffre } from "@/lib/enjeux/chiffres";
+import { COLONNES, evolution, valeur, type Chiffre } from "@/lib/enjeux/chiffres";
+import { fond, teintes } from "@/lib/enjeux/couleurs";
 import type { ArgumentsDebat, DossierSujet } from "@/lib/enjeux/dossier";
 import type { Debat, LoiCourte, ParCandidat } from "@/lib/enjeux/donnees";
 import FaceAFace from "@/components/quiz/FaceAFace";
 import CarteChiffre from "./CarteChiffre";
 import { Ailleurs, Avenir, Comprendre, Essentiel, H2, Questions, Sommaire } from "./Comprendre";
 import DebatSujet from "./DebatSujet";
+import Europe from "./Europe";
 import { Expert, TestNiveau, VraiFaux } from "./Expert";
 import IconeSujet from "./IconeSujet";
 import PremiumSujet from "./PremiumSujet";
 import PropositionsSujet from "./PropositionsSujet";
+import { collee, Objet, unite } from "./TuileSujet";
 
 /**
  * Une page par sujet (28/12/2026) : les chiffres officiels, puis ce que disent les candidats, puis les lois votées.
@@ -65,17 +68,23 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
   };
   const i = DOMAINES.indexOf(d), avant = DOMAINES[(i - 1 + DOMAINES.length) % DOMAINES.length], apres = DOMAINES[(i + 1) % DOMAINES.length];
   const VUS = dossier ? 3 : 6, montres = tous ? liste : liste.slice(0, VUS);
+  const tete = liste[0], bouge = tete && evolution(tete), europe = liste.filter((c) => (c.ue?.pays.length ?? 0) > 3);
   const page = (
     <div className={`mx-auto w-full max-w-3xl px-4 pb-20 pt-4 md:pt-10 ${dossier ? "lg:mx-0" : ""}`}>
       <Link href="/presidentielles-2027/enjeux/" className="inline-flex min-h-[40px] items-center gap-1.5 text-[14px] font-bold text-muted-foreground"><ArrowLeft size={16} /> Tous les sujets</Link>
       <header className="mt-1">
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="font-staatliches text-[46px] uppercase leading-[0.9] tracking-tight text-foreground md:text-7xl">{d.nom}</h1>
-          <button type="button" onClick={partager} aria-label="Partager cette page" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground"><Share2 size={18} /></button>
+        <div className={`relative isolate flex min-h-[330px] flex-col overflow-hidden rounded-3xl bg-gradient-to-br p-5 text-white shadow-lg md:min-h-[380px] md:p-8 ${fond(slug)}`}>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="font-staatliches min-w-0 text-[43px] uppercase leading-[0.88] min-[390px]:text-[50px] tracking-tight md:text-[88px]">{d.nom}</h1>
+            <button type="button" onClick={partager} aria-label="Partager cette page" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur"><Share2 size={18} /></button>
+          </div>
+          <p className="mt-2 max-w-[34ch] text-[18px] font-semibold leading-snug md:text-[21px]">{collee(d.accroche)}</p>
+          <Objet slug={slug} vite className="ha-float absolute -bottom-2 -right-2 -z-10 h-[164px] w-[164px] min-[390px]:h-[190px] min-[390px]:w-[190px] md:bottom-1 md:right-3 md:h-[280px] md:w-[280px]" />
+          {tete && <a href={`#${tete.code}`} className="mt-auto block max-w-[52%] pt-6"><span className="flex flex-wrap items-baseline gap-x-1.5"><span className={`font-staatliches leading-[0.85] tabular-nums ${valeur(tete, tete.value).n.length > 5 ? "text-[50px] md:text-[84px]" : "text-[68px] md:text-[104px]"}`}>{valeur(tete, tete.value).n}</span><span className="text-[19px] font-extrabold md:text-[24px]">{unite(tete, valeur(tete, tete.value).u)}</span></span>
+            <span className="mt-1.5 block text-[14px] font-semibold leading-snug md:text-[16px]">{collee(`${tete.label}${bouge ? `, ${bouge.texte.replace(/ \(.*\)$/, "")}` : ""}`)}</span></a>}
         </div>
         {copie && <p role="status" className="mt-1 text-right text-[13px] font-bold text-foreground">Lien copié</p>}
-        <p className="mt-2 text-[17px] leading-snug text-muted-foreground">{d.accroche}</p>
-        <label className="relative mt-4 block">
+        <label className="relative mt-3 block">
           <span className="sr-only">Changer de sujet</span>
           <select value={slug} onChange={(e) => router.push(`/presidentielles-2027/enjeux/${e.target.value}/`)} className="min-h-[50px] w-full appearance-none rounded-2xl border border-border bg-card pl-4 pr-10 text-[16px] font-bold text-foreground">
             {GROUPES.map((g) => <optgroup key={g} label={g}>{DOMAINES.filter((x) => x.groupe === g).map((x) => <option key={x.slug} value={x.slug}>{x.nom}</option>)}</optgroup>)}
@@ -84,10 +93,11 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
         </label>
       </header>
 
-      {dossier && <Essentiel d={dossier} />}
+      {dossier && <Essentiel d={dossier} slug={slug} />}
       {rubriques.length > 1 && (
         <nav aria-label="Dans cette page" className={`sticky top-16 z-20 -mx-4 mt-4 border-b border-border bg-background/95 px-4 backdrop-blur ${dossier ? "lg:hidden" : ""}`}>
-          <div className="scrollbar-hide relative -mx-4 flex overflow-x-auto px-4">{rubriques.map(([k, t]) => <a key={k} id={`onglet-${k}`} href={`#${k}`} aria-current={actif === k ? "true" : undefined} className={`flex min-h-[48px] flex-auto items-center justify-center whitespace-nowrap border-b-[3px] px-2 text-center text-[14px] min-[400px]:text-[15px] font-bold ${actif === k ? "border-accent text-foreground" : "border-transparent text-muted-foreground"}`}>{t}</a>)}</div>
+          <div className="scrollbar-hide relative -mx-4 flex overflow-x-auto px-4">{rubriques.map(([k, t]) => <a key={k} id={`onglet-${k}`} href={`#${k}`} aria-current={actif === k ? "true" : undefined} className={`flex min-h-[48px] flex-auto items-center justify-center whitespace-nowrap border-b-[3px] px-2 text-center text-[14px] min-[400px]:text-[15px] font-bold ${actif === k ? "border-[var(--sujet)] text-foreground" : "border-transparent text-muted-foreground"}`}>{t}</a>)}</div>
+          <i aria-hidden className="barre-lecture absolute inset-x-0 -bottom-px block h-[3px] bg-[var(--sujet)] opacity-60" />
         </nav>
       )}
 
@@ -98,6 +108,7 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
         <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Uniquement des sources officielles, datées et vérifiables. Touchez un chiffre pour voir son évolution et la comparaison avec nos voisins.</p>
         <ul className="mt-4 grid gap-3">{montres.map((c, k) => <CarteChiffre key={c.code} c={c} ouvert={k === 0} />)}</ul>
         {!tous && liste.length > VUS && <button type="button" onClick={() => setTous(true)} className="mt-3 flex min-h-[50px] w-full items-center justify-center rounded-2xl border border-border bg-card text-[15px] font-bold text-foreground">Voir les {liste.length - VUS} autres chiffres</button>}
+        {europe.length > 0 && <Europe key={slug} L={europe} />}
         {dossier && <Ailleurs d={dossier} />}
       </section>
 
@@ -141,5 +152,5 @@ export default function PageEnjeu({ slug, initiaux, debat, propositions, lois, d
       <p className="mt-6 text-[13px] leading-relaxed text-muted-foreground">Même méthode pour tous les sujets et tous les candidats : chaque explication renvoie à sa source{maj ? ` (dossier relu le ${jour(maj)})` : ""}, chaque chiffre vient d&apos;un organisme public, les évolutions sont calculées automatiquement, et chaque position renvoie à un programme, un vote ou une déclaration. Une erreur ? <Link href="/contact/" className="underline">Écrivez-nous</Link>.</p>
     </div>
   );
-  return dossier ? <div className="mx-auto max-w-[1080px] lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10 lg:px-6"><Sommaire d={dossier} rubriques={rubriques} actif={actif} />{page}</div> : page;
+  return dossier ? <div style={teintes(slug)} className="sujet mx-auto max-w-[1080px] lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10 lg:px-6"><Sommaire d={dossier} rubriques={rubriques} actif={actif} europe={europe.length > 0} />{page}</div> : <div style={teintes(slug)} className="sujet">{page}</div>;
 }

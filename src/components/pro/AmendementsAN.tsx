@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ExternalLink, FilePenLine, Loader2, Search, Users, X } from "lucide-react";
+import { ChevronDown, ExternalLink, Loader2, Search, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import SuivreBouton from "@/components/shared/SuivreBouton";
 import VoteAmendement from "@/components/votes/VoteAmendement";
@@ -112,7 +112,7 @@ function Carte({ a, nouveau, chambre }: { a: Amendement; nouveau: boolean; chamb
   );
 }
 
-export default function AmendementsAN() {
+export default function AmendementsAN({ initial = "" }: { initial?: string } = {}) {
   const [chambre, setChambre] = useState<Chambre>("an");
   const senat = chambre === "senat";
   const [textes, setTextes] = useState<Texte[]>([]);
@@ -122,7 +122,7 @@ export default function AmendementsAN() {
   // Lien depuis la fiche d'un député (« Ses amendements ») : ses seuls amendements.
   const [depute, setDepute] = useState("");
   const [sort, setSort] = useState("");
-  const [saisie, setSaisie] = useState("");
+  const [saisie, setSaisie] = useState(initial);
   const [recherche, setRecherche] = useState("");
   const [liste, setListe] = useState<Amendement[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -202,27 +202,15 @@ export default function AmendementsAN() {
   const select = "w-full min-h-[44px] appearance-none rounded-xl border border-white/10 bg-white/5 px-3.5 text-sm font-medium text-white focus:border-fuchsia-400/50 focus:outline-none [&>option]:bg-slate-900";
 
   return (
-    <section className="overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.03] p-5 shadow-2xl shadow-black/40 md:rounded-[2.5rem] md:p-8">
-      <div className="flex flex-wrap items-start gap-4">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/30"><FilePenLine size={22} /></span>{" "}
-        <div className="min-w-0 flex-1">
-          <h2 className="font-staatliches text-3xl uppercase leading-none tracking-tight text-white">Amendements <span className="text-sky-300">en temps réel</span></h2>{" "}
-          <p className="mt-1 text-sm leading-relaxed text-white/65">
-            {senat
-              ? "Les amendements déposés au Sénat, en séance et en commission, avec leur sort et le vote quand il y a eu un scrutin public. Relevés chaque jour dans la base officielle du Sénat."
-              : <>Tous les amendements déposés à l&apos;Assemblée sur les textes en discussion, en séance et en commission, avec leur sort. Relevés toutes les heures.</>}
-            {derniere && <span className="text-white/50"> Amendement le plus récent : {quand(derniere)}.</span>}
-          </p>
-        </div>
-      </div>{" "}
-
-      <div className="mt-6 inline-flex gap-1 rounded-2xl border border-white/10 bg-black/20 p-1" role="group" aria-label="Chambre">
+    <section className="carte-pro p-4 md:p-6">
+      <div className="inline-flex gap-1 rounded-2xl border border-white/10 bg-black/20 p-1" role="group" aria-label="Chambre">
         {([["an", "Assemblée nationale"], ["senat", "Sénat"]] as [Chambre, string][]).map(([c, l]) => (
           <button key={c} type="button" onClick={() => basculer(c)} aria-pressed={chambre === c}
-            className={`min-h-[40px] rounded-xl px-4 text-[13px] font-black transition ${chambre === c ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white" : "text-white/60 hover:text-white"}`}>{l}</button>
+            className={`min-h-[40px] rounded-xl px-4 text-[13px] font-black transition ${chambre === c ? "bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white" : "text-white/60 hover:text-white"}`}>{l}</button>
         ))}
       </div>{" "}
 
+      <p className="mt-2 text-[13px] text-white/60">{senat ? "Relevés chaque jour dans la base officielle du Sénat." : "Relevés toutes les heures à l'Assemblée."}{derniere && ` Amendement le plus récent : ${quand(derniere).replace(/\.$/, "")}.`}</p>{" "}
       <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <label className="col-span-2 block">
           <span className="sr-only">Texte</span>

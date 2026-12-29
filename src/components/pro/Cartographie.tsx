@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Briefcase, ExternalLink, Loader2, Network, Search, X } from "lucide-react";
+import { Briefcase, ExternalLink, Loader2, Search, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { telechargerCsv } from "@/lib/csv";
 import BoutonCsv from "./BoutonCsv";
+import Idees from "./Idees";
 
 /**
  * Qui pèse sur ce sujet (Pro) : les parlementaires les plus actifs sur un sujet, d'après ce qu'ils
@@ -21,8 +22,8 @@ type Cosignature = { chambre: string; slug: string; groupe: string | null; cosig
 const PERIODES: [string, string][] = [["90", "3 mois"], ["365", "12 mois"], ["", "Depuis 2024"]];
 const plat = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export default function Cartographie() {
-  const [saisie, setSaisie] = useState("");
+export default function Cartographie({ initial = "" }: { initial?: string } = {}) {
+  const [saisie, setSaisie] = useState(initial);
   const [q, setQ] = useState("");
   const [periode, setPeriode] = useState("365");
   const [acteurs, setActeurs] = useState<Acteur[] | null>(null);
@@ -79,11 +80,9 @@ export default function Cartographie() {
   const max = acteurs?.[0]?.score || 1;
 
   return (
-    <section className="rounded-[2rem] border border-border bg-card p-5 md:p-7">
-      <h2 className="flex items-center gap-2 font-staatliches text-3xl uppercase leading-none tracking-tight text-foreground"><Network size={22} className="text-violet-600" /> Qui pèse sur ce sujet</h2>{" "}
-      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-        Les parlementaires les plus actifs sur un sujet, d&apos;après leurs actes : interventions en séance, questions au Gouvernement, amendements déposés et adoptés.
-        Score : 1 point par intervention ou question, 2 par amendement, 5 par amendement adopté. Puis le poids de chaque groupe, et qui cosigne avec qui.
+    <section className="carte-pro p-4 md:p-6">
+      <p className="max-w-3xl text-[13.5px] leading-relaxed text-muted-foreground">
+        Score : 1 point par intervention ou question, 2 par amendement, 5 par amendement adopté.
       </p>{" "}
 
       <div className="mt-5 flex flex-col gap-2 sm:flex-row">
@@ -101,7 +100,8 @@ export default function Cartographie() {
         </div>
       </div>{" "}
 
-      {q.length < 3 ? <p className="mt-6 rounded-2xl bg-muted p-6 text-center text-sm text-muted-foreground">Tapez un sujet pour voir qui le porte au Parlement.</p>
+      {q.length < 3 ? <Idees titre="Quelques sujets pour essayer :" sujets={["logement social", "titre-restaurant", "éolien or photovoltaïque", "Ehpad"]} choisir={setSaisie}
+          apports={[["Les plus actifs", "Députés et sénateurs classés d'après leurs interventions, questions et amendements."], ["Le poids des groupes", "La part de chaque groupe politique dans l'activité sur ce sujet."], ["Les alliances", "Qui signe des amendements avec qui."], ["Le lobbying", "Les organisations déclarées à la HATVP et les responsables qu'elles visent."]]} />
         : charge ? <div role="status" className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground"><Loader2 className="animate-spin text-violet-600" /> <span>Lecture des débats, questions et amendements… quelques secondes sur un sujet large.</span></div>
         : erreur ? <p className="mt-6 rounded-2xl bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-200">Le calcul n&apos;a pas abouti. Vérifiez la formulation et réessayez.</p>
         : acteurs && !acteurs.length ? <p className="mt-6 rounded-2xl bg-muted p-6 text-center text-sm text-muted-foreground">Aucun parlementaire n&apos;a agi sur ce sujet pendant la période.</p>
@@ -117,7 +117,7 @@ export default function Cartographie() {
             ["Organisation", "Catégorie", "Activités déclarées", "Dernière déclaration", "Objets", "Responsables visés", "Fiche HATVP"],
             lobbies.map(l => [l.organisation, l.categorie, l.activites, l.derniere, (l.objets || []).join(" | "), (l.cibles || []).join(" | "), l.url]))} />
         </div>
-        <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_300px]">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <ol className="space-y-2">
             {acteurs.slice(0, 30).map((a, i) => {
               const al = allies.get(a.slug) || [];
@@ -130,7 +130,7 @@ export default function Cartographie() {
                     <span className="ml-auto shrink-0 font-black tabular-nums text-foreground">{a.score}</span>
                   </div>{" "}
                   {/* Barre : interventions, amendements, adoptés. */}
-                  <div className="ml-8 mt-1.5 flex h-2 overflow-hidden rounded-full bg-muted" style={{ width: `${Math.max(8, (a.score / max) * 100)}%` }} aria-hidden>
+                  <div className="ml-8 mt-1.5 flex h-2 overflow-hidden rounded-full bg-muted" style={{ width: `calc((100% - 2rem) * ${Math.max(0.08, a.score / max)})` }} aria-hidden>
                     <span className="bg-amber-500" style={{ flex: a.interventions }} /><span className="bg-rose-400" style={{ flex: a.questions }} /><span className="bg-sky-500" style={{ flex: 2 * (a.amendements - a.adoptes) }} /><span className="bg-emerald-500" style={{ flex: 7 * a.adoptes }} />
                   </div>{" "}
                   <p className="ml-8 mt-1.5 text-[12px] text-muted-foreground">

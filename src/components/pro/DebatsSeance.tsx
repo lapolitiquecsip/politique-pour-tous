@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Loader2, MessageSquareQuote, Search, Users, X } from "lucide-react";
+import { ExternalLink, Loader2, Search, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { telechargerCsv } from "@/lib/csv";
 import BoutonCsv from "./BoutonCsv";
+import Idees from "./Idees";
 
 /**
  * Qui a dit quoi en séance (Pro) : chaque prise de parole de l'Assemblée nationale, cherchable
@@ -29,8 +30,8 @@ function Extrait({ texte }: { texte: string }) {
   return <>{morceaux.map((m, i) => (m.startsWith("[[") && m.endsWith("]]") ? <mark key={i} className="rounded bg-amber-300/30 px-0.5 text-inherit">{m.slice(2, -2)}</mark> : <span key={i}>{m}</span>))}</>;
 }
 
-export default function DebatsSeance() {
-  const [saisie, setSaisie] = useState("");
+export default function DebatsSeance({ initial = "" }: { initial?: string } = {}) {
+  const [saisie, setSaisie] = useState(initial);
   const [q, setQ] = useState("");
   const [periode, setPeriode] = useState("365");
   const [acteur, setActeur] = useState<string | null>(null);
@@ -146,10 +147,9 @@ export default function DebatsSeance() {
   const choisi = acteur ? orateurs.find(o => o.acteur_ref === acteur) : null;
 
   return (
-    <section className="rounded-[2rem] border border-border bg-card p-5 md:p-7">
-      <h2 className="flex items-center gap-2 font-staatliches text-3xl uppercase leading-none tracking-tight text-foreground"><MessageSquareQuote size={22} className="text-amber-600" /> Qui a dit quoi en séance</h2>{" "}
-      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-        Chaque prise de parole à l&apos;Assemblée nationale depuis 2024, tirée des comptes rendus officiels et mise à jour chaque nuit. Cherchez un mot, une expression
+    <section className="carte-pro p-4 md:p-6">
+      <p className="max-w-3xl text-[13.5px] leading-relaxed text-muted-foreground">
+        Mis à jour chaque nuit. Cherchez un mot, une expression
         entre guillemets ou plusieurs mots ; « or » pour l&apos;un ou l&apos;autre, « - » pour exclure (ex. : <em>&quot;titre-restaurant&quot; or tickets -cantine</em>).
       </p>{" "}
 
@@ -215,7 +215,8 @@ export default function DebatsSeance() {
             : questions && questions.length > 0 && !fin && <button type="button" onClick={() => setPage(p => p + 1)} className="mt-3 w-full min-h-[44px] rounded-xl border border-border text-sm font-bold text-foreground hover:bg-muted">Voir plus</button>}
         </div>
       ) : q.length < 3 ? (
-        <p className="mt-6 rounded-2xl bg-muted p-6 text-center text-sm text-muted-foreground">Tapez au moins trois lettres pour chercher dans les débats.</p>
+        <Idees titre="Quelques sujets pour essayer :" sujets={["éolien en mer", "titre-restaurant", "déserts médicaux", "zéro artificialisation nette"]} choisir={s => { setSaisie(s); setPage(0); }}
+          apports={[["Le mot exact", "Chaque prise de parole est citée telle quelle, avec le lien vers le compte rendu."], ["Qui en parle", "Les orateurs les plus présents sur le sujet, à filtrer d'un clic."], ["Les questions", "Celles posées au Gouvernement, avec la réponse du ministre."], ["L'export", "Toute la liste en tableur, prête à partager."]]} />
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_280px]">
           <div>

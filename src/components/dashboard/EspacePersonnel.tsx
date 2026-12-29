@@ -402,7 +402,7 @@ export default function EspacePersonnel({ mode = "tout" }: { mode?: ModeEspace }
         </div>
       </div>{" "}
 
-      <div className="p-4 sm:p-6 md:p-12">
+      <div className={vueOnglets && isPro ? "p-4 md:p-6" : "p-4 sm:p-6 md:p-12"}>
         {/* Quelques lignes grisées tiennent la place, plutôt qu'un « chargement de
             votre compte » qui remplace tout l'écran : le panneau garde sa forme,
             et rien ne saute quand les données arrivent. */}
@@ -697,9 +697,9 @@ export default function EspacePersonnel({ mode = "tout" }: { mode?: ModeEspace }
     // un fond noir. La classe les fait résoudre sur la palette sombre, pour
     // tout ce que le conteneur abrite, et la variante dark: suit (globals.css :
     // @custom-variant dark (&:is(.dark *))).
-    <div data-offre={isPro ? "pro" : undefined} className="dark min-h-screen bg-gradient-to-b from-[#0b1020] via-[#0a0e1c] to-[#070a14] pb-20 text-white">
-      {/* 1. Dashboard Header */}
-      <section className={`relative overflow-hidden px-4 ${vueOnglets ? "pt-24 pb-6 md:pb-7" : "border-b border-white/5 pt-28 pb-20"}`}>
+    <div data-offre={isPro ? "pro" : undefined} className={`dark min-h-screen bg-gradient-to-b from-[#0b1020] via-[#0a0e1c] to-[#070a14] text-white ${vueOnglets && isPro ? "" : "pb-20"}`}>
+      {/* L'espace Pro a son propre en-tête, compact (EspacePro) : pas de grand bandeau. */}
+      {!(vueOnglets && isPro) && <section className={`relative overflow-hidden px-4 ${vueOnglets ? "pt-24 pb-6 md:pb-7" : "border-b border-white/5 pt-28 pb-20"}`}>
         {/* Halos : dorés (ou violets) pour un abonné ; bleus, sans pulsation, pour un
             compte classique — l'or est la couleur de l'offre, pas celle du site. */}
         {isPremium ? (
@@ -774,7 +774,7 @@ export default function EspacePersonnel({ mode = "tout" }: { mode?: ModeEspace }
              </div>
           </div>
         </div>
-      </section>{" "}
+      </section>}{" "}
 
       {mode !== "compte" && premiumVerifie && userId && !vueOnglets && (
         // relative z-20 : le fil chevauche le hero (-mt-16) ; sans ça, le contenu du hero (z-10)

@@ -288,15 +288,16 @@ export default function JournalOfficielDuJour({ direct = false }: { direct?: boo
           transition={{ duration: 0.4, ease: "easeOut" }}
         >
     <Garde quoi="Le Journal officiel">
-    <div className="mb-10 overflow-hidden rounded-[2rem] border-2 border-fuchsia-400/40 bg-gradient-to-br from-slate-950 via-slate-900 to-purple-950 text-white shadow-xl">
+    <div className={direct ? "carte-pro overflow-hidden text-white" : "mb-10 overflow-hidden rounded-[2rem] border-2 border-fuchsia-400/40 bg-gradient-to-br from-slate-950 via-slate-900 to-purple-950 text-white shadow-xl"}>
       <div className="border-b border-white/10 p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-purple-600 px-3 py-1 text-[10px] font-black uppercase tracking-widest">
+          {/* Dans l'espace Pro, le titre est déjà en tête de page : on donne ici le jour lu. */}
+          {direct ? <h2 className="titre-pro first-letter:uppercase">{new Date(`${edition.date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2> : <><span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-purple-600 px-3 py-1 text-[10px] font-black uppercase tracking-widest">
             <Newspaper size={12} /> Pro
           </span>{" "}
           <h3 className="font-staatliches text-2xl uppercase leading-none tracking-tight sm:text-3xl">
             Le Journal officiel du jour
-          </h3>{" "}
+          </h3></>}{" "}
           {/* La loupe cherche dans TOUT le Journal officiel conservé, pas dans la
               seule journée affichée : c'est la différence entre feuilleter et
               retrouver. Elle reste repliée pour ne pas encombrer la lecture. */}

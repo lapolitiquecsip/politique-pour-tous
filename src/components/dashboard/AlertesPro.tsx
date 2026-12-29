@@ -144,7 +144,7 @@ export default function AlertesPro({ userId }: { userId: string }) {
   const bloqueParConsentement = SENSIBLES.includes(onglet) && !consentement;
 
   return (
-    <section className="overflow-hidden rounded-[2.5rem] border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-500/[0.09] via-white/[0.03] to-transparent p-6 shadow-2xl shadow-black/40 md:p-8">
+    <section className="carte-pro p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-4">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-fuchsia-500 to-purple-600 text-white shadow-lg shadow-fuchsia-500/30"><BellRing size={22} /></span>{" "}
@@ -177,7 +177,7 @@ export default function AlertesPro({ userId }: { userId: string }) {
                     <span className="mt-0.5 block text-[13px] leading-snug text-white/60">{texte}</span>
                   </span>
                 </span>{" "}
-                <div role="radiogroup" aria-label={`${titre} : fréquence`} className="grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-black/30 p-1 sm:w-[300px]">
+                <div role="radiogroup" aria-label={`${titre} : fréquence`} className="grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-black/30 p-1 sm:w-[348px]">
                   {RYTHMES.map(([r, l]) => (
                     <button key={r} type="button" role="radio" aria-checked={valeur === r} onClick={() => choisirRythme(code, r)}
                       className={`min-h-[38px] rounded-xl px-2 text-xs font-bold transition ${valeur === r ? (r === "aucun" ? "bg-white/15 text-white" : "bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white shadow") : "text-white/60 hover:text-white"}`}>{l}{" "}</button>

@@ -112,6 +112,35 @@ Réponds en JSON : {"intitule": "nom court du sujet, 5 mots maximum", "mots_cles
 - exclusions : 0 à 5 expressions qui créeraient des faux positifs évidents (homonymes), sinon [].
 N'invente aucun sigle : n'en donne que si tu es certain qu'il existe.`;
 
+/**
+ * Sans modèle : la phrase devient des EXPRESSIONS, jamais des mots isolés trop courants. Une veille
+ * sur « le reste à charge en Ehpad » découpée en « reste », « charge », « Ehpad » remontait
+ * n'importe quel texte contenant « reste » : un seul mot-clé suffit à déclencher l'alerte.
+ */
+const GENERAUX = new Set("impact effet effets developpement evolution avenir reforme loi projet place role situation question questions politique politiques aide aides mesure mesures france francais francaise public publics sante energie entreprise entreprises travail emploi securite education justice economie environnement logement transport transports budget droit droits service services gestion acces lutte prise reste charge".split(" "));
+const sansAccent = (m: string) => m.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export function expressions(phrase: string): string[] {
+  const net = phrase.replace(/[’`]/g, "'").replace(/[«»"“”().!?:;]/g, ",").replace(/\s+/g, " ").trim();
+  const sansArticle = (m: string) => m.trim().replace(/^(?:(?:le|la|les|un|une|des|du|de la|de|au|aux|son|sa|ses|leur|leurs|ce|cette|ces|mon|ma|mes|nos|notre)\s+|[ld]')+/i, "").trim();
+  const sortie: string[] = [];
+  const ajouter = (m: string) => {
+    const e = sansArticle(m), mots = e.split(" ");
+    if (mots.length === 1 && (e.length < 3 || GENERAUX.has(sansAccent(e)))) return;
+    if (!sortie.some(x => sansAccent(x) === sansAccent(e))) sortie.push(e);
+  };
+  for (const bloc of net.split(/\s*,\s*|\s+(?:et|ou|dans|sur|pour|par|avec|sans|chez|contre|face|qui|que|dont)\s+/i)) {
+    if (!bloc.trim()) continue;
+    ajouter(bloc);
+    // « fiscalité du logement locatif » : l'objet seul (« logement locatif ») aussi.
+    const objet = bloc.match(/\s(?:du|des|de la|de l'|de|d')\s*(.+)$/i)?.[1];
+    if (objet) ajouter(objet);
+    // « éolien en mer » reste entier ; « reste à charge en Ehpad » donne aussi ses deux moitiés.
+    const [avant, apres] = (objet || bloc).split(/\s+en\s+/i);
+    if (apres) { ajouter(avant); if (apres.length >= 4) ajouter(apres); }
+  }
+  return (sortie.length ? sortie : [sansArticle(net)]).slice(0, 8);
+}
+
 /* ───────────────────────────── Entrée ───────────────────────────── */
 
 const SOURCES = ["amendements", "comptes_rendus", "debats", "questions", "journal_officiel", "agenda", "textes"];
@@ -140,8 +169,7 @@ serve(async (req) => {
         if (mots.length) return json({ intitule: String(r.intitule || phrase).slice(0, 80), mots_cles: mots, exclusions: liste(r.exclusions, 5) });
       } catch { /* quota du modèle gratuit épuisé : secours ci-dessous */ }
       // Secours sans IA : les mots porteurs de la phrase, à compléter par le membre.
-      const VIDES = new Set(["le", "la", "les", "un", "une", "des", "du", "de", "d", "l", "et", "ou", "en", "au", "aux", "sur", "pour", "par", "avec", "sans", "dans", "son", "sa", "ses", "leur", "leurs", "ce", "cette", "ces", "qui", "que", "dont", "est", "sont", "impact", "developpement", "question", "sujet", "loi", "lois", "projet", "texte", "mesure", "mesures", "reforme", "reformes", "evolution", "politique", "situation", "avenir", "place", "role", "acces"]);
-      const mots = [...new Set(phrase.split(/[^\p{L}\p{N}-]+/u).filter(m => m.length >= 3 && !VIDES.has(m.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase())))].slice(0, 8);
+      const mots = expressions(phrase);
       return json({ intitule: phrase.slice(0, 80), mots_cles: mots, exclusions: [], secours: true });
     }
 

@@ -544,15 +544,15 @@ export default function CommissionsRegistre({ direct = false }: { direct?: boole
           transition={{ duration: 0.4, ease: "easeOut" }}
         >
           <Garde quoi="Le suivi des commissions">
-            <div className="mb-10 overflow-hidden rounded-[2rem] border-2 border-emerald-400/35 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white shadow-xl">
+            <div className={direct ? "carte-pro overflow-hidden text-white" : "mb-10 overflow-hidden rounded-[2rem] border-2 border-emerald-400/35 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white shadow-xl"}>
               <div className="border-b border-white/10 p-5 sm:p-7">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-purple-600 px-3 py-1 text-[10px] font-black uppercase tracking-widest">
+                  {direct ? <h2 className="titre-pro">Réunions du {dateLongue(jours[choisi]?.date ?? jours[0].date)}</h2> : <><span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-purple-600 px-3 py-1 text-[10px] font-black uppercase tracking-widest">
                     <Landmark size={12} /> Pro
                   </span>{" "}
                   <h3 className="font-staatliches text-2xl uppercase leading-none tracking-tight sm:text-3xl">
                     Le suivi des commissions
-                  </h3>{" "}
+                  </h3></>}{" "}
                   <button
                     onClick={() => setRecherche(r => !r)}
                     aria-expanded={recherche}
@@ -603,7 +603,7 @@ export default function CommissionsRegistre({ direct = false }: { direct?: boole
                   </DragScroller>
                 </div>{" "}
 
-                <p className="mt-4 text-sm font-bold text-white/90">{dateLongue(jour.date)}</p>{" "}
+                {!direct && <p className="mt-4 text-sm font-bold text-white/90">{dateLongue(jour.date)}</p>}{" "}
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <button

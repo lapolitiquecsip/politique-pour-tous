@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, Loader2, Sparkles, Scale, HandCoins, Hourglass, Info, ExternalLink, AlertTriangle, RotateCw,
   Crown, Landmark, Calculator, ChevronDown, Lightbulb, ShieldCheck, FileText, Printer,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import Idees from "./Idees";
 import { construireNote, telechargerWord, imprimerPdf } from "@/lib/noteSynthese";
 
 /**
@@ -235,8 +236,8 @@ function CarteAide({ a, ouvrir }: { a: Aide; ouvrir: (i: number) => void }) {
   );
 }
 
-export default function TopicBrief() {
-  const [mot, setMot] = useState("");
+export default function TopicBrief({ initial = "" }: { initial?: string } = {}) {
+  const [mot, setMot] = useState(initial);
   const [enCours, setEnCours] = useState(false);
   const [res, setRes] = useState<Reponse | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -293,6 +294,15 @@ export default function TopicBrief() {
     }
   }
 
+  // Sujet venu de la recherche commune : la synthèse part d'elle-même, une seule fois.
+  const parti = useRef(false);
+  useEffect(() => {
+    if (parti.current || initial.trim().length < 3) return;
+    parti.current = true;
+    void chercher(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uniquement à l'arrivée
+  }, []);
+
   // Un renvoi ouvre la liste des documents, PUIS descend jusqu'à la ligne : tant
   // que la liste est repliée, l'ancre n'existe pas encore dans la page.
   const ouvrir = (i: number) => {
@@ -338,18 +348,9 @@ export default function TopicBrief() {
 
   return (
     <section>
-      <div className="overflow-hidden rounded-3xl border border-violet-400/25 bg-gradient-to-br from-slate-950 via-slate-900 to-violet-950/60 text-white shadow-2xl shadow-violet-950/30">
-        <div className="p-5 sm:p-7">
-          <h2 className="font-staatliches text-3xl uppercase leading-none tracking-tight sm:text-4xl">
-            Tout sur un sujet
-          </h2>{" "}
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65">
-            Tapez un mot — <em>apprentissage</em>, <em>panneau solaire</em>, <em>prêt à taux zéro</em> — et
-            obtenez ce qui s&apos;applique : les montants en vigueur, les textes de loi précis et ce qui
-            change. Chaque point renvoie au texte officiel.
-          </p>{" "}
-
-          <div className="mt-5 flex gap-2">
+      <div className="carte-pro overflow-hidden text-white">
+        <div className="p-4 sm:p-6">
+          <div className="flex gap-2">
             <div className="flex flex-1 items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-3 focus-within:border-violet-400/60">
               <Search size={17} className="shrink-0 text-white/40" />{" "}
               <input
@@ -372,17 +373,8 @@ export default function TopicBrief() {
           </div>{" "}
 
           {!res && !enCours && !erreur && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {EXEMPLES.map(x => (
-                <button
-                  key={x}
-                  onClick={() => chercher(x)}
-                  className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[11px] font-bold text-white/65 transition hover:border-violet-400/50 hover:text-white"
-                >
-                  {x}{" "}
-                </button>
-              ))}
-            </div>
+            <Idees titre="Quelques sujets pour essayer :" sujets={EXEMPLES} choisir={x => chercher(x)}
+              apports={[["Les montants", "Les chiffres en vigueur, avec leur date."], ["Les textes", "Les articles de loi et de code qui s'appliquent."], ["Ce qui change", "Les textes en discussion et les décrets récents."], ["La note", "Tout le dossier en Word ou en PDF, sources comprises."]]} />
           )}{" "}
 
           {enCours && (

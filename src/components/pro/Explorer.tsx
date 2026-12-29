@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Check, Copy, ExternalLink, KeyRound, Loader2, Send, Sparkles, Trash2 } from "lucide-react";
+import { Bot, Check, Copy, ExternalLink, KeyRound, Loader2, Send, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 /**
@@ -47,8 +47,8 @@ function AvecRenvois({ texte, sources }: { texte: string; sources: Source[] }) {
   })}</div>;
 }
 
-export default function Explorer() {
-  const [question, setQuestion] = useState("");
+export default function Explorer({ initial = "" }: { initial?: string } = {}) {
+  const [question, setQuestion] = useState(initial);
   const [res, setRes] = useState<Reponse | null>(null);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -88,14 +88,9 @@ export default function Explorer() {
   };
 
   return (
-    <section className="space-y-6">
-      <div className="rounded-[2rem] border border-border bg-card p-5 md:p-7">
-        <h2 className="flex items-center gap-2 font-staatliches text-3xl uppercase leading-none tracking-tight text-foreground"><Sparkles size={22} className="text-indigo-600" /> Explorer IA</h2>{" "}
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          Posez une question comme à un analyste. La réponse est rédigée uniquement à partir des débats en séance, des questions au Gouvernement, des amendements,
-          du répertoire des lobbyistes et des textes de loi : chaque phrase renvoie à sa source, cliquable.
-        </p>{" "}
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+    <section className="space-y-5">
+      <div className="carte-pro p-4 md:p-6">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <textarea value={question} onChange={e => setQuestion(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); poser(); } }} rows={2} maxLength={500}
             placeholder="Ex. : Qui porte la réforme du titre-restaurant au Parlement, et où en est-elle ?"
             className="min-h-[52px] w-full resize-y rounded-xl border border-border bg-background px-3.5 py-3 text-[15px] text-foreground placeholder:text-muted-foreground focus:border-indigo-500 focus:outline-none" />{" "}
@@ -146,7 +141,7 @@ export default function Explorer() {
       </div>{" "}
 
       {/* Le connecteur : nos données dans l'assistant de l'abonné. */}
-      <div className="rounded-[2rem] border border-border bg-card p-5 md:p-7">
+      <div id="connecteur" className="carte-pro scroll-mt-32 p-4 md:p-6">
         <h3 className="flex items-center gap-2 text-lg font-black text-foreground"><Bot size={18} className="text-indigo-600" /> Nos données dans votre Claude ou ChatGPT</h3>{" "}
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
           Ajoutez ce connecteur à votre assistant : il pourra chercher lui-même dans les débats, les questions, les amendements, le répertoire des lobbyistes et les textes de loi,

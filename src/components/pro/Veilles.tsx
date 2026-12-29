@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, Loader2, Pause, Play, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import Idees from "./Idees";
 
 /**
  * Veilles par sujet (Pro) : le sujet décrit en une phrase devient des mots-clés (IA gratuite,
@@ -40,9 +41,9 @@ function Pastilles({ valeurs, onChange, ton, placeholder }: { valeurs: string[];
   );
 }
 
-export default function Veilles() {
+export default function Veilles({ initial = "" }: { initial?: string } = {}) {
   const [veilles, setVeilles] = useState<Veille[] | null>(null);
-  const [phrase, setPhrase] = useState("");
+  const [phrase, setPhrase] = useState(initial);
   const [brouillon, setBrouillon] = useState<Omit<Veille, "id" | "actif" | "cree_le"> | null>(null);
   const [apercu, setApercu] = useState<Apercu | null>(null);
   const [etat, setEtat] = useState<"" | "suggestion" | "apercu" | "enregistrement">("");
@@ -64,7 +65,7 @@ export default function Veilles() {
     const r = await appeler<{ intitule: string; mots_cles: string[]; exclusions: string[]; secours?: boolean }>({ action: "suggerer", phrase });
     if (r) setBrouillon({ intitule: r.intitule, mots_cles: r.mots_cles, exclusions: r.exclusions, sources: SOURCES.map(s => s[0]), rythme: "quotidien" });
     // Modèle gratuit saturé : les mots viennent de la phrase, le membre les complète.
-    if (r?.secours) setErreur("Suggestions automatiques indisponibles pour le moment : voici les mots de votre phrase. Ajoutez synonymes et sigles, puis vérifiez avec l'aperçu.");
+    if (r?.secours) setErreur("Suggestions automatiques indisponibles pour le moment : voici les expressions de votre phrase. Ajoutez synonymes et sigles, puis vérifiez avec l'aperçu.");
     setEtat("");
   };
   const voir = async () => {
@@ -92,16 +93,19 @@ export default function Veilles() {
     await supabase.from("veilles").delete().eq("id", v.id);
   };
 
-  return (
-    <section className="space-y-6">
-      <div className="rounded-[2rem] border border-border bg-card p-5 md:p-7">
-        <h2 className="flex items-center gap-2 font-staatliches text-3xl uppercase leading-none tracking-tight text-foreground"><Search size={22} className="text-cyan-600" /> Mes veilles</h2>{" "}
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          Décrivez un sujet en une phrase : chaque heure, nous le cherchons dans les amendements de l&apos;Assemblée et du Sénat, les comptes rendus intégraux des commissions, les débats en séance,
-          le Journal officiel, l&apos;agenda des deux chambres et les nouveaux textes. Chaque alerte cite l&apos;extrait exact et renvoie au document officiel.
-        </p>{" "}
+  // Sujet venu du tableau de bord ou de la recherche : les mots-clés sont proposés d'office, une fois.
+  const parti = useRef(false);
+  useEffect(() => {
+    if (parti.current || initial.trim().length < 3) return;
+    parti.current = true;
+    void suggerer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uniquement à l'arrivée
+  }, []);
 
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+  return (
+    <section className="space-y-5">
+      <div className="carte-pro p-4 md:p-6">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input value={phrase} onChange={e => setPhrase(e.target.value)} onKeyDown={e => { if (e.key === "Enter") suggerer(); }} maxLength={300}
             placeholder="Ex. : le développement de l'éolien en mer et son impact sur la pêche" className={champ} />{" "}
           <button type="button" onClick={suggerer} disabled={etat === "suggestion" || phrase.trim().length < 3}
@@ -111,6 +115,11 @@ export default function Veilles() {
         </div>{" "}
         {erreur && <p className="mt-3 text-sm font-bold text-rose-700 dark:text-rose-300">{erreur}</p>}
 
+        {/* Tant qu'aucune veille n'existe : des sujets prêts, et ce qui sera surveillé. */}
+        {!brouillon && veilles?.length === 0 && (
+          <Idees titre="Ou partez d'un exemple, à adapter :" sujets={["Le reste à charge en Ehpad", "La fiscalité du logement locatif", "L'intelligence artificielle dans les services publics", "Les aides à la rénovation énergétique"]} choisir={setPhrase}
+            apports={[["1. Votre sujet", "Une phrase suffit : les mots-clés sont proposés, vous les ajustez."], ["2. Un essai", "Vous voyez tout de suite ce que la veille aurait trouvé sur 30 jours."], ["3. Le rythme", "Dès que ça sort, chaque matin ou chaque dimanche."], ["4. L'alerte", "L'extrait exact et le lien officiel, par e-mail et dans votre espace."]]} />
+        )}
         {brouillon && (
           <div className="mt-6 space-y-4 rounded-2xl border border-cyan-500/30 bg-cyan-500/[0.04] p-4 md:p-5">
             <label className="block"><span className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nom de la veille</span>{" "}

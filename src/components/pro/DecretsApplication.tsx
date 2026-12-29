@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Download, FileCheck2, Loader2, Search, X } from "lucide-react";
+import { ChevronDown, Download, Loader2, Search, X } from "lucide-react";
 import { api, type LoiApplication, type MesureApplication } from "@/lib/api";
 import SuivreBouton from "@/components/shared/SuivreBouton";
 import { telechargerCsv } from "@/lib/csv";
@@ -117,21 +117,10 @@ export default function DecretsApplication() {
   const select = "w-full min-h-[44px] appearance-none rounded-xl border border-white/10 bg-white/5 px-3.5 text-sm font-medium text-white focus:border-fuchsia-400/50 focus:outline-none [&>option]:bg-slate-900";
 
   return (
-    <section className="overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.03] p-5 shadow-2xl shadow-black/40 md:rounded-[2.5rem] md:p-8">
-      <div className="flex flex-wrap items-start gap-4">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30"><FileCheck2 size={22} /></span>{" "}
-        <div className="min-w-0 flex-1">
-          <h2 className="font-staatliches text-3xl uppercase leading-none tracking-tight text-white">Décrets <span className="text-emerald-300">d&apos;application</span></h2>{" "}
-          <p className="mt-1 text-sm leading-relaxed text-white/65">
-            Ce que chaque loi attend encore, et ce qui est paru. Suivez une loi pour être alerté par e-mail dès qu&apos;un texte d&apos;application paraît ou qu&apos;une échéance passe.
-            {derniere && <span className="text-white/50"> Relevé le {dateCourte(derniere)}.</span>}
-          </p>
-        </div>
-      </div>{" "}
-
+    <section className="carte-pro p-4 md:p-6">
       {bilan && bilan.length > 0 && (
-        <div className="mt-5">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-white/50">Depuis le début de la législature (juillet 2024)</p>{" "}
+        <div>
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-white/50">Depuis le début de la législature (juillet 2024){derniere && <span className="font-normal">, relevé le {dateCourte(derniere)}</span>}</p>{" "}
           <div className="mt-2 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
             {([["nb_mesures", "Mesures attendues", "text-white"], ["nb_appliquees", "Prises", "text-emerald-300"], ["nb_attente", "En attente", "text-amber-200"], ["nb_retard", "Échéance dépassée", "text-rose-300"]] as const).map(([k, l, ton]) => (
               <div key={k} className="rounded-2xl bg-white/[0.05] p-3.5 ring-1 ring-white/10">
@@ -146,7 +135,7 @@ export default function DecretsApplication() {
       <div className="mt-5 inline-flex flex-wrap gap-1 rounded-2xl border border-white/10 bg-black/20 p-1" role="group" aria-label="Vue">
         {VUES.map(([v, l]) => (
           <button key={v} type="button" onClick={() => { setCible(""); setVue(v); }} aria-pressed={vue === v}
-            className={`min-h-[40px] rounded-xl px-4 text-[13px] font-black transition ${vue === v ? "bg-gradient-to-r from-emerald-500 to-teal-600 text-white" : "text-white/60 hover:text-white"}`}>{l}</button>
+            className={`min-h-[40px] rounded-xl px-4 text-[13px] font-black transition ${vue === v ? "bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white" : "text-white/60 hover:text-white"}`}>{l}</button>
         ))}
       </div>{" "}
 

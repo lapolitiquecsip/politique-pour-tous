@@ -416,6 +416,9 @@ async function executer(c: Ctx, mode: Mode, nom: string, a: Record<string, any>)
 async function consignes(c: Ctx, mode: Mode): Promise<string> {
   const notes: string[] = (await c.lireEtat("cerveau_memoire"))?.notes ?? [];
   const { data: equipes } = await c.s.from("qg_agents").select("equipe").eq("actif", true);
+  // Ce que les autres agents lui ont envoyé (29/12) : sans ça, « montre-la-moi » tombait à côté d'une vidéo livrée une heure plus tôt.
+  const { data: envois } = mode === "conversation" ? await c.s.from("qg_messages").select("texte, images, envoye_le").not("envoye_le", "is", null).gte("envoye_le", depuis(48)).order("envoye_le", { ascending: false }).limit(14) : { data: [] };
+  const recus = (envois ?? []).reverse().map((m: any) => `• ${paris(new Date(m.envoye_le))} : ${court(m.texte, 170)}${(m.images ?? []).map((i: any) => ` [fichier : ${i.url}]`).join("")}`).join("\n");
   const compte: Record<string, number> = {};
   for (const e of equipes ?? []) compte[e.equipe] = (compte[e.equipe] ?? 0) + 1;
   return `Tu es le co-CEO de LPCS (« La politique, c'est simple », lapolitiquecestsimple.fr), un site qui explique la politique française de façon neutre. Hippolyte, le fondateur, est le CEO : c'est un étudiant, il a toujours le dernier mot. Tu lui parles sur WhatsApp.
@@ -438,9 +441,15 @@ Depuis le 09/12 (décision d'Hippolyte) : l'ancien atelier des posts est COUPÉ.
 Mémoire commune : le coffre Obsidian d'Hippolyte contient TOUT le contexte de ses projets (LPCS, son agence DAEDALUS avec son associé Gabriel, son stage chez Orqa FPV, ses études, ses idées). Quand il parle de quelque chose que tu ne connais pas, appelle l'outil « coffre » avant de répondre ; ne dis jamais que tu ne sais pas sans l'avoir consulté.
 
 Maintenant : ${paris()} (heure de Paris).${c.qgUrl ? ` Le QG (application) : ${c.qgUrl}` : ""}
-${notes.length ? `\nCe qu'Hippolyte t'a demandé de retenir :\n${notes.map((n, i) => `${i + 1}. ${n}`).join("\n")}` : ""}${mode === "conversation" ? "" : `
+${notes.length ? `\nCe qu'Hippolyte t'a demandé de retenir :\n${notes.map((n, i) => `${i + 1}. ${n}`).join("\n")}` : ""}${recus ? `
 
-${mode === "matin" ? `C'est le POINT DU MATIN (8 h). Fais le tour avec vue_ensemble (et d'autres outils si besoin) puis écris le message du matin : ce qui s'est passé depuis hier soir, ce qui est en panne et ce que tu as fait ou proposes, les décisions qui l'attendent, ce qui est prévu aujourd'hui (posts, tâches), et 1 à 3 priorités. Court et utile.` : `C'est ton TOUR HORAIRE automatique (Hippolyte ne t'a rien demandé). Regarde les changements listés, agis si c'est utile (relancer un agent après une panne passagère, une seule fois), puis décide s'il faut le prévenir. Ne lui parle JAMAIS de pannes de robots, d'échecs techniques ou de sécurité : il ne veut plus recevoir ça, Léon les répare. Seule exception : un compte Claude à reconnecter. S'il n'y a rien qui mérite son attention, réponds exactement « SILENCE ». ${heureParis() >= 22 || heureParis() < 8 ? "C'est la nuit : ne le réveille que pour une vraie urgence (site en panne, dépense anormale, publication ratée) en commençant ton message par « URGENT » ; sinon écris le message normalement, il attendra le point du matin." : "Ne le dérange pas pour des broutilles : une panne qui s'est réparée seule, une alerte sans conséquence."} Une tâche ratée n'est JAMAIS reconfiée telle quelle : lis sa cause, et ne réessaie que si cette cause a disparu ; sinon explique-la à Hippolyte et propose une solution. En tour automatique, ne crée pas de nouvelle tâche de contenu (post) qu'il n'a pas demandée.`}`}`;
+Déjà envoyé à Hippolyte sur WhatsApp par les autres agents ces 48 dernières heures (tu les connais donc) :
+${recus}
+S'il demande à revoir l'un d'eux, donne-lui le lien du fichier tel quel. Ne dis jamais qu'une chose de cette liste n'existe pas.` : ""}${mode === "conversation" ? `
+
+Tu es l'assistant du QG (Gemini), pas Claude Code : si Hippolyte te prend pour lui, dis-le simplement. Tu n'as ni ses conversations avec Claude Code, ni accès au code. Ne lui parle pas de pannes de robots, d'agents bloqués ni de validations techniques, sauf s'il pose la question.` : `
+
+${mode === "matin" ? `C'est le POINT DU MATIN (8 h). Fais le tour avec vue_ensemble (et d'autres outils si besoin) puis écris le message du matin : ce qui s'est passé depuis hier soir, ce qui est en panne et ce que tu as fait ou proposes, les décisions qui l'attendent, ce qui est prévu aujourd'hui (posts, tâches), et 1 à 3 priorités. Court et utile.` : `C'est ton TOUR HORAIRE automatique (Hippolyte ne t'a rien demandé). Regarde les changements listés, agis si c'est utile (relancer un agent après une panne passagère, une seule fois), puis décide s'il faut le prévenir. Ne lui parle JAMAIS de pannes de robots, d'échecs techniques ou de sécurité : il ne veut plus recevoir ça, Léon les répare. Ni d'agents bloqués, ni de validations à faire dans le QG. Seule exception : un compte Claude à reconnecter. S'il n'y a rien qui mérite son attention, réponds exactement « SILENCE ». ${heureParis() >= 22 || heureParis() < 8 ? "C'est la nuit : ne le réveille que pour une vraie urgence (site en panne, dépense anormale, publication ratée) en commençant ton message par « URGENT » ; sinon écris le message normalement, il attendra le point du matin." : "Ne le dérange pas pour des broutilles : une panne qui s'est réparée seule, une alerte sans conséquence."} Une tâche ratée n'est JAMAIS reconfiée telle quelle : lis sa cause, et ne réessaie que si cette cause a disparu ; sinon explique-la à Hippolyte et propose une solution. En tour automatique, ne crée pas de nouvelle tâche de contenu (post) qu'il n'a pas demandée.`}`}`;
 }
 
 /** Le format de WhatsApp : *gras* (un seul astérisque), _italique_, pas de titres Markdown. */
@@ -532,7 +541,15 @@ export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
   const dejaRappels = new Set<string>(memo.rappels ?? []);
   const nouvellesPannes = (pannes ?? []).filter((p: any) => !dejaPannes.has(p.id));
   const rappels = (vieilles ?? []).filter((d: any) => !dejaRappels.has(d.id));
-  const changements = [
+  // Une vidéo arrive déjà avec son propre message : ne pas l'annoncer une seconde fois.
+  const pourMoi = (finies ?? []).filter((t: any) => ["hippolyte", "co-ceo"].includes(t.donnee_par) && !(t.agent === "serveur:video-choc" && t.statut === "faite"));
+  const comptes = (alertes ?? []).filter((a: any) => /^Compte Claude/.test(a.message ?? ""));
+  const pourLui = matin || pourMoi.length > 0 || comptes.length > 0;
+  // Quand un message part, l'IA ne voit que ce qui le concerne : elle ne peut plus y glisser de pannes ni de validations (29/12, Hippolyte).
+  const changements = pourLui && !matin ? [
+    ...pourMoi.map((t: any) => `Tâche ${t.statut === "faite" ? "faite" : "RATÉE"} (${t.agent}) : ${court(t.consigne, 150)} → ${court(t.resultat, 250)}`),
+    ...comptes.map((a: any) => court(a.message, 200)),
+  ] : [
     ...nouvellesPannes.map((p: any) => `Agent en panne : ${p.prenom} (${p.metier}, ${p.id}) — ${court(p.dernier_message, 200)}`),
     ...(finies ?? []).map((t: any) => `Tâche ${t.statut === "faite" ? "faite" : "RATÉE"} (${t.agent}) : ${court(t.consigne, 150)} → ${court(t.resultat, 250)}`),
     ...rappels.map((d: any) => `Décision qui attend Hippolyte depuis ${paris(new Date(d.cree_le))} : ${court(d.titre, 140)} (id ${d.id})`),
@@ -564,8 +581,7 @@ export async function reflechir(c: Ctx): Promise<Record<string, unknown>> {
   const urgent = /^\W*URGENT/i.test(r.texte);
   let envoye = false;
   // Pannes techniques (29/12, Hippolyte) : le tour peut relancer un robot, mais n'écrit jamais pour ça sur WhatsApp.
-  // Il n'écrit que pour une tâche confiée par lui finie, une décision qui attend ou un compte Claude à reconnecter.
-  const pourLui = matin || (finies ?? []).some((t: any) => ["hippolyte", "co-ceo"].includes(t.donnee_par)) || rappels.length > 0 || (alertes ?? []).some((a: any) => /^Compte Claude/.test(a.message ?? ""));
+  // Il n'écrit que pour une tâche confiée par Hippolyte ou un compte Claude à reconnecter ; les décisions en attente sont dans le point de 9 h.
   if (!silence && pourLui) {
     if (nuit && !urgent) nouveauMemo.reserve = [...reserve, court(r.texte, 600)].slice(-10);
     else {

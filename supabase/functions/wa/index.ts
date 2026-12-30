@@ -21,6 +21,7 @@ Deno.serve(async (req) => {
     const { data: non, error: e1 } = await db.from("prosp_refus").select("email").eq("email", "tel:" + wa.num.slice(-9)).maybeSingle(); if (e1) throw e1;
     if (non) return dire(`${x.entreprise} a demandé à ne plus être contacté : rien à envoyer.`);
     const deja = (x.appels ?? []).filter((a: { issue?: string }) => a.issue === "whatsapp"), der = deja.at(-1);
+    if (wa.canal === "sms") return new Response(null, { status: 302, headers: { Location: "https://daedalus-interne.vercel.app/?onglet=whatsapp", "Cache-Control": "no-store" } });   // pas sur WhatsApp : le SMS est prêt dans DAEDALUS
     // Rouvrir le lien dans les deux jours redonne le même message ; après, c'est la relance, une seule fois.
     const encore = der && Date.now() - Date.parse(der.le) < 2 * JOUR, etape = encore ? deja.length : deja.length + 1;
     if (etape > 2) return dire(`${x.entreprise} a déjà reçu un message et une relance : on n'insiste pas.`);

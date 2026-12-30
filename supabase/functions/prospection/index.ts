@@ -6,7 +6,7 @@ import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
  *   GET                       → { campagnes, contacts }          GET ?contact=<id> → { messages }
  *   POST { action: "campagne", slug?, champs }                   crée (sans slug) ou modifie une campagne
  *   POST { action: "contact", id, champs }                       statut, notes, rdv_le, a_traiter
- *   POST { action: "appel", id, issue, note?, rappeler_le?, email? }   résultat d'un appel : pas_de_reponse, rappeler, mail, refus, stop, interesse, whatsapp_non_envoye, annuler_resultat
+ *   POST { action: "appel", id, issue, note?, rappeler_le?, email? }   résultat d'un appel : pas_de_reponse, rappeler, mail, refus, stop, interesse, whatsapp_non_envoye, pas_whatsapp, retour_whatsapp, sms, annuler_resultat
  *   POST { action: "repondre", id, objet, corps }                met une réponse dans la file ; le serveur l'envoie
  * ACCÈS : Hippolyte et Gabriel connectés à DAEDALUS (jeton Firebase). Déploiement : --no-verify-jwt.
  * L'envoi, la lecture des réponses et les relances sont faits par ~/lpcs/prospection sur le serveur : aucun mot de passe ici.
@@ -97,6 +97,21 @@ Deno.serve(async (req) => {
       if (b.issue === "whatsapp_non_envoye") {
         const k = (x.appels ?? []).map((a: { issue?: string }) => a.issue).lastIndexOf("whatsapp"); if (k < 0) return json({ erreur: "aucun message WhatsApp noté" }, 400);
         const { data, error } = await db.from("prosp_contacts").update({ ...maj, appels: x.appels.filter((_: unknown, i: number) => i !== k) }).eq("id", b.id).select("*").single();
+        return error ? json({ erreur: error.message }, 400) : json(data);
+      }
+      // Numéro absent de WhatsApp (30/12/2026) : l'ouverture ne compte pas, et le même message part par SMS. Un SMS compte comme un message WhatsApp (relance, réponses).
+      if (["pas_whatsapp", "retour_whatsapp", "sms"].includes(b.issue)) {
+        const { data: f } = await db.from("prosp_contacts").select("suivi").eq("id", b.id).single(), suivi = f?.suivi ?? {}, wa = suivi.wa ?? {}, L = (x.appels ?? []) as { issue?: string; le: string; canal?: string }[]; if (!wa.num || !wa.texte) return json({ erreur: "pas de message prêt pour ce commerce" }, 400);
+        const recent = (a?: { le: string }) => !!a && Date.now() - Date.parse(a.le) < 2 * 864e5, k = L.map(a => a.issue).lastIndexOf("whatsapp"), o: Record<string, unknown> = { ...maj };
+        if (b.issue === "sms") {
+          const n = L.filter(a => a.issue === "whatsapp").length; if (recent(L[k])) return json(x); if (n >= 2) return json({ erreur: "déjà un message et une relance : on n'insiste pas" }, 409);
+          if (["desinscrit", "pas_interesse", "ecarte"].includes(x.statut)) return json({ erreur: "ce commerce ne veut plus être contacté" }, 409);
+          o.appels = [...L, { le: maj.maj_le, issue: "whatsapp", canal: "sms", par: qui, note: n ? "relance" : undefined }];
+        } else {
+          const { canal: _, ...reste } = wa; o.suivi = { ...suivi, wa: b.issue === "pas_whatsapp" ? { ...reste, canal: "sms" } : reste };
+          if (b.issue === "pas_whatsapp" && k >= 0 && recent(L[k]) && L[k].canal !== "sms") o.appels = L.filter((_, i) => i !== k);
+        }
+        const { data, error } = await db.from("prosp_contacts").update(o).eq("id", b.id).select("*").single();
         return error ? json({ erreur: error.message }, 400) : json(data);
       }
       // Croix ou coche touchée par erreur (30/12/2026) : le commerce redevient « en attente ».

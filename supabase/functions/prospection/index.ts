@@ -6,7 +6,7 @@ import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
  *   GET                       → { campagnes, contacts }          GET ?contact=<id> → { messages }
  *   POST { action: "campagne", slug?, champs }                   crée (sans slug) ou modifie une campagne
  *   POST { action: "contact", id, champs }                       statut, notes, rdv_le, a_traiter
- *   POST { action: "appel", id, issue, note?, rappeler_le?, email? }   résultat d'un appel : pas_de_reponse, rappeler, mail, refus, stop, interesse, whatsapp_non_envoye
+ *   POST { action: "appel", id, issue, note?, rappeler_le?, email? }   résultat d'un appel : pas_de_reponse, rappeler, mail, refus, stop, interesse, whatsapp_non_envoye, annuler_resultat
  *   POST { action: "repondre", id, objet, corps }                met une réponse dans la file ; le serveur l'envoie
  * ACCÈS : Hippolyte et Gabriel connectés à DAEDALUS (jeton Firebase). Déploiement : --no-verify-jwt.
  * L'envoi, la lecture des réponses et les relances sont faits par ~/lpcs/prospection sur le serveur : aucun mot de passe ici.
@@ -99,7 +99,13 @@ Deno.serve(async (req) => {
         const { data, error } = await db.from("prosp_contacts").update({ ...maj, appels: x.appels.filter((_: unknown, i: number) => i !== k) }).eq("id", b.id).select("*").single();
         return error ? json({ erreur: error.message }, 400) : json(data);
       }
-      const issue = String(b.issue), appels = [...(x.appels ?? []), { le: maj.maj_le, issue, par: qui, note: texte(b.note, 500) || undefined }], o: Record<string, unknown> = { ...maj, appels };
+      // Croix ou coche touchée par erreur (30/12/2026) : le commerce redevient « en attente ».
+      if (b.issue === "annuler_resultat") {
+        const k = (x.appels ?? []).length - 1; if (k < 0 || !["interesse", "refus"].includes(x.appels[k].issue)) return json({ erreur: "rien à annuler" }, 400);
+        const { data, error } = await db.from("prosp_contacts").update({ ...maj, appels: x.appels.slice(0, k), statut: STATUTS.includes(x.appels[k].avant) ? x.appels[k].avant : x.nb_envois ? "sans_reponse" : "a_appeler", prochain_le: x.appels[k].prochain ?? null, a_traiter: false, ...(x.appels[k].issue === "interesse" && x.repondu_le === x.appels[k].le ? { repondu_le: null, resume: null } : {}) }).eq("id", b.id).select("*").single();
+        return error ? json({ erreur: error.message }, 400) : json(data);
+      }
+      const issue = String(b.issue), appels = [...(x.appels ?? []), { le: maj.maj_le, issue, par: qui, note: texte(b.note, 500) || undefined, ...(["interesse", "refus"].includes(issue) ? { avant: x.statut, prochain: x.prochain_le ?? undefined } : {}) }], o: Record<string, unknown> = { ...maj, appels };
       if (b.note) o.notes = [x.notes, `${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} : ${texte(b.note, 500)}`].filter(Boolean).join("\n").slice(0, 4000);
       if (issue === "pas_de_reponse") { o.rappeler_le = null; if (appels.length >= 3 && !x.repondu_le && !x.prochain_le) o.statut = "sans_reponse"; }
       else if (issue === "rappeler") { if (!Number.isFinite(Date.parse(b.rappeler_le))) return json({ erreur: "choisis le jour du rappel" }, 400); o.rappeler_le = new Date(b.rappeler_le).toISOString(); o.prochain_le = null; }

@@ -6,7 +6,7 @@ import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
  *   GET                       → { campagnes, contacts }          GET ?contact=<id> → { messages }
  *   POST { action: "campagne", slug?, champs }                   crée (sans slug) ou modifie une campagne
  *   POST { action: "contact", id, champs }                       statut, notes, rdv_le, a_traiter
- *   POST { action: "appel", id, issue, note?, rappeler_le?, email? }   résultat d'un appel : pas_de_reponse, rappeler, mail, refus, stop
+ *   POST { action: "appel", id, issue, note?, rappeler_le?, email? }   résultat d'un appel : pas_de_reponse, rappeler, mail, refus, stop, interesse, whatsapp_non_envoye
  *   POST { action: "repondre", id, objet, corps }                met une réponse dans la file ; le serveur l'envoie
  * ACCÈS : Hippolyte et Gabriel connectés à DAEDALUS (jeton Firebase). Déploiement : --no-verify-jwt.
  * L'envoi, la lecture des réponses et les relances sont faits par ~/lpcs/prospection sur le serveur : aucun mot de passe ici.
@@ -84,8 +84,8 @@ Deno.serve(async (req) => {
       if ("telephone" in c) o.telephone = texte(c.telephone, 30).replace(/[^+\d .]/g, "") || null;
       // Rendez-vous fixé ou déplacé : le serveur confirme, rappelle la veille et envoie la fiche d'appel ; « agenda » = déjà dans le calendrier DAEDALUS.
       if (c.rdv_le || c.agenda) {
-        const { data: x } = await db.from("prosp_contacts").select("suivi").eq("id", b.id).single(), { repond_a, ...reste } = (x?.suivi ?? {}) as Record<string, unknown>;
-        o.suivi = c.rdv_le ? { ...(repond_a ? { repond_a } : {}), confirmer: c.confirmer === true, agenda: true } : { ...reste, ...(repond_a ? { repond_a } : {}), agenda: true };
+        const { data: x } = await db.from("prosp_contacts").select("suivi").eq("id", b.id).single(), { repond_a, ...reste } = (x?.suivi ?? {}) as Record<string, unknown>, wa = reste.wa ? { wa: reste.wa } : {};
+        o.suivi = c.rdv_le ? { ...wa, ...(repond_a ? { repond_a } : {}), confirmer: c.confirmer === true, agenda: true } : { ...reste, ...(repond_a ? { repond_a } : {}), agenda: true };
       }
       const { data, error } = await db.from("prosp_contacts").update(o).eq("id", b.id).select("*").single(); if (error) return json({ erreur: error.message }, 400);
       if (data.statut === "desinscrit" && data.email) await db.from("prosp_refus").upsert({ email: data.email.toLowerCase(), motif: `marqué par ${qui}` });
@@ -93,6 +93,12 @@ Deno.serve(async (req) => {
     }
     if (b.action === "appel" && b.id) {
       const { data: x } = await db.from("prosp_contacts").select("*").eq("id", b.id).single(); if (!x) return json({ erreur: "entreprise introuvable" }, 404);
+      // Lien WhatsApp ouvert mais message pas envoyé : on l'efface, le commerce revient dans la liste.
+      if (b.issue === "whatsapp_non_envoye") {
+        const k = (x.appels ?? []).map((a: { issue?: string }) => a.issue).lastIndexOf("whatsapp"); if (k < 0) return json({ erreur: "aucun message WhatsApp noté" }, 400);
+        const { data, error } = await db.from("prosp_contacts").update({ ...maj, appels: x.appels.filter((_: unknown, i: number) => i !== k) }).eq("id", b.id).select("*").single();
+        return error ? json({ erreur: error.message }, 400) : json(data);
+      }
       const issue = String(b.issue), appels = [...(x.appels ?? []), { le: maj.maj_le, issue, par: qui, note: texte(b.note, 500) || undefined }], o: Record<string, unknown> = { ...maj, appels };
       if (b.note) o.notes = [x.notes, `${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} : ${texte(b.note, 500)}`].filter(Boolean).join("\n").slice(0, 4000);
       if (issue === "pas_de_reponse") { o.rappeler_le = null; if (appels.length >= 3 && !x.repondu_le && !x.prochain_le) o.statut = "sans_reponse"; }
@@ -102,12 +108,13 @@ Deno.serve(async (req) => {
         const { data: non } = await db.from("prosp_refus").select("email").eq("email", email).maybeSingle(); if (non) return json({ erreur: "cette adresse a demandé à ne plus être contactée" }, 409);
         const constats = ((x.audit?.constats ?? []) as string[]).slice(0, 2).join(" ");
         Object.assign(o, { email, statut: "question", a_traiter: true, prochain_le: null, rappeler_le: null, resume: "Au téléphone : veut recevoir un mail.", brouillon: `Bonjour,\n\nMerci pour notre échange au téléphone. Comme convenu, voici ce que j'ai relevé pour ${x.entreprise}. ${constats}\n\nNous pouvons nous occuper du site internet, des vidéos et de votre visibilité sur les IA comme ChatGPT, ensemble ou séparément. Le site coûte 99 €, à payer une seule fois, puis à partir de 20 € par mois. Vous payez au mois, jamais à l'année.${x.maquette ? `\n\nVoici un aperçu de ce que pourrait être le vôtre, avec des textes d'exemple :\nhttps://daedalus-site-eta.vercel.app/apercu.html?m=${x.maquette}` : ""}\n\nQuel jour vous arrangerait pour en parler dix minutes ?\n\nBonne journée,\n${qui}` });
-      } else if (issue === "refus") Object.assign(o, { statut: "pas_interesse", prochain_le: null, rappeler_le: null, a_traiter: false });
+      } else if (issue === "interesse") Object.assign(o, { statut: "interesse", repondu_le: x.repondu_le ?? maj.maj_le, prochain_le: null, rappeler_le: null, a_traiter: true, resume: "Intéressé, d'après sa réponse sur WhatsApp ou au téléphone." });
+      else if (issue === "refus") Object.assign(o, { statut: "pas_interesse", prochain_le: null, rappeler_le: null, a_traiter: false });
       else if (issue === "stop") Object.assign(o, { statut: "desinscrit", prochain_le: null, rappeler_le: null, a_traiter: false });
       else return json({ erreur: "résultat inconnu" }, 400);
       const { data, error } = await db.from("prosp_contacts").update(o).eq("id", b.id).select("*").single(); if (error) return json({ erreur: /duplicate/.test(error.message) ? "cette adresse est déjà dans le projet" : error.message }, 400);
       if (issue === "stop") {
-        const cles = [x.email?.toLowerCase(), String(x.telephone ?? "").replace(/\D/g, "").slice(-9).replace(/^(\d{9})$/, "tel:$1")].filter((z: string) => z && (z.includes("@") || z.startsWith("tel:")));
+        const cles = [x.email?.toLowerCase(), ...[x.telephone, x.suivi?.wa?.num].map((t) => String(t ?? "").replace(/\D/g, "").slice(-9).replace(/^(\d{9})$/, "tel:$1"))].filter((z: string) => z && (z.includes("@") || z.startsWith("tel:")));
         if (cles.length) { const { error: e } = await db.from("prosp_refus").upsert(cles.map((email: string) => ({ email, motif: `par téléphone, noté par ${qui}` }))); if (e) throw e; }
       }
       return json(data);

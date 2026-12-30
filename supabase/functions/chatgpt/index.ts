@@ -4,10 +4,10 @@ import { refusSiHorsEquipe } from "../_shared/equipe.ts";
 /**
  * ChatGPT dans DAEDALUS (30/12/2026). Cette fonction range les messages ; le serveur (~/lpcs/chatgpt/parler.py) écrit les réponses
  * avec l'abonnement ChatGPT d'Hippolyte. Un compte ChatGPT est personnel : seul Hippolyte peut s'en servir ici.
- *   POST { action: "fils" }                                          → { fils }
+ *   POST { action: "client", client }                                → { fil, messages } (la discussion de ce client)
  *   POST { action: "lire", fil }                                     → { messages }
  *   POST { action: "envoyer", fil?, texte, client?, titre?, contexte? } → { fil, messages }
- *   POST { action: "supprimer", fil }                                → { ok }
+ *   POST { action: "effacer", client }                               → { ok }
  * Déploiement : --no-verify-jwt.
  */
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -26,13 +26,14 @@ Deno.serve(async (req) => {
   const lire = async (fil: string) => { const { data, error } = await db.from("daedalus_chat_messages").select("id,role,texte,etat,le").eq("fil", fil).order("id", { ascending: false }).limit(200); if (error) throw error; return data.reverse(); };
   try {
     const b = await req.json().catch(() => ({}));
-    if (b.action === "fils") {
-      const { data, error } = await db.from("daedalus_chat_fils").select("id,titre,client,maj_le").order("maj_le", { ascending: false }).limit(60); if (error) throw error;
-      return json({ fils: data });
+    if ((b.action === "client" || b.action === "effacer") && !texte(b.client, 80)) return json({ erreur: "client manquant" }, 400);
+    if (b.action === "client") {
+      const { data, error } = await db.from("daedalus_chat_fils").select("id").eq("client", texte(b.client, 80)).order("maj_le", { ascending: false }).limit(1).maybeSingle(); if (error) throw error;
+      return json({ fil: data?.id ?? null, messages: data ? await lire(data.id) : [] });
     }
+    if (b.action === "effacer") { const { error } = await db.from("daedalus_chat_fils").delete().eq("client", texte(b.client, 80)); if (error) throw error; return json({ ok: true }); }
     if (b.fil != null && !UUID.test(String(b.fil))) return json({ erreur: "discussion inconnue" }, 400);
     if (b.action === "lire" && b.fil) return json({ messages: await lire(b.fil) });
-    if (b.action === "supprimer" && b.fil) { const { error } = await db.from("daedalus_chat_fils").delete().eq("id", b.fil); if (error) throw error; return json({ ok: true }); }
     if (b.action === "envoyer") {
       const t = texte(b.texte, 12000); if (!t) return json({ erreur: "message vide" }, 400);
       const ctx = "contexte" in b ? { contexte: texte(b.contexte, 8000) } : {}; let fil = b.fil;

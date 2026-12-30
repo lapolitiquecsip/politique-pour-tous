@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ erreur: "méthode refusée" }, 405);
   if (quiParle(req) !== MOI) return json({ erreur: "ce ChatGPT est relié au compte d'Hippolyte" }, 403);
   const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
-  const lire = async (fil: string) => { const { data, error } = await db.from("daedalus_chat_messages").select("id,role,texte,etat,images,le").eq("fil", fil).order("id", { ascending: false }).limit(200); if (error) throw error; return data.reverse(); };
+  const lire = async (fil: string) => { const { data, error } = await db.from("daedalus_chat_messages").select("id,role,texte,etat,images,recap,le").eq("fil", fil).order("id", { ascending: false }).limit(200); if (error) throw error; return data.reverse(); };
   try {
     const b = await req.json().catch(() => ({}));
     if ((b.action === "client" || b.action === "effacer") && !texte(b.client, 80)) return json({ erreur: "client manquant" }, 400);

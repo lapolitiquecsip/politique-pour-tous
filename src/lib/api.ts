@@ -1465,7 +1465,7 @@ export const api = {
   getElyseeVideos: async (limit = 12) => {
     const { data, error } = await supabase
       .from('elysee_videos')
-      .select('video_id, title, published_at, url, thumbnail_url, description, resume_ia')
+      .select('video_id, title, published_at, url, thumbnail_url, description')
       .order('published_at', { ascending: false })
       .limit(limit);
     if (error || !data) return [];

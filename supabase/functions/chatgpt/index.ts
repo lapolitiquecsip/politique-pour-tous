@@ -42,7 +42,9 @@ Deno.serve(async (req) => {
       const ctx = "contexte" in b ? { contexte: texte(b.contexte, 8000) } : {}; let fil = b.fil;
       if (fil) {
         const { data: x } = await db.from("daedalus_chat_messages").select("id").eq("fil", fil).in("etat", ["attente", "en_cours"]).limit(1); if (x?.length) return json({ erreur: "attends la réponse en cours" }, 409);
-        const { data, error } = await db.from("daedalus_chat_fils").update({ ...ctx, maj_le: new Date().toISOString() }).eq("id", fil).select("id").maybeSingle(); if (error) throw error; if (!data) return json({ erreur: "discussion supprimée" }, 404);
+        const miseAJour = db.from("daedalus_chat_fils").update({ ...ctx, maj_le: new Date().toISOString() }).eq("id", fil);
+        if (cl) miseAJour.eq("client", cl);
+        const { data, error } = await miseAJour.select("id").maybeSingle(); if (error) throw error; if (!data) return json({ erreur: "discussion supprimée" }, 404);
       } else {
         const { data, error } = await db.from("daedalus_chat_fils").insert({ ...ctx, titre: texte(b.titre, 80) || t.replace(/\s+/g, " ").slice(0, 60), client: texte(b.client, 80) || null }).select("id").single(); if (error) throw error; fil = data.id;
       }

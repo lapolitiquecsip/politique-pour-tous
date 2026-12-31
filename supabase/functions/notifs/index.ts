@@ -72,14 +72,17 @@ Deno.serve(async (req) => {
       return json({ envoyees: await envoyer(db, (await abonnes()).filter((a) => a.qui !== qui), { titre, corps: texte(b.corps, 200), url: interne(b.url) }) });
     }
     if (b.action === "rappels") {
-      const m = Date.now(), L = (Array.isArray(b.liste) ? b.liste : []).slice(0, 400).filter((x: any) => /^[\w:.-]{3,140}$/.test(String(x?.id)) && Date.parse(x.le) > m && ["Hippolyte", "Gabriel", "Nous 2"].includes(x.qui) && texte(x.titre, 1))
+      if (!Array.isArray(b.liste) || b.liste.length > 400) return json({ erreur: "liste de rappels absente ou trop longue" }, 400);
+      const m = Date.now(), L = b.liste.filter((x: any) => /^[\w:.-]{3,140}$/.test(String(x?.id ?? "")) && Number.isFinite(Date.parse(x.le)) && ["Hippolyte", "Gabriel", "Nous 2"].includes(x.qui) && texte(x.titre, 1))
         .map((x: any) => ({ id: x.id, qui: x.qui, le: new Date(x.le).toISOString(), titre: texte(x.titre, 100), corps: texte(x.corps, 200), url: interne(x.url), source: "app" }));
+      if (L.length !== b.liste.length || new Set(L.map((x: any) => x.id)).size !== L.length) return json({ erreur: "rappel invalide ou en double" }, 400);
+      const futurs = L.filter((x: any) => Date.parse(x.le) > m);
       // Ce qui a été fait, déplacé ou supprimé dans l'app ne doit plus sonner. L'heure fait partie de l'identifiant : rien ne sonne deux fois.
       const { data: avant, error } = await db.from("daedalus_rappels").select("id").eq("source", "app").is("envoye_le", null).gt("le", new Date(m).toISOString()); if (error) throw error;
-      const garde = new Set(L.map((x: any) => x.id)), vieux = avant.map((x) => x.id).filter((i) => !garde.has(i));
-      for (let i = 0; i < vieux.length; i += 50) { const { error: e } = await db.from("daedalus_rappels").delete().in("id", vieux.slice(i, i + 50)); if (e) throw e; }
-      if (L.length) { const { error: e } = await db.from("daedalus_rappels").upsert(L); if (e) throw e; }
-      return json({ ok: true, rappels: L.length });
+      const garde = new Set(futurs.map((x: any) => x.id)), vieux = avant.map((x) => x.id).filter((i) => !garde.has(i));
+      if (futurs.length) { const { error: e } = await db.from("daedalus_rappels").upsert(futurs); if (e) throw e; }
+      for (let i = 0; i < vieux.length; i += 50) { const { error: e } = await db.from("daedalus_rappels").delete().eq("source", "app").is("envoye_le", null).in("id", vieux.slice(i, i + 50)); if (e) throw e; }
+      return json({ ok: true, rappels: futurs.length });
     }
     return json({ erreur: "action inconnue" }, 400);
   } catch (e) { console.error(`notifs : ${(e as Error).message}`); return json({ erreur: "notifications indisponibles" }, 500); }

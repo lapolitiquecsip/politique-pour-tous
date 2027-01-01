@@ -8,6 +8,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
  *   POST { cle, action: "terminer", id, mini }                     → { ok } après contrôle que le fichier est bien arrivé
  *   POST { cle, action: "noter", ids, note }                       → { ok }
  *   POST { cle, action: "retirer", id }                            → { ok } tant qu'aucun contenu n'est fait avec
+ *   POST { cle, action: "posts" }                                  → { posts } ceux qui attendent son accord, et les prochains
+ *   POST { cle, action: "avis", id, ok, retour? }                  → { ok } il valide, ou dit ce qu'il faut changer
  * Déploiement : --no-verify-jwt.
  */
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -65,6 +67,21 @@ Deno.serve(async (req) => {
       if (!x.length) return json({ erreur: "Ce fichier sert déjà à un contenu. Écrivez-nous pour le retirer." }, 409);
       const { error: e } = await stock.remove([m.chemin, m.mini].filter(Boolean)); if (e) console.error(`depot-client, retrait : ${e.message}`);
       return json({ ok: true });
+    }
+    if (b.action === "posts") {
+      // Le client voit ses posts, jamais nos notes internes.
+      const { data: L, error } = await db.from("daedalus_posts").select("id,etat,format,prevu_le,titre,legende,images,video").eq("client", d.client).in("etat", ["client", "valide"]).order("prevu_le").limit(40); if (error) throw error;
+      const C = L.flatMap((p) => [...p.images, p.video]).filter(Boolean), { data: S } = C.length ? await stock.createSignedUrls(C, 3600) : { data: [] }, U = new Map((S ?? []).map((s) => [s.path, s.signedUrl]));
+      return json({ posts: L.map((p) => ({ ...p, images: p.images.map((i: string) => U.get(i)).filter(Boolean), video: p.video ? U.get(p.video) ?? null : null })) });
+    }
+    if (b.action === "avis") {
+      if (!UUID.test(String(b.id))) return json({ erreur: "publication inconnue" }, 400);
+      const bon = b.ok === true, retour = texte(b.retour, 1000); if (!bon && !retour) return json({ erreur: "Dites-nous ce que vous aimeriez changer." }, 400);
+      const { data: x, error } = await db.from("daedalus_posts").update({ etat: bon ? "valide" : "a_corriger", retour: bon ? "" : retour, retour_par: bon ? "" : "le client", maj_le: new Date().toISOString() }).eq("id", b.id).eq("client", d.client).eq("etat", "client").select("titre"); if (error) throw error;
+      if (!x.length) return json({ erreur: "Cette publication a changé. Rechargez la page." }, 409);
+      const quoi = bon ? `Le client valide : ${x[0].titre}` : `Le client demande un changement : ${x[0].titre}`;
+      const R = await Promise.all([db.from("daedalus_journal").insert({ client: d.client, service: "instagram", qui: d.nom, quoi: bon ? quoi : `${quoi}. « ${retour} »` }), db.from("daedalus_rappels").upsert({ id: `avis-${b.id}-${Date.now()}`, qui: "Hippolyte", le: new Date().toISOString(), titre: `${d.nom} ${bon ? "valide un post" : "veut changer un post"}`.slice(0, 100), corps: (bon ? x[0].titre : retour).slice(0, 200), url: `/?client=${d.client}`, source: "depot" })]);
+      R.forEach((z) => z.error && console.error(`depot-client, avis : ${z.error.message}`)); return json({ ok: true });
     }
     return json({ erreur: "action inconnue" }, 400);
   } catch (e) { console.error(`depot-client : ${(e as Error).message}`); return json({ erreur: "Service indisponible. Réessayez dans un instant." }, 500); }

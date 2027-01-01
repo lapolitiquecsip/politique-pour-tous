@@ -38,7 +38,8 @@ async function mcp(db: any, b: O): Promise<Response> {
   if (b.method === "ping") return rep({});
   if (b.method === "tools/list") return rep({ tools: OUTILS });
   if (b.method !== "tools/call") return err(-32601, "Méthode non prise en charge");
-  const a = p.arguments ?? {}, L = await fiches(db);
+  const a = p.arguments ?? {};
+  const L = p.name === "liste_clients" || p.name === "fiche_client" ? await fiches(db) : [];
   if (p.name === "liste_clients") return dire(L.length ? `${L.length} client(s), le plus récemment modifié en premier :\n${L.map(resume).join("\n")}` : "Aucun client pour l'instant.");
   if (p.name === "fiche_client") {
     const q = plat(String(a.client ?? "")); if (!q) return dire("Donne le nom du client.", true);
@@ -71,8 +72,11 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     if (b.action === "export") { if ((req.headers.get("authorization") ?? "") !== `Bearer ${service}`) return json({ erreur: "réservé au serveur" }, 403); return json({ fiches: await fiches(db) }); }
     if (b.action !== "synchro") return json({ erreur: "action inconnue" }, 400);
-    const ID = /^[\w-]{1,100}$/, ids: string[] = Array.isArray(b.ids) ? b.ids.map(String) : [], F: O[] = Array.isArray(b.fiches) ? b.fiches.slice(0, 500) : [];
-    if (!ids.every((i) => ID.test(i)) || !F.every((f) => ids.includes(String(f?.id)) && net(f.nom, 120))) return json({ erreur: "fiche refusée" }, 400);
+    if (!Array.isArray(b.ids) || !Array.isArray(b.fiches) || b.fiches.length > 500)
+      return json({ erreur: "synchronisation incomplète" }, 400);
+    const ID = /^[\w-]{1,100}$/, ids: string[] = b.ids, F: O[] = b.fiches;
+    if (!ids.every(i => typeof i === "string" && ID.test(i)) || new Set(ids).size !== ids.length ||
+        !F.every(f => ids.includes(f?.id) && net(f.nom, 120))) return json({ erreur: "fiche refusée" }, 400);
     const { data: la, error } = await db.from("daedalus_fiches").select("id,donnees,evolution"); if (error) throw error;
     const avant = new Map<string, O>(la.map((x: O) => [x.id, x])), le = new Date().toISOString(); let n = 0;
     for (const f of F) {
@@ -81,7 +85,7 @@ Deno.serve(async (req) => {
       const { error: e } = await db.from("daedalus_fiches").upsert({ id: f.id, nom: donnees.nom, donnees, evolution, maj_le: le }); if (e) throw e; n++;
     }
     // Un client supprimé dans l'app disparaît aussi d'ici. Une suppression massive trahit une app mal chargée : on n'y touche pas.
-    const partis = la.map((x: O) => x.id).filter((i: string) => !ids.includes(i)), sur = partis.length <= Math.max(3, la.length / 2);
+    const partis = la.map((x: O) => x.id).filter((i: string) => !ids.includes(i)), sur = partis.length <= la.length / 2;
     if (partis.length && sur) { const { error: e } = await db.from("daedalus_fiches").delete().in("id", partis); if (e) throw e; }
     return json({ ok: true, ecrites: n, retirees: sur ? partis.length : 0 });
   } catch (e) { console.error(`clients-contexte : ${(e as Error).message}`); return json({ erreur: "fiches indisponibles" }, 500); }

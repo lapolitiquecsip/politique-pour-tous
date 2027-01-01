@@ -15,10 +15,11 @@ const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { sta
 const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 // deno-lint-ignore no-explicit-any
 async function fiches(db: any): Promise<Fiche[]> {
-  const [{ data, error }, { data: fils, error: e2 }] = await Promise.all([db.from("daedalus_fiches").select("*"), db.from("daedalus_chat_fils").select("id,client").not("client", "is", null)]); if (error || e2) throw error || e2;
+  const [{ data, error }, { data: fils, error: e2 }, { data: med, error: e3 }] = await Promise.all([db.from("daedalus_fiches").select("*"), db.from("daedalus_chat_fils").select("id,client").not("client", "is", null), db.from("daedalus_medias").select("client,etat").neq("etat", "envoi").limit(5000)]); if (error || e2 || e3) throw error || e2 || e3;
+  const depot = (c: string) => { const L = med.filter((m: O) => m.client === c); return { total: L.length, dispo: L.filter((m: O) => m.etat === "recu").length }; };
   const parClient: Record<string, O[]> = {};
   await Promise.all(data.map(async (x: O) => { const f = fils.filter((y: O) => y.client === x.id).map((y: O) => y.id); if (!f.length) return; const { data: m, error: e } = await db.from("daedalus_chat_messages").select("id,role,texte,etat,recap,le").in("fil", f).order("id", { ascending: false }).limit(60); if (e) throw e; parClient[x.id] = m.reverse(); }));
-  return data.map((x: O) => rediger(x, parClient[x.id] ?? [])).sort((a: Fiche, b: Fiche) => b.maj_le.localeCompare(a.maj_le));
+  return data.map((x: O) => rediger(x, parClient[x.id] ?? [], depot(x.id))).sort((a: Fiche, b: Fiche) => b.maj_le.localeCompare(a.maj_le));
 }
 const resume = (f: Fiche) => `- ${f.nom} : ${f.etape || "étape non notée"}.${f.bref ? " " + f.bref : ""}${f.suite ? ` La suite : ${f.suite}` : ""} (mis à jour le ${h(f.maj_le)})`;
 const plat = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();

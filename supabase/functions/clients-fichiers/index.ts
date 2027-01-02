@@ -58,7 +58,8 @@ Deno.serve(async (req) => {
         const { data: L, error } = await db.from("daedalus_medias").select("chemin,mini").eq("client", client).limit(5000); if (error) throw error;
         const { data: X, error: e1 } = await db.from("daedalus_posts").select("images,video").eq("client", client); if (e1) throw e1;
         const { data: Y, error: e2 } = await db.from("daedalus_creations").select("images,video").eq("client", client); if (e2) throw e2;
-        const C = [...L.flatMap((m) => [m.chemin, m.mini]), ...[...X, ...Y].flatMap((p) => [...p.images, p.video])].filter(Boolean); for (let i = 0; i < C.length; i += 200) { const { error: e } = await depots.remove(C.slice(i, i + 200)); if (e) throw e; }
+        const { data: W, error: e3 } = await db.from("daedalus_projets").select("site").eq("client", client).maybeSingle(); if (e3) throw e3;
+        const C = [W?.site?.apercu?.image, ...L.flatMap((m) => [m.chemin, m.mini]), ...[...X, ...Y].flatMap((p) => [...p.images, p.video])].filter(Boolean); for (let i = 0; i < C.length; i += 200) { const { error: e } = await depots.remove(C.slice(i, i + 200)); if (e) throw e; }
         for (const t of ["daedalus_projets", "daedalus_medias", "daedalus_depots"]) { const { error: e } = await db.from(t).delete().eq("client", client); if (e) throw e; }
         return json({ ok: true });
       }

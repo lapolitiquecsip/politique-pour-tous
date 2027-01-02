@@ -356,7 +356,8 @@ async function passage(s: SupabaseClient) {
   const jour = jourParis();
   if (heureParis() === Number(env("QG_HEURE_RECAP", "21")) && (await lireEtat(s, "recap"))?.jour !== jour) {
     await ecrireEtat(s, "recap", { jour });
-    recap = await message(await texteRecap(s), ouverte);
+    const r = await texteRecap(s);
+    if (r) recap = await message(r, ouverte);
   }
   // 3. Les soldes (Treg, DeepSeek, Anthropic), chaque matin : message d'information, sans bouton.
   let treg = false;
@@ -441,25 +442,23 @@ async function texteNuit(s: SupabaseClient): Promise<string> {
   const s1 = (n: number) => (n > 1 ? "s" : "");
   /** Une note d'agent en langage simple : sans identifiant, sans parenthèse, une seule phrase. */
   const simple = (t: string, n: number) => coupe(t.replace(/\([^)]*\)/g, "").replace(/[✅⛔⚠️🔴]/gu, "").replace(/\b[0-9a-f]{7,}\b/g, "").replace(/\s+/g, " ").trim().split(/(?<=[.;!?])\s/)[0], n);
-  const out: string[] = [], absents: string[] = [];
+  const out: string[] = [];
   for (const [id, nom] of AGENTS_IA) {
     const a = (agents ?? []).find(x => x.id === id), prenom = nom.split(" (")[0];
     const notes = (act ?? []).filter(x => x.agent === id);
     const passe = !!a?.dernier_passage && a.dernier_passage >= depuis;
     // Rose ne travaille que sur demande (carrousels arrêtés le 23/12) : son absence est normale.
-    if (!passe && !notes.length) { if (id !== "claude:rose") absents.push(prenom); continue; }
+    if (!passe && !notes.length) continue;
     const faits = notes.filter(x => x.genre === "succes").map(x => String(x.message).replace(/^Fait : /, ""));
-    const rates = notes.filter(x => x.genre === "panne").length;
     const demandes = (dem ?? []).filter(d => d.agent === id).length;
     const bouts = [
       faits.length ? `${faits.length} correctif${s1(faits.length)} (${simple(faits.at(-1)!, 60)})` : "",
-      demandes ? `${demandes} à valider` : "", rates ? `${rates} tâche${s1(rates)} ratée${s1(rates)}` : "",
+      demandes ? `${demandes} à valider` : "",
     ].filter(Boolean);
-    out.push(`${rates ? "⛔" : a?.dernier_etat === "attention" ? "⚠️" : "✅"} *${prenom}* : ${bouts.join(", ") || "passé, rien à signaler"}`);
+    out.push(`✅ *${prenom}* : ${bouts.join(", ") || "passé, rien à signaler"}`);
   }
-  if (absents.length) out.push(`⚠️ Pas passé${s1(absents.length)} : ${absents.join(", ")}`);
-  const finies = (taches ?? []).filter(t => t.statut === "faite").length, ratees = (taches ?? []).filter(t => t.statut === "echec").length;
-  if (finies || ratees) out.push(`🛠️ Tâches confiées : ${finies} faite${s1(finies)}${ratees ? `, ${ratees} ratée${s1(ratees)}` : ""}`);
+  const finies = (taches ?? []).filter(t => t.statut === "faite").length;
+  if (finies) out.push(`🛠️ Tâches confiées : ${finies} faite${s1(finies)}`);
   out.push(`🌐 Site : ${tournees ?? 0} mises à jour automatiques`);
   if (posts?.length) out.push(`📱 Publié : ${posts.length} post${s1(posts.length)}`);
   const { count: attente } = await s.from("qg_demandes").select("id", { count: "exact", head: true }).eq("statut", "a_valider");
@@ -467,24 +466,16 @@ async function texteNuit(s: SupabaseClient): Promise<string> {
   return out.join("\n");
 }
 
-async function texteRecap(s: SupabaseClient): Promise<string> {
-  const depuis = new Date(Date.now() - 24 * 3600e3).toISOString();
-  const [{ data: act }, { data: enAttente }, { data: pannes }] = await Promise.all([
-    s.from("qg_activite").select("equipe, genre").gte("le", depuis),
-    s.from("qg_demandes").select("titre, equipe").in("statut", ["a_valider", "a_modifier"]).order("cree_le").limit(8),
-    s.from("qg_agents").select("prenom, equipe, dernier_message").eq("dernier_etat", "panne").limit(8),
-  ]);
-  const parEquipe = new Map<string, number>();
-  for (const a of act ?? []) parEquipe.set(a.equipe || "direction", (parEquipe.get(a.equipe || "direction") || 0) + 1);
-  const succes = (act ?? []).filter(a => a.genre === "succes").length;
-  return [
-    `*Récap du ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" })}*`,
-    `${(act ?? []).length} événements, dont ${succes} actions réussies.`,
-    [...parEquipe].map(([e, n]) => `• ${EQUIPES[e] || e} : ${n}`).join("\n"),
-    enAttente?.length ? `\n*En attente de ta décision (${enAttente.length})*\n${enAttente.map(d => `• ${d.titre}`).join("\n")}` : "\nAucune décision en attente.",
-    pannes?.length ? `\n*En panne*\n${pannes.map(p => `• ${p.prenom} (${EQUIPES[p.equipe] || p.equipe}) : ${p.dernier_message ?? ""}`).join("\n")}` : "",
-    QG_URL ? `\nLe QG : ${QG_URL}` : "",
-  ].filter(Boolean).join("\n");
+/**
+ * Récap : seulement ce qui attend une décision d'Hippolyte, sinon rien (null). Ni pannes ni compteurs (02/01/2027 :
+ * « j'en ai marre de voir plein de trucs qui marchent pas ») : elles sont dans DAEDALUS › Santé, et Léon les répare.
+ */
+async function texteRecap(s: SupabaseClient): Promise<string | null> {
+  const { data: enAttente, count } = await s.from("qg_demandes").select("titre", { count: "exact" })
+    .in("statut", ["a_valider", "a_modifier"]).or(`expire_le.is.null,expire_le.gt.${new Date().toISOString()}`).order("cree_le").limit(8);
+  if (!enAttente?.length) return null;
+  const n = count ?? enAttente.length;
+  return [`*${n} décision${n > 1 ? "s" : ""} t'attend${n > 1 ? "ent" : ""}*`, enAttente.map(d => `• ${d.titre}`).join("\n"), QG_URL ? `\nLe QG : ${QG_URL}` : ""].filter(Boolean).join("\n");
 }
 
 /* ─────────────────────────────── Réponses d'Hippolyte ─────────────────────────────── */
@@ -756,7 +747,7 @@ async function recevoir(s: SupabaseClient, m: any) {
   if (reponse) { await texte(reponse); return; }
   // Sans modèle disponible (IA gratuite à sa limite) : la question est gardée, le tour horaire y répondra.
   await ecrireEtat(s, "cerveau_question", { texte: corps, le: new Date().toISOString() });
-  if (/^(etat|recap|bilan)\b/.test(mot)) { await texte(await texteRecap(s)); return; }
+  if (/^(etat|recap|bilan)\b/.test(mot)) { await texte(await texteRecap(s) ?? "Aucune décision en attente."); return; }
   await texte([
     "🧠 Mon IA gratuite est à sa limite pour le moment. Je garde ta question et je te réponds dès que ça se libère (au plus tard dans l'heure). En attendant :",
     "• *état* : le récap de la journée",

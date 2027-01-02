@@ -47,9 +47,11 @@ Deno.serve(async (req) => {
     if (q.has("appel")) {
       const id = String(q.get("appel")), n = entier(q.get("n"), 2000), type = req.headers.get("content-type") ?? "audio/webm"; if (!UUID.test(id)) return json({ erreur: "appel inconnu" }, 400);
       if (Number(req.headers.get("content-length") ?? 0) > 12e6) return json({ erreur: "passage trop long" }, 413);
+      // Toujours lire le son avant de répondre : sinon l'envoi reste bloqué de l'autre côté.
+      const son = await req.arrayBuffer();
       if (!await ok(db.from("daedalus_appels").select("id").eq("id", id).maybeSingle())) return json({ erreur: "appel supprimé" }, 404);
       const deja = await ok(db.from("daedalus_appels_passages").select("texte").eq("appel", id).eq("n", n).maybeSingle()); if (deja) return json({ texte: deja.texte });
-      const son = await req.arrayBuffer(); if (son.byteLength < 200 || son.byteLength > 12e6) return json({ erreur: "passage illisible" }, 422);
+      if (son.byteLength < 200 || son.byteLength > 12e6) return json({ erreur: "passage illisible" }, 422);
       const avant = await ok(db.from("daedalus_appels_passages").select("texte").eq("appel", id).lt("n", n).order("n", { ascending: false }).limit(1).maybeSingle());
       const t = await transcrire(son, type, avant?.texte ?? ""); if (t.erreur) return json({ erreur: t.erreur }, t.statut);
       await ok(db.from("daedalus_appels_passages").upsert({ appel: id, n, debut: entier(q.get("debut"), 36000), texte: t.texte })); return json({ texte: t.texte });

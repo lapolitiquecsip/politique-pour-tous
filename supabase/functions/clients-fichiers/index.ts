@@ -57,7 +57,8 @@ Deno.serve(async (req) => {
         const { error: e0 } = await db.from("daedalus_depots").update({ actif: false }).eq("client", client); if (e0) throw e0;
         const { data: L, error } = await db.from("daedalus_medias").select("chemin,mini").eq("client", client).limit(5000); if (error) throw error;
         const { data: X, error: e1 } = await db.from("daedalus_posts").select("images,video").eq("client", client); if (e1) throw e1;
-        const C = [...L.flatMap((m) => [m.chemin, m.mini]), ...X.flatMap((p) => [...p.images, p.video])].filter(Boolean); for (let i = 0; i < C.length; i += 200) { const { error: e } = await depots.remove(C.slice(i, i + 200)); if (e) throw e; }
+        const { data: Y, error: e2 } = await db.from("daedalus_creations").select("images,video").eq("client", client); if (e2) throw e2;
+        const C = [...L.flatMap((m) => [m.chemin, m.mini]), ...[...X, ...Y].flatMap((p) => [...p.images, p.video])].filter(Boolean); for (let i = 0; i < C.length; i += 200) { const { error: e } = await depots.remove(C.slice(i, i + 200)); if (e) throw e; }
         for (const t of ["daedalus_projets", "daedalus_medias", "daedalus_depots"]) { const { error: e } = await db.from(t).delete().eq("client", client); if (e) throw e; }
         return json({ ok: true });
       }

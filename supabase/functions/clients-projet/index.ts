@@ -10,6 +10,11 @@ import { refusSiHorsEquipe } from "../_shared/equipe.ts";
  *   POST { action: "post", id, choix, ... }                 choix : valider | corriger (retour) | refuser | modifier (legende, prevu_le) | publie (lien?)
  *   POST { action: "tache", client, service, id?, titre?, detail?, etat?, supprimer? }
  *   POST { action: "journal", client, service, qui, quoi, lien? }
+ *   Créations faites par Hippolyte avec ses IA (programme « apercus.py » du PC) :
+ *   POST { action: "creation_deposer", client, types }      → { fichiers: [{ chemin, url }] } adresses d'envoi, une par fichier
+ *   POST { action: "creation", client, cle, genre, titre, legende, images, video? }   range ou remplace ; les anciennes images sont effacées
+ *   POST { action: "creation_supprimer", client, cle }
+ *   POST { action: "creation_post", client, cle, legende, prevu_le? }   en fait un post programmé, ou y envoie la nouvelle version
  * ACCÈS : équipe DAEDALUS, ou clé service (les agents du serveur). Déploiement : --no-verify-jwt.
  */
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -19,6 +24,7 @@ const CLIENT = /^[A-Za-z0-9_-]{1,80}$/, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0
 type O = Record<string, any>;
 const texte = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 const adresse = (v: unknown) => { const t = texte(v, 400); return /^https:\/\/[^\s<>"']+$/.test(t) ? t : ""; };
+const CLE = /^(instagram|site)\/[^\\\u0000-\u001f]{1,180}$/, EXT = ["jpg", "mp4"], DOSSIER = "daedalus-depots";
 // Les étapes de départ : posées une seule fois, quand le service est coché.
 const DEPART: Record<string, string[]> = {
   site: ["Ce que le site doit faire", "Textes, photos et tarifs reçus", "Première version en ligne", "Retours du client pris en compte", "Nom de domaine relié", "Site publié"],
@@ -64,9 +70,10 @@ Deno.serve(async (req) => {
     }
     const client = String(b.client); if (!CLIENT.test(client)) return json({ erreur: "client inconnu" }, 400);
     if (b.action === "lire") {
-      const [projet, posts, taches, journal] = await Promise.all([ok(db.from("daedalus_projets").select("*").eq("client", client).maybeSingle()), ok(db.from("daedalus_posts").select("id,etat,format,prevu_le,titre,legende,pourquoi,images,video,retour,retour_par,version,lien,publie_le").eq("client", client).neq("etat", "refuse").order("prevu_le", { ascending: false }).limit(80)), ok(db.from("daedalus_taches").select("*").eq("client", client).order("ordre").order("titre")), ok(db.from("daedalus_journal").select("*").eq("client", client).order("le", { ascending: false }).limit(80))]);
+      const [projet, posts, taches, journal, creations] = await Promise.all([ok(db.from("daedalus_projets").select("*").eq("client", client).maybeSingle()), ok(db.from("daedalus_posts").select("id,etat,format,prevu_le,titre,legende,pourquoi,images,video,retour,retour_par,version,lien,publie_le,main:plan->main").eq("client", client).neq("etat", "refuse").order("prevu_le", { ascending: false }).limit(80)), ok(db.from("daedalus_taches").select("*").eq("client", client).order("ordre").order("titre")), ok(db.from("daedalus_journal").select("*").eq("client", client).order("le", { ascending: false }).limit(80)), ok(db.from("daedalus_creations").select("*").eq("client", client).order("maj_le", { ascending: false }).limit(200))]);
       const C = posts.flatMap((p: O) => [...p.images, p.video]).filter(Boolean), { data: S } = C.length ? await db.storage.from("daedalus-depots").createSignedUrls(C, 3600) : { data: [] }, U = new Map((S ?? []).map((s) => [s.path, s.signedUrl]));
-      return json({ projet, taches, journal, posts: posts.map((p: O) => ({ ...p, images: p.images.map((i: string) => U.get(i)).filter(Boolean), video: p.video ? U.get(p.video) ?? null : null })) });
+      const K = creations.flatMap((x: O) => [...x.images, x.video]).filter(Boolean), { data: Z } = K.length ? await db.storage.from(DOSSIER).createSignedUrls(K, 3600) : { data: [] };
+      return json({ projet, taches, journal, creations, liens: Object.fromEntries((Z ?? []).filter((z) => z.signedUrl).map((z) => [z.path, z.signedUrl])), posts: posts.map((p: O) => ({ ...p, images: p.images.map((i: string) => U.get(i)).filter(Boolean), video: p.video ? U.get(p.video) ?? null : null })) });
     }
     if (b.action === "projet") {
       const nom = texte(b.nom, 120), c: O = b.champs ?? {}, m: O = { maj_le: le }; if (!nom) return json({ erreur: "nom manquant" }, 400);
@@ -82,6 +89,41 @@ Deno.serve(async (req) => {
       return json({ projet: p });
     }
     if (!await ok(db.from("daedalus_projets").select("client").eq("client", client).maybeSingle())) return json({ erreur: "choisis d'abord ce qu'on fait pour ce client" }, 404);
+    if (String(b.action).startsWith("creation")) {
+      const stock = db.storage.from(DOSSIER), mien = (v: unknown, e: string) => new RegExp(`^${client}/[0-9a-f-]{36}\\.${e}$`).test(String(v)), jeter = async (L: unknown[]) => { const C = L.filter(Boolean) as string[]; if (C.length) { const { error } = await stock.remove(C); if (error) console.error(`clients-projet, images : ${error.message}`); } };
+      if (b.action === "creation_deposer") {
+        const T = Array.isArray(b.types) ? b.types.map(String) : []; if (!T.length || T.length > 24 || !T.every((t: string) => EXT.includes(t))) return json({ erreur: "fichiers refusés" }, 400);
+        return json({ fichiers: await Promise.all(T.map(async (t: string) => { const chemin = `${client}/${crypto.randomUUID()}.${t}`; return { chemin, url: (await ok(stock.createSignedUploadUrl(chemin))).signedUrl }; })) });
+      }
+      const cle = String(b.cle); if (!CLE.test(cle)) return json({ erreur: "création inconnue" }, 400);
+      const x = await ok(db.from("daedalus_creations").select("*").eq("client", client).eq("cle", cle).maybeSingle());
+      if (b.action === "creation") {
+        const images = Array.isArray(b.images) ? b.images.map(String) : [], video = b.video ? String(b.video) : null, titre = texte(b.titre, 120);
+        if (!["da", "post", "site"].includes(b.genre) || !titre || images.length > 20 || !(images.length || video) || !images.every((i: string) => mien(i, "jpg")) || (video && !mien(video, "mp4"))) return json({ erreur: "création refusée" }, 400);
+        for (const f of [...images, video].filter(Boolean) as string[]) if (!(await stock.info(f)).data) return json({ erreur: "image pas encore arrivée" }, 409);
+        await ok(db.from("daedalus_creations").upsert({ client, cle, service: cle.split("/")[0], genre: b.genre, titre, legende: texte(b.legende, 2200), images, video, version: (x?.version ?? 0) + 1, maj_le: le }));
+        if (x) await jeter([...x.images, x.video]); else await noter(client, cle.split("/")[0], "Hippolyte", `${({ da: "Direction artistique", post: "Post créé", site: "Aperçu du site" } as O)[b.genre]} : ${titre}`);
+        return json({ ok: true });
+      }
+      if (!x) return b.action === "creation_supprimer" ? json({ ok: true }) : json({ erreur: "création inconnue" }, 404);
+      if (b.action === "creation_supprimer") { await ok(db.from("daedalus_creations").delete().eq("client", client).eq("cle", cle)); await jeter([...x.images, x.video]); return json({ ok: true }); }
+      if (b.action === "creation_post") {
+        if (x.genre !== "post") return json({ erreur: "ce n'est pas un post" }, 400);
+        const t = b.prevu_le ? Date.parse(b.prevu_le) : NaN; if (b.prevu_le && !t) return json({ erreur: "date illisible" }, 400);
+        const avant = x.post && await ok(db.from("daedalus_posts").select("id,etat,images,video,version,retour").eq("id", x.post).maybeSingle()), suite = avant && !["publie", "refuse"].includes(avant.etat);
+        if (!suite && !t) return json({ erreur: "choisis une date" }, 400);
+        // Le post a ses propres copies : retravailler la création ne change pas ce que le client a validé.
+        const copier = async (f: string) => { const n = `${client}/${crypto.randomUUID()}.${f.split(".").pop()}`; await ok(stock.copy(f, n)); return n; };
+        const images = await Promise.all(x.images.map(copier)), video = x.video ? await copier(x.video) : null, { validation_client: v } = await ok(db.from("daedalus_projets").select("validation_client").eq("client", client).single());
+        const c: O = { etat: v ? "client" : "valide", format: video ? "reel" : images.length > 1 ? "carrousel" : "image", titre: x.titre, legende: b.legende === undefined ? x.legende : texte(b.legende, 2200), images, video, retour: "", retour_par: "", plan: { main: true, cle }, maj_le: le, ...(t ? { prevu_le: new Date(t).toISOString() } : {}) };
+        let id = avant?.id;
+        if (suite) { const L = await ok(db.from("daedalus_posts").update({ ...c, version: avant.version + 1 }).eq("id", id).in("etat", ["a_valider", "client", "a_corriger", "valide"]).select("id")); if (!L.length) { await jeter([...images, video]); return json({ erreur: "ce post a changé entre-temps, recharge" }, 409); } await jeter([...avant.images, avant.video]); }
+        else id = (await ok(db.from("daedalus_posts").insert({ client, ...c }).select("id").single())).id;
+        await ok(db.from("daedalus_creations").update({ post: id, post_version: x.version }).eq("client", client).eq("cle", cle));
+        await noter(client, "instagram", "Hippolyte", `${suite ? "Nouvelle version" : "Programmé"}${v ? ", envoyé au client" : ""} : ${x.titre}`); return json({ ok: true, id });
+      }
+      return json({ erreur: "action inconnue" }, 400);
+    }
     if (b.action === "strategie") {
       const r = texte(b.retour, 2000); if (!["valider", "refaire"].includes(b.choix) || (b.choix === "refaire" && !r)) return json({ erreur: "dis ce qu'il faut changer" }, 400);
       await ok(db.from("daedalus_projets").update(b.choix === "valider" ? { strategie_etat: "valide", strategie_retour: "", maj_le: le } : { strategie_etat: "a_faire", strategie_retour: r, maj_le: le }).eq("client", client)); await noter(client, "instagram", "Hippolyte", b.choix === "valider" ? "Stratégie validée" : `Stratégie à revoir : ${r.slice(0, 200)}`); return json({ ok: true });

@@ -1,3 +1,4 @@
+import { cheminsRetrait } from "../_shared/retrait-media.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { refusSiHorsEquipe } from "../_shared/equipe.ts";
 
@@ -55,8 +56,10 @@ Deno.serve(async (req) => {
       }
       if (b.action === "depot_effacer") {
         const { error: e0 } = await db.from("daedalus_depots").update({ actif: false }).eq("client", client); if (e0) throw e0;
-        const { data: L, error } = await db.from("daedalus_medias").select("chemin,mini").eq("client", client).limit(5000); if (error) throw error;
-        const { data: X, error: e1 } = await db.from("daedalus_posts").select("images,video").eq("client", client); if (e1) throw e1;
+        const { data: L, count: totalL, error } = await db.from("daedalus_medias").select("chemin,mini", { count: "exact" }).eq("client", client).limit(5000); if (error) throw error;
+        if (totalL !== L.length) return json({ erreur: "liste incomplète, retrait interrompu" }, 409);
+        const { data: X, count: totalX, error: e1 } = await db.from("daedalus_posts").select("images,video", { count: "exact" }).eq("client", client); if (e1) throw e1;
+        if (totalX !== X.length) return json({ erreur: "liste incomplète, retrait interrompu" }, 409);
         const C = [...L.flatMap((m) => [m.chemin, m.mini]), ...X.flatMap((p) => [...p.images, p.video])].filter(Boolean); for (let i = 0; i < C.length; i += 200) { const { error: e } = await depots.remove(C.slice(i, i + 200)); if (e) throw e; }
         for (const t of ["daedalus_projets", "daedalus_medias", "daedalus_depots"]) { const { error: e } = await db.from(t).delete().eq("client", client); if (e) throw e; }
         return json({ ok: true });
@@ -75,7 +78,11 @@ Deno.serve(async (req) => {
         const { error } = await db.from("daedalus_medias").update({ etat: b.etat, pris_le: null, pris_par: null, utilise_le: b.etat === "utilise" ? new Date().toISOString() : null, utilise_pour: null }).eq("id", b.id).neq("etat", "envoi"); if (error) throw error; return json({ ok: true });
       }
       const { data: m, error } = await db.from("daedalus_medias").delete().eq("id", b.id).select("chemin,mini").maybeSingle(); if (error) throw error;
-      if (m) { const { error: e } = await depots.remove([m.chemin, m.mini].filter(Boolean)); if (e) throw e; }
+      if (m) { const { error: e } = await depots.remove(await cheminsRetrait(m, async chemin => {
+        const { data, error } = await db.from("daedalus_medias").select("id").eq("chemin", chemin).maybeSingle();
+        if (error) throw error;
+        return !!data;
+      })); if (e) throw e; }
       return json({ ok: true });
     }
     return json({ erreur: "action inconnue" }, 400);

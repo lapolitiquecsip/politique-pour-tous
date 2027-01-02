@@ -401,7 +401,6 @@ async function soldeTreg(s: SupabaseClient, ouverte: boolean): Promise<boolean> 
   };
   const lignes = [
     ligne("Treg", await lireEtat(s, "treg_solde"), 0.3, "sans crédit, X, Facebook et TikTok s'arrêtent sur le site Pro, et TikTok dans la veille d'Iris."),
-    ligne("DeepSeek", await lireEtat(s, "deepseek_solde"), 1, "c'est le relais payant quand Gemini gratuit est à court (rédaction, analyses)."),
   ];
   const a = await lireEtat(s, "anthropic_etat");
   if (a) {

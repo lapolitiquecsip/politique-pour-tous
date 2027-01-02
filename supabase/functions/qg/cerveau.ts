@@ -255,7 +255,7 @@ async function vueEnsemble(c: Ctx) {
   for (const a of agents.data ?? []) parEtat[a.dernier_etat ?? "inconnu"] = (parEtat[a.dernier_etat ?? "inconnu"] ?? 0) + 1;
   const ligne = (a: any) => ({ id: a.id, qui: `${a.prenom} (${a.metier}, ${a.equipe})`, message: court(a.dernier_message, 160), passage: a.dernier_passage ? paris(new Date(a.dernier_passage)) : null });
   const soldes: Record<string, unknown> = {};
-  for (const k of ["treg_solde", "deepseek_solde", "anthropic_etat"]) {
+  for (const k of ["treg_solde", "anthropic_etat"]) {
     const v = await c.lireEtat(k);
     soldes[k] = v ? { solde: v.solde ?? v.estimation ?? null, etat: v.etat ?? null, releve: v.le ?? null } : null;
   }

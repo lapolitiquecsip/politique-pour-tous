@@ -62,7 +62,7 @@ export async function commanderVideo(s: any, brut: string, lireEtat: (cle: strin
   return [
     `🎬 C'est parti : « ${sujet} ».`,
     enFile.length ? `${enFile.length === 1 ? "Une vidéo passe" : `${enFile.length} vidéos passent`} avant elle.` : "Je vérifie les faits, je cherche les vraies prises de parole, puis je monte.",
-    `Compte ${DELAI}. Laisse ton PC allumé : c'est lui qui va chercher les extraits.`,
+    `Compte ${DELAI}. Ton PC peut rester éteint : le serveur fait tout.`,
     "Pour arrêter : *annule la vidéo*.",
   ].join("\n");
 }
